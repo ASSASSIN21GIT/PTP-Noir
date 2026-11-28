@@ -382,7 +382,8 @@
   const calm = () => window.matchMedia('(prefers-reduced-motion: reduce)').matches;
   function foldPaint(btn, open) {
     btn.classList.toggle('is-closed', !open);
-    btn.title = open ? 'Hide' : 'Show';
+    btn.removeAttribute('title');
+    btn.dataset.tip = open ? 'Hide' : 'Show';
     btn.setAttribute('aria-label', open ? 'Hide' : 'Show');
     btn.setAttribute('aria-expanded', String(open));
   }
@@ -504,11 +505,12 @@
     let saved = {};
     try { saved = JSON.parse(localStorage.getItem(FOLD_KEY) || '{}') || {}; } catch (e) { saved = {}; }
     const page = (location.pathname.replace(/^\/|\.php$/g, '') || 'index');
-    for (const box of $$('.panel, table.table--panel-like')) {
+    for (const box of $$('.panel, table.table--panel-like, #reply_box')) {
       if (box.dataset.ptpFoldBox || box.classList.contains('ptp-panel') || box.classList.contains('box_albumart')) continue;
+      if (box.matches('#torrent-table, .torrent_table')) continue;   // The torrent list has Reveal All / Close All instead
       if (box.parentElement.closest('.panel, table')) continue;   // Boxes inside boxes follow their parent
       const isTable = box.tagName === 'TABLE';
-      const head = isTable ? $(':scope > thead > tr:first-child > :is(th, td):first-child', box) : $(':scope > .panel__heading', box);
+      const head = isTable ? $(':scope > thead > tr:first-child > :is(th, td):first-child', box) : $(':scope > :is(.panel__heading, .forum-post__heading)', box);
       if (!head || $('.ptp-fold', isTable ? box.tHead : head)) continue;
       const parts = () => (isTable ? [...box.tBodies, box.tFoot] : [...box.children].filter((c) => c !== head && c.tagName !== 'SCRIPT')).filter(Boolean);
       if (!parts().length) continue;
@@ -529,7 +531,7 @@
         else { box.classList.remove('is-collapsed'); slide(parts(), true, () => { delete fold.dataset.busy; }); }
       };
       fold.addEventListener('click', (e) => { e.preventDefault(); e.stopPropagation(); flip(); });
-      const title = isTable ? null : $('.panel__heading__title', head);
+      const title = isTable ? null : $('.panel__heading__title', head) || (box.id === 'reply_box' ? head.firstElementChild : null);
       if (title) title.addEventListener('click', (e) => { if (!e.target.closest('a, button, input, select, label')) flip(); });
     }
   }
@@ -557,8 +559,9 @@
         fold.dataset.busy = '1';
         foldPaint(fold, !open);
         try { localStorage.setItem(key, open ? '0' : '1'); } catch (e) {}
-        if (open) slide(body, false, () => { box.classList.add('is-collapsed'); delete fold.dataset.busy; });
-        else { box.classList.remove('is-collapsed'); slide(body, true, () => { delete fold.dataset.busy; }); }
+        const parts = [...box.children].filter((c) => c !== head);
+        if (open) slide(parts, false, () => { box.classList.add('is-collapsed'); delete fold.dataset.busy; });
+        else { box.classList.remove('is-collapsed'); slide(parts, true, () => { delete fold.dataset.busy; }); }
       };
       fold.addEventListener('click', flip);
       titleEl.addEventListener('click', flip);
@@ -600,19 +603,25 @@
     .ptp-hidden { display: none !important; }
     .ptp-collapsible > .panel__heading .panel__heading__title { cursor: pointer; user-select: none; }
     /* Show / Hide: one chevron for every panel */
-    html .ptp-fold { float: right; display: inline-grid !important; place-items: center; width: 26px; height: 26px; margin: -5px -7px -5px 10px !important; padding: 0 !important;
+    html :is(.panel__heading, .forum-post__heading, thead > tr > th, thead > tr > td):has(.ptp-fold) { position: relative !important; padding-right: 46px !important; }
+    html .ptp-fold { position: absolute !important; top: 50%; right: 9px; z-index: 2; float: none !important; transform: translateY(-50%);
+      display: inline-grid !important; place-items: center; width: 26px; height: 26px; margin: 0 !important; padding: 0 !important;
       border: 0 !important; border-radius: var(--radius, 6px) !important; background: transparent !important; box-shadow: none !important;
       color: ${C.faint} !important; font-size: 0 !important; line-height: 0; letter-spacing: 0 !important; text-decoration: none !important; cursor: pointer; transition: background-color .15s, color .15s; }
     html .ptp-fold:hover, html a.ptp-fold:hover { background: rgba(255, 255, 255, .06) !important; color: ${C.text} !important; }
     html .ptp-fold:focus-visible { outline: 2px solid ${C.accent}; outline-offset: 1px; }
     .ptp-fold svg { width: 15px; height: 15px; transition: transform .32s cubic-bezier(.2, .7, .2, 1); }
     .ptp-fold.is-closed svg { transform: rotate(-90deg); }
-    .ptp-fold + .ptp-panel-right { margin-right: 6px; }
+    html .ptp-fold::after { content: attr(data-tip); position: absolute; top: 50%; right: calc(100% + 8px); padding: 5px 9px; border: 1px solid ${C.border};
+      border-radius: 6px; background: #161616; color: ${C.text}; font: 500 12px/1.2 var(--font, sans-serif); letter-spacing: 0; text-transform: none; white-space: nowrap;
+      pointer-events: none; opacity: 0; transform: translate(4px, -50%); transition: opacity .15s, transform .15s; }
+    html .ptp-fold:is(:hover, :focus-visible)::after { opacity: 1; transform: translate(0, -50%); transition-delay: .3s; }
     /* A closed panel is just its heading: no line under it */
     .panel:not(:has(> :not(.panel__heading):not(.hidden):not(script))) > .panel__heading,
     .panel.is-hidden > .panel__heading, .panel.is-collapsed > .panel__heading { border-bottom-color: transparent !important; }
-    .ptp-collapsible.is-collapsed > .panel__body { display: none !important; }
-    .panel.ptp-foldbox.is-collapsed > :not(.panel__heading), table.ptp-foldbox.is-collapsed > :is(tbody, tfoot) { display: none !important; }
+    :is(.panel, .forum-post, #ptp-fold-lift):is(.ptp-collapsible, .ptp-foldbox).is-collapsed > :not(.panel__heading, .forum-post__heading) { display: none !important; }
+    :is(table, #ptp-fold-lift).ptp-foldbox.is-collapsed > :is(tbody, tfoot) { display: none !important; }
+    #reply_box #barpreview { display: none !important; }
     table.ptp-foldbox.is-collapsed > thead > tr > * { border-bottom-color: transparent !important; }
     @keyframes ptp-reveal { from { opacity: 0; clip-path: inset(0 0 100% 0); } to { opacity: 1; clip-path: inset(0 0 0 0); } }
     #ptp-cast.is-expanded .ptp-person.is-extra,
