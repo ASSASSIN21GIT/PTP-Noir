@@ -86,6 +86,7 @@
 *, *::before, *::after { box-sizing: border-box; }
 
 html {
+  scrollbar-gutter: stable;   /* Short and long pages keep the same width, so nothing jumps sideways between them */
   -webkit-text-size-adjust: 100%;
   text-size-adjust: 100%;
   scrollbar-color: var(--border-strong) var(--bg);
