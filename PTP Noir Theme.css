@@ -525,14 +525,20 @@ td, th { padding: 0; text-align: left; vertical-align: middle; }
 }
 .table > thead a { color: var(--muted); }
 .table > thead a:hover { color: var(--text); }
-.table--panel-like > thead > tr > th, .table--panel-like > thead > tr > td {
-  font-family: var(--font-display);
-  font-size: 14px;
-  letter-spacing: 0;
-  text-transform: none;
+.table--panel-like > thead > tr > th, .table--panel-like > thead > tr > td {   /* Same height and title style as every other box */
+  padding: 11px 16px;
+  font-family: var(--font);
+  font-size: 11.5px;
+  font-weight: 600;
+  line-height: 19.5px;
+  letter-spacing: 0.18em;
+  text-transform: uppercase;
   color: var(--text);
+  vertical-align: middle;
 }
-.table--panel-like > thead a { color: var(--text); }
+.table--panel-like > thead a:not(.ptp-fold, .panel__heading__toggler, .toggle) { color: var(--faint); font: inherit; letter-spacing: inherit; text-transform: inherit; }
+.table--panel-like > thead a:first-child:not(.simple-tabs__link), .table--panel-like > thead .simple-tabs__link--active,
+.table--panel-like > thead a:not(.ptp-fold, .panel__heading__toggler, .toggle):hover { color: var(--text); }
 .table--panel-like > thead .panel__heading__toggler,
 .table--panel-like > thead .toggle { float: right; font-family: var(--font); }
 .table > tbody > tr { transition: background-color var(--ease); }
@@ -1744,7 +1750,7 @@ a:not(.ptp-btn):hover { color: var(--accent) !important; }
   .search-bar__list { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 
   /* Panels and forms: tighter, but nothing touches */
-  .panel__heading { padding: 10px 12px; }
+  .panel__heading, .table--panel-like > thead > tr > :is(th, td) { padding: 10px 12px; }
   .panel__body { padding: 12px; }
   .panel__body > .table:only-child { margin: -12px; width: calc(100% + 24px); }
   .linkbox { font-size: 12.5px; }
