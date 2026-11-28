@@ -133,7 +133,7 @@
       advanced: 'drawer',         // Movies and Collections: 'drawer' (search first), 'sections', 'toolbar' or 'classic'
       requests: 'sections',       // Requests: 'sections', 'grid' (search first + format cards) or 'classic'
       moveToMore: ['nav_comments', 'nav_staffinbox'],   // Header links that move into the More menu
-      settingsLink: true,         // Adds Customize Noir to the More menu
+      settingsLink: true,         // Adds Customize Noir to the More menu on pages without the settings gear
     },
 
     // Home page: new movies this week (IMDb), digital and physical releases (dvdsreleasedates.com)
@@ -225,7 +225,7 @@
     if (L.density === 'compact') {
       root.classList.add('noir-compact');
       out.push(`html:root { --gap: 10px !important; --gutter: 16px !important; }
-        html.noir-compact .panel__heading { padding-top: 8px !important; padding-bottom: 8px !important; }
+        html.noir-compact :is(.panel__heading, .table--panel-like > thead > tr > th, .table--panel-like > thead > tr > td) { padding-top: 8px !important; padding-bottom: 8px !important; }
         html.noir-compact .panel__body { padding: 10px 12px !important; }
         html.noir-compact :is(.table > thead > tr > th, .table > thead > tr > td, .table > tbody > tr > th, .table > tbody > tr > td, .table > tfoot > tr > td, .table > tr > td) { padding-top: 6px !important; padding-bottom: 6px !important; }
         html.noir-compact :is(.basic-movie-list__torrent-row, .group_torrent) > td { padding-top: 4px !important; padding-bottom: 4px !important; }
@@ -2076,7 +2076,7 @@
       const navBtns = {};
       const nav = h('nav.cn-nav', { role: 'tablist' },
         Object.entries(tabs).map(([k, [ic, label]]) => (navBtns[k] = h('button.cn-tab', { type: 'button', role: 'tab', onclick: () => show(k) }, svg(ic), h('span', {}, label)))),
-        h('div.cn-sp'), h('div.cn-hint', {}, 'Also in More → Customize Noir and the Tampermonkey menu.'));
+        h('div.cn-sp'), h('div.cn-hint', {}, 'Also from the sliders button beside the settings gear, and the Tampermonkey menu.'));
       const panes = {};
       // The list fades out where it meets the header and footer, only on the sides that have more to scroll to
       const edges = () => {
@@ -2240,7 +2240,26 @@
       }
     `);
     if (typeof GM_registerMenuCommand === 'function') GM_registerMenuCommand('Customize Noir…', customizeNoir);
-    if (S.settingsLink !== false) {
+    // A sliders button beside the page's settings gear; pages without the gear keep the More menu entry
+    const gear = $('#browse_settings');
+    if (gear) {
+      const btn = h('button.ptp-cn-btn', { type: 'button', 'aria-label': 'Customize Noir', dataset: { tip: 'Customize Noir' }, onclick: (e) => { e.preventDefault(); customizeNoir(); } });
+      btn.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><path d="M4 6h10M18 6h2M4 12h4M12 12h8M4 18h12"/><circle cx="16" cy="6" r="2"/><circle cx="10" cy="12" r="2"/><circle cx="18" cy="18" r="2"/></svg>';
+      gear.before(btn);
+      gear.parentElement.classList.add('ptp-cn-gearbox');
+      css.push(`
+        .ptp-cn-gearbox { display: flex !important; align-items: center; gap: 4px; }
+        html .ptp-cn-btn { position: relative; display: grid; place-items: center; width: 26px; height: 26px; margin: 0; padding: 0 !important; border: 0 !important;
+          border-radius: var(--radius, 6px) !important; background: none !important; color: var(--muted, #9b9a95) !important; box-shadow: none !important; cursor: pointer;
+          transition: background-color .15s, color .15s; }
+        html .ptp-cn-btn svg { width: 18px; height: 18px; }
+        html .ptp-cn-btn:hover, html .ptp-cn-btn:focus-visible { background: var(--hover, rgba(255, 255, 255, .06)) !important; color: var(--accent, #c8a96a) !important; }
+        html .ptp-cn-btn:focus-visible { outline: 2px solid var(--accent, #c8a96a); outline-offset: 2px; }
+        html .ptp-cn-btn::after { content: attr(data-tip); position: absolute; top: calc(100% + 8px); right: 0; z-index: 50; padding: 6px 10px; border: 1px solid var(--border-strong, #2c2c2c);
+          border-radius: 6px; background: #161616; color: var(--text, #ecebe6); font: 500 12px/1.2 var(--font, sans-serif); white-space: nowrap; pointer-events: none;
+          opacity: 0; transform: translateY(-3px); transition: opacity .15s, transform .15s; }
+        html .ptp-cn-btn:hover::after, html .ptp-cn-btn:focus-visible::after { opacity: 1; transform: none; transition-delay: .25s; }`);
+    } else if (S.settingsLink !== false) {
       const moreMenu = $('#nav_more .user-info-bar__drop-down-menu');
       if (moreMenu) moreMenu.append(h('li.user-info-bar__drop-down-menu__item', {},
         h('a.user-info-bar__drop-down-menu__link', { href: '#', onclick: (e) => { e.preventDefault(); $('#nav_more')?.classList.remove('is-open'); customizeNoir(); } }, 'Customize Noir')));
