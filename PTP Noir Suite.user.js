@@ -498,8 +498,46 @@
   wireSiteToggles();
   onPageChange(wireSiteToggles);
 
+  // Every other box gets the same chevron, so all of them fold; each one remembers its state per kind of page
+  const FOLD_KEY = 'ptp-noir-folds';
+  function foldEveryBox() {
+    let saved = {};
+    try { saved = JSON.parse(localStorage.getItem(FOLD_KEY) || '{}') || {}; } catch (e) { saved = {}; }
+    const page = (location.pathname.replace(/^\/|\.php$/g, '') || 'index');
+    for (const box of $$('.panel, table.table--panel-like')) {
+      if (box.dataset.ptpFoldBox || box.classList.contains('ptp-panel') || box.classList.contains('box_albumart')) continue;
+      if (box.parentElement.closest('.panel, table')) continue;   // Boxes inside boxes follow their parent
+      const isTable = box.tagName === 'TABLE';
+      const head = isTable ? $(':scope > thead > tr:first-child > :is(th, td):first-child', box) : $(':scope > .panel__heading', box);
+      if (!head || $('.ptp-fold', isTable ? box.tHead : head)) continue;
+      const parts = () => (isTable ? [...box.tBodies, box.tFoot] : [...box.children].filter((c) => c !== head && c.tagName !== 'SCRIPT')).filter(Boolean);
+      if (!parts().length) continue;
+      box.dataset.ptpFoldBox = '1';
+      const name = page + ':' + (box.id || (isTable ? box.tHead : head).textContent.replace(/\(.*?\)|\d[\d,.]*/g, '').replace(/\s+/g, ' ').trim().slice(0, 40));
+      let open = saved[name] !== 0;
+      box.classList.add('ptp-foldbox');
+      box.classList.toggle('is-collapsed', !open);
+      const fold = foldButton(open);
+      head.prepend(fold);   // Floats right; first in line sits furthest right
+      const flip = () => {
+        if (fold.dataset.busy) return;
+        fold.dataset.busy = '1';
+        open = !open;
+        foldPaint(fold, open);
+        try { const all = JSON.parse(localStorage.getItem(FOLD_KEY) || '{}') || {}; if (open) delete all[name]; else all[name] = 0; localStorage.setItem(FOLD_KEY, JSON.stringify(all)); } catch (e) { /* private mode */ }
+        if (!open) slide(parts(), false, () => { box.classList.add('is-collapsed'); delete fold.dataset.busy; });
+        else { box.classList.remove('is-collapsed'); slide(parts(), true, () => { delete fold.dataset.busy; }); }
+      };
+      fold.addEventListener('click', (e) => { e.preventDefault(); e.stopPropagation(); flip(); });
+      const title = isTable ? null : $('.panel__heading__title', head);
+      if (title) title.addEventListener('click', (e) => { if (!e.target.closest('a, button, input, select, label')) flip(); });
+    }
+  }
+  foldEveryBox();
+  onPageChange(foldEveryBox);
+
   // A panel in the site's own markup. Collapsible ones remember their state.
-  function panel(id, title, { collapsible = false, open = true } = {}) {
+  function panel(id, title, { collapsible = true, open = true } = {}) {   // Every box folds
     const right = h('span.ptp-panel-right');
     const titleEl = h('span.panel__heading__title', {}, title);
     const head = h('div.panel__heading', {}, titleEl, right);
@@ -574,6 +612,8 @@
     .panel:not(:has(> :not(.panel__heading):not(.hidden):not(script))) > .panel__heading,
     .panel.is-hidden > .panel__heading, .panel.is-collapsed > .panel__heading { border-bottom-color: transparent !important; }
     .ptp-collapsible.is-collapsed > .panel__body { display: none !important; }
+    .panel.ptp-foldbox.is-collapsed > :not(.panel__heading), table.ptp-foldbox.is-collapsed > :is(tbody, tfoot) { display: none !important; }
+    table.ptp-foldbox.is-collapsed > thead > tr > * { border-bottom-color: transparent !important; }
     @keyframes ptp-reveal { from { opacity: 0; clip-path: inset(0 0 100% 0); } to { opacity: 1; clip-path: inset(0 0 0 0); } }
     #ptp-cast.is-expanded .ptp-person.is-extra,
     #ptp-parents-guide .pg-items:not([hidden]) { animation: ptp-reveal .35s cubic-bezier(.2, .7, .2, 1) both; }
@@ -2325,6 +2365,31 @@
     onPageChange(scan);
   }
 
+  // A click anywhere on a torrent row opens its details, the same as clicking its name
+  document.addEventListener('click', (e) => {
+    if (e.defaultPrevented || e.button !== 0 || e.ctrlKey || e.metaKey || e.shiftKey || e.altKey) return;
+    const row = e.target.closest('tr.group_torrent_header');
+    if (!row || e.target.closest('a, button, input, select, textarea, label, [role="button"], [onclick]')) return;
+    if (String(window.getSelection?.() || '').trim()) return;   // Selecting text doesn't count as a click
+    $('a.torrent-info-link', row)?.click();
+  });
+  document.head.append(h('style', {}, 'tr.group_torrent_header { cursor: pointer; } tr.group_torrent_header :is(a, button, input, label) { cursor: pointer; }'));
+
+  // YouTube trailers: PTP asks browsers to send no referrer at all, and YouTube now refuses embeds without one (Error 153),
+  // so each YouTube frame sends just the site's address and is reloaded once with it
+  const fixYouTube = () => $$('iframe[src*="youtube.com/embed"], iframe[src*="youtube-nocookie.com/embed"]').forEach((f) => {
+    if (f.dataset.ptpRef) return;
+    f.dataset.ptpRef = '1';
+    f.referrerPolicy = 'strict-origin-when-cross-origin';
+    f.setAttribute('allow', 'accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share');
+    f.setAttribute('allowfullscreen', '');
+    const src = f.getAttribute('src');
+    f.setAttribute('src', 'about:blank');
+    f.setAttribute('src', src);
+  });
+  fixYouTube();
+  onPageChange(fixYouTube);
+
   if (CONFIG.alignSidebar) {
     alignSidebar();
     window.addEventListener('load', alignSidebar);
@@ -2433,7 +2498,7 @@
     };
 
     // Panel
-    const p = panel('ptp-upcoming', '');
+    const p = panel('ptp-upcoming', '', { collapsible: false });   // Has its own fold
     const tabLinks = tabs.map((id) => h('a.ptp-up-tab', { href: '#', dataset: { view: id }, onclick: (e) => { e.preventDefault(); show(id); } }, VIEWS[id]));
     $('.panel__heading__title', p.head).replaceChildren(...tabLinks.flatMap((a, i) => (i ? [h('span.ptp-up-tabsep', {}, '|'), a] : [a])));
     const startHidden = store('hidden') === '1';
