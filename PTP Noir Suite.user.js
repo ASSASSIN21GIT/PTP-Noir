@@ -109,7 +109,8 @@
       discType: 'BDDisc', remuxType: 'BDRemux',
     },
 
-    markLargest: true,            // Largest torrent in each section (full discs don't count)
+    markLargest: true,            // Largest torrent in each section
+    largestCountsDiscs: false,    // true = full discs can be the largest too
     foldSDWhen1080p: true,
     foldHDWhenUHDBluray: true,
 
@@ -179,7 +180,22 @@
     time: [() => CONFIG.time.enabled, (v) => { CONFIG.time.enabled = v; }],
     highlight: [() => CONFIG.highlight.enabled, (v) => { CONFIG.highlight.enabled = v; }],
     markLargest: [() => CONFIG.markLargest, (v) => { CONFIG.markLargest = v; }],
-    foldLower: [() => CONFIG.foldSDWhen1080p || CONFIG.foldHDWhenUHDBluray, (v) => { CONFIG.foldSDWhen1080p = CONFIG.foldHDWhenUHDBluray = v; }],
+    foldSD: [() => CONFIG.foldSDWhen1080p, (v) => { CONFIG.foldSDWhen1080p = v; }],
+    foldHD: [() => CONFIG.foldHDWhenUHDBluray, (v) => { CONFIG.foldHDWhenUHDBluray = v; }],
+    largestDiscs: [() => CONFIG.largestCountsDiscs, (v) => { CONFIG.largestCountsDiscs = v; }],
+    recentDays: [() => String(CONFIG.time.recentDays), (v) => { CONFIG.time.recentDays = Math.max(1, +v || 7); }],
+    dimOthers: [() => CONFIG.highlight.dimOthers, (v) => { CONFIG.highlight.dimOthers = v; }],
+    fileName: [() => CONFIG.highlight.fileNameTemplate, (v) => { if (v.trim()) CONFIG.highlight.fileNameTemplate = v; }],
+    remuxLabel: [() => CONFIG.highlight.remuxType, (v) => { if (v.trim()) CONFIG.highlight.remuxType = v; }],
+    discLabel: [() => CONFIG.highlight.discType, (v) => { if (v.trim()) CONFIG.highlight.discType = v; }],
+    subsOrder: [() => (CONFIG.subtitles.alphabetical ? 'alpha' : 'track'), (v) => { CONFIG.subtitles.alphabetical = v !== 'track'; }],
+    subsForced: [() => CONFIG.subtitles.hideForced, (v) => { CONFIG.subtitles.hideForced = v; }],
+    tags: [() => CONFIG.tags.enabled, (v) => { CONFIG.tags.enabled = v; }],
+    tagGroup: [() => CONFIG.tags.addReleaseGroup, (v) => { CONFIG.tags.addReleaseGroup = v; }],
+    tagStatus: [() => CONFIG.tags.addStatus, (v) => { CONFIG.tags.addStatus = v; }],
+    tagService: [() => CONFIG.tags.addWebSource, (v) => { CONFIG.tags.addWebSource = v; }],
+    tagDvHdr: [() => CONFIG.tags.combineDolbyVisionHDR, (v) => { CONFIG.tags.combineDolbyVisionHDR = v; }],
+    tagX265: [() => CONFIG.tags.hideX265WithHDR, (v) => { CONFIG.tags.hideX265WithHDR = v; }],
     subtitles: [() => CONFIG.subtitles.enabled, (v) => { CONFIG.subtitles.enabled = v; }],
     castPhotos: [() => CONFIG.imdb.castPhotos, (v) => { CONFIG.imdb.castPhotos = v; }],
     castRows: [() => (CONFIG.imdb.castMainRows >= 99 ? 'all' : String(CONFIG.imdb.castMainRows)), (v) => { CONFIG.imdb.castMainRows = v === 'all' ? 99 : Math.max(1, +v || 1); }],
@@ -508,6 +524,7 @@
     for (const box of $$('.panel, table.table--panel-like, #reply_box')) {
       if (box.dataset.ptpFoldBox || box.classList.contains('ptp-panel') || box.classList.contains('box_albumart')) continue;
       if (box.matches('#torrent-table, .torrent_table')) continue;   // The torrent list has Reveal All / Close All instead
+      if (box.tagName === 'TABLE' && box.tHead?.rows[0]?.cells.length !== 1) continue;   // Only card-like tables with one heading cell, not lists with columns
       if (box.parentElement.closest('.panel, table')) continue;   // Boxes inside boxes follow their parent
       const isTable = box.tagName === 'TABLE';
       const head = isTable ? $(':scope > thead > tr:first-child > :is(th, td):first-child', box) : $(':scope > :is(.panel__heading, .forum-post__heading)', box);
@@ -2043,11 +2060,23 @@
         return h('div.cn-seg', { role: 'radiogroup' }, opts.map(([v, label]) => h('label', {},
           h('input', { type: 'radio', name, value: v, checked: String(pick[key]) === v, onchange: () => set(key, v) }), h('span', {}, label))));
       };
+      const text = (key, { wide = false, placeholder = '', onInput } = {}) => {
+        const input = h(`input.cn-txt${wide ? '.cn-txt--wide' : ''}`, { type: 'text', value: pick[key], placeholder, spellcheck: false,
+          oninput: (e) => { set(key, e.target.value); onInput?.(); } });
+        return input;
+      };
+      const fileNamePreview = h('span.cn-preview');
+      const paintPreview = () => {
+        const tpl = pick.fileName || CONFIG.highlight.fileNameTemplate;
+        fileNamePreview.textContent = 'e.g. ' + tpl.replace('{Title}', 'Movie Title').replace('{Year}', '2024').replace('{Resolution}', CONFIG.highlight.hdRes)
+          .replace('{Type}', pick.remuxLabel || 'BDRemux').replace('{Group}', 'Group');
+      };
+      paintPreview();
       const list = (key, opts) => h('select.cn-sel', { onchange: (e) => set(key, e.target.value) },
         opts.map(([v, label]) => h('option', { value: v, selected: pick[key] === v }, label)));
       const rows = (title, desc, items) => h('section.cn-grp', {}, h('h4', {}, title), desc ? h('p.cn-gd', {}, desc) : null,
         h('div.cn-rows', {}, items.map(([ic, label, sub, ctl, dep]) => {
-          const row = h('div.cn-row', {}, h('span.cn-ri', {}, svg(ic)), h('div.cn-rt', {}, h('b', {}, label), sub ? h('span', {}, sub) : null), ctl);
+          const row = h('div.cn-row', {}, h('span.cn-ri', {}, svg(ic)), h('div.cn-rt', {}, h('b', {}, label), sub ? (typeof sub === 'string' ? h('span', {}, sub) : h('span', {}, sub)) : null), ctl);
           if (dep) { row.dataset.dep = dep; }
           return row;
         })));
@@ -2067,12 +2096,32 @@
         ]],
         movie: ['film', 'Movie Pages', () => [
           cards('tagStyle', 'Torrent Tags', 'How release details look in torrent names.', [['coloured', 'Coloured'], ['pills', 'Coloured Pills'], ['plain', 'Plain']], 3),
+          rows('Tags', '', [
+            ['tag', 'Improved Tags', 'Release details as readable, coloured tags.', toggle('tags')],
+            ['users', 'Release Group', 'The group as its own tag at the end.', toggle('tagGroup'), 'tags'],
+            ['check', 'Your Status', 'Seeding, Snatched, Uploaded and more as a tag.', toggle('tagStatus'), 'tags'],
+            ['film', 'Streaming Service', 'WEB-DL (Netflix) instead of plain WEB-DL.', toggle('tagService'), 'tags'],
+            ['spark', 'Combine DV And HDR', 'Dolby Vision with HDR10 becomes one DV HDR tag.', toggle('tagDvHdr'), 'tags'],
+            ['disc', 'Hide x265 With HDR', 'HDR and Dolby Vision already imply x265.', toggle('tagX265'), 'tags'],
+          ]),
           rows('Torrent List', '', [
             ['clock', 'Time Column', 'When each torrent was uploaded, with recent ones marked.', toggle('time')],
-            ['star', 'Highlight Remux And Discs', 'Accent marks on Remux and full-disc rows, with Copy File Name.', toggle('highlight')],
+            ['clock', 'Recent Means', 'Uploads newer than this get marked.', seg('recentDays', [['1', '1 Day'], ['3', '3 Days'], ['7', '1 Week'], ['14', '2 Weeks'], ['30', '1 Month']]), 'time'],
             ['size', 'Mark The Largest', 'A Largest badge on the biggest file in each section.', toggle('markLargest')],
-            ['fold', 'Fold Lower Qualities', 'Fold SD when 1080p exists, and HD when a UHD Blu-ray exists.', toggle('foldLower')],
+            ['disc', 'Full Discs Count Too', 'Let full Blu-ray discs be the largest.', toggle('largestDiscs'), 'markLargest'],
+            ['fold', 'Fold SD When 1080p Exists', 'Standard Definition starts folded.', toggle('foldSD')],
+            ['fold', 'Fold HD When A UHD Blu-ray Exists', 'High Definition starts folded.', toggle('foldHD')],
+          ]),
+          rows('Remux And Full Discs', 'In the HD and UHD sections.', [
+            ['star', 'Highlight Remux And Discs', 'Accent marks on those rows, with a Copy File Name button.', toggle('highlight')],
+            ['grid', 'Dim Other Rows', 'Everything else in HD and UHD steps back.', toggle('dimOthers'), 'highlight'],
+            ['tag', 'File Name', h('span', {}, 'Tokens: {Title} {Year} {Resolution} {Type} {Group}. ', fileNamePreview), text('fileName', { wide: true, onInput: paintPreview }), 'highlight'],
+            ['tag', 'Type Names', 'What {Type} becomes for a Remux and a full disc.', h('div.cn-pair2', {}, text('remuxLabel', { placeholder: 'Remux', onInput: paintPreview }), text('discLabel', { placeholder: 'Disc' })), 'highlight'],
+          ]),
+          rows('Subtitles', '', [
             ['cc', 'Subtitle Tags', 'Languages pulled from MediaInfo and BDInfo boxes.', toggle('subtitles')],
+            ['list', 'Order', '', seg('subsOrder', [['alpha', 'A To Z'], ['track', 'Track Order']]), 'subtitles'],
+            ['x', 'Hide Forced Subtitles', '', toggle('subsForced'), 'subtitles'],
           ]),
           rows('Movie Details', 'Panels added from IMDb.', [
             ['users', 'Cast Photos', 'Photos for the cast, in billing order.', toggle('castPhotos')],
@@ -2249,6 +2298,12 @@
       .cn-seg input:checked + span { background: #262626; color: var(--text); }
       .cn-seg input:focus-visible + span { outline: 2px solid var(--accent); outline-offset: 1px; }
       html #ptp-cn .cn-sel { min-width: 170px; height: 32px; }
+      html #ptp-cn .cn-txt { width: 130px; height: 32px; margin: 0; padding: 0 10px !important; border: 1px solid var(--border-strong, #333) !important; border-radius: 6px !important;
+        background: #0c0c0c !important; color: var(--text) !important; font: 500 12.5px/1 var(--mono, ui-monospace, monospace) !important; box-shadow: none !important; }
+      html #ptp-cn .cn-txt--wide { width: min(380px, 40vw); }
+      html #ptp-cn .cn-txt:focus { border-color: var(--accent) !important; outline: 0; }
+      .cn-pair2 { display: flex; gap: 6px; }
+      .cn-preview { display: block; margin-top: 2px; color: var(--muted); font-family: var(--mono, ui-monospace, monospace); font-size: 11px; word-break: break-all; }
       .cn-foot { display: flex; align-items: center; gap: 10px; padding: 14px 22px; border-top: 1px solid var(--hairline, #222); }
       .cn-note { color: var(--faint); font-size: 12px; }
       #ptp-cn .cn-btn { display: inline-flex; align-items: center; gap: 7px; height: 36px; padding: 0 16px !important; border: 0 !important; border-radius: 6px !important;
@@ -2373,6 +2428,51 @@
     scan();
     onPageChange(scan);
   }
+
+  // Noir tooltips: every title="…" on the site shows in the Noir style instead of the browser's plain box
+  (function noirTips() {
+    const tip = h('div', { id: 'ptp-tip', role: 'tooltip' });
+    document.body.append(tip);
+    let cur = null, timer = 0;
+    const hide = () => { clearTimeout(timer); cur = null; tip.classList.remove('is-on'); };
+    const place = (el) => {
+      const r = el.getBoundingClientRect(), vw = document.documentElement.clientWidth, vh = window.innerHeight;
+      tip.style.left = '0px'; tip.style.top = '0px';
+      const t = tip.getBoundingClientRect();
+      let x = r.left + r.width / 2 - t.width / 2, y = r.bottom + 8;
+      if (y + t.height > vh - 6) y = r.top - t.height - 8;
+      x = Math.max(6, Math.min(x, vw - t.width - 6));
+      tip.style.left = `${Math.round(x)}px`; tip.style.top = `${Math.round(y)}px`;
+    };
+    document.addEventListener('mouseover', (e) => {
+      const el = e.target.closest?.('[title], [data-ptp-tip]');
+      if (!el || el === cur) return;
+      if (el.closest('svg') && el.tagName.toLowerCase() !== 'svg') return;
+      if (el.matches('[data-hasqtip], [oldtitle], [aria-describedby^="qtip"]') || el.closest('.qtip')) return;   // PTP's own hover cards keep working
+      const t = el.getAttribute('title');
+      if (t !== null) {
+        el.removeAttribute('title');
+        if (t.trim()) el.dataset.ptpTip = t; else return;
+        if (!el.hasAttribute('aria-label') && !el.textContent.trim()) el.setAttribute('aria-label', t);
+      }
+      hide(); cur = el;
+      timer = setTimeout(() => {
+        if (cur !== el || !el.isConnected) return;
+        tip.textContent = el.dataset.ptpTip;
+        place(el);
+        tip.classList.add('is-on');
+      }, 350);
+    }, true);
+    document.addEventListener('mouseout', (e) => { if (cur && !cur.contains(e.relatedTarget)) hide(); }, true);
+    document.addEventListener('mousedown', hide, true);
+    document.addEventListener('scroll', hide, { capture: true, passive: true });
+    document.head.append(h('style', {}, `
+      #ptp-tip { position: fixed; z-index: 100000; max-width: min(420px, calc(100vw - 12px)); padding: 6px 10px; border: 1px solid var(--border-strong, #2c2c2c);
+        border-radius: 6px; background: #161616; color: var(--text, #ecebe6); font: 500 12px/1.35 var(--font, sans-serif); letter-spacing: 0; text-transform: none;
+        white-space: pre-line; overflow-wrap: anywhere; pointer-events: none; box-shadow: 0 10px 24px rgba(0, 0, 0, .45);
+        opacity: 0; transform: translateY(-3px); transition: opacity .15s, transform .15s; }
+      #ptp-tip.is-on { opacity: 1; transform: none; }`));
+  })();
 
   // A click anywhere on a torrent row opens its details, the same as clicking its name
   document.addEventListener('click', (e) => {
@@ -2816,7 +2916,7 @@
       return null;
     };
     for (const sec of sections) {
-      const candidates = sec.torrents.filter((r) => !isFullDisc(r));
+      const candidates = CONFIG.largestCountsDiscs ? sec.torrents : sec.torrents.filter((r) => !isFullDisc(r));
       if (candidates.length < 2) continue;
       let best = null;
       for (const row of candidates) {
