@@ -1,0 +1,3267 @@
+// ==UserScript==
+// @name         PTP Noir Suite
+// @namespace    https://passthepopcorn.me/
+// @version      1.0
+// @description  Companion to the Noir theme: smarter search, a richer torrent list, IMDb extras on movie pages and a Customize Noir panel.
+// @match        https://passthepopcorn.me/*
+// @match        https://*.passthepopcorn.me/*
+// @icon         https://passthepopcorn.me/favicon.ico
+// @connect      api.graphql.imdb.com
+// @connect      themoviedb.org
+// @connect      www.themoviedb.org
+// @connect      dvdsreleasedates.com
+// @connect      www.dvdsreleasedates.com
+// @grant        GM_xmlhttpRequest
+// @grant        GM_getValue
+// @grant        GM_setValue
+// @grant        GM_deleteValue
+// @grant        GM_listValues
+// @grant        GM_registerMenuCommand
+// @grant        unsafeWindow
+// @run-at       document-start
+// @noframes
+// ==/UserScript==
+
+/*
+  What it does:
+    • Search: one header field with a scope menu (or the other looks in Customize Noir), search-first filters on
+      Movies and Collections, a cleaner request search.
+    • Torrent list: colour-coded tags, a Time column with recent and latest uploads marked, Remux and Disc
+      highlighting with Copy File Name, the largest torrent in each section, folding sections, Reveal All / Close All.
+    • Torrent details: a Subtitles column in MediaInfo and BDInfo boxes.
+    • Movie page (from IMDb): Ratings & Parents Guide, cast photos, Technical Specs, Box Office, Awards, Keywords,
+      Alternate Versions, Soundtrack and More Like This.
+    • Everywhere: one Show / Hide control with a slide, back to top, the Noir tab icon, footer credits,
+      optional still frames for animated forum avatars and signatures.
+
+  Replaces these scripts (turn them off so nothing shows twice):
+    • PTP Torrent Table Helpers (earlier versions of this script) and Blu-ray Highlighter
+    • PTP Improved Tags (jmxd)
+    • PTP Subtitle Tags in BDInfo and MediaInfo boxes (SB100)
+    • PTP - Add Time Column and Highlight Recent Torrents (mcnellis)
+    • PTP Add cast photos (Chameleon)
+    • PTP - iMDB Combined Script (Audionut)
+    • The Parents Guide part of PTP Suite (All-in-One) and Get Technical Information from IMDb
+*/
+
+(function () {
+  'use strict';
+
+  /* ==========================================================================
+     Settings
+     ========================================================================== */
+  const CONFIG = {
+    // Tags in torrent names
+    tags: {
+      enabled: true,
+      addReleaseGroup: true,
+      addStatus: true,            // Seeding, Snatched, Uploaded … as a tag
+      addWebSource: true,         // WEB-DL (Netflix)
+      combineDolbyVisionHDR: true,// Dolby Vision / HDR10 → DV HDR
+      hideX265WithHDR: true,      // x265 / H.265 is implied by HDR and Dolby Vision
+      remove: [],                 // Tags you never want to see, e.g. ['MKV', 'x264']
+      rename: {
+        '2160p': '4K',
+        'WEB': 'WEB-DL',
+        'Dolby Vision': 'DV',
+        'Dolby Vision HDR10': 'DV HDR',
+        'Dolby Vision HDR10+': 'DV HDR10+',
+        'HDR10': 'HDR',
+        'Dolby Atmos': 'Atmos',
+        "Collector's Edition": "Collector's",
+        'With Commentary': 'Commentary',
+        'Reported': '⚑ Reported',
+      },
+      freeleechText: '★ FL',
+      halfLeechText: '★ Half-Leech',
+      // Colours: by kind of tag, then by exact tag (exact wins). Any CSS colour works.
+      colors: {
+        kind: {
+          source: '#5aa9e6', dv: '#ef5f5f', hdr: '#4cc38a', audio: '#4f9cf9', remux: '#e8b545',
+          scene: '#e0659f', group: '#b18cf2', freeleech: '#f5c542', trumpable: '#f08c3c', reported: '#f0565b',
+        },
+        tag: {
+          'DVD': '#d9a46a', 'WEB': '#5ec4c4', 'HDTV': '#d9a46a', '10-bit': 'inherit',
+          'Dolby Vision HDR10': '#4cc38a', 'Dolby Vision HDR10+': '#4cc38a',
+          'Internal': '#4cc38a', 'Exclusive': '#c97bdb',
+          'Seeding': '#f5c542', 'Snatched': '#4f9cf9', 'Downloaded': '#9aa4b2', 'Uploaded': '#b18cf2', 'Leeching': '#f0565b',
+        },
+        service: { // WEB-DL (Netflix)
+          'Netflix': '#e5484d', 'Amazon': '#2fb4e8', 'Disney+': '#4f7cff', 'Apple TV+': '#c8ccd4', 'iTunes': '#f472b6',
+          'HBO Max': '#8b5cf6', 'HBO': '#8b5cf6', 'Max': '#6d6dff', 'Hulu': '#3ddc84', 'Movies Anywhere': '#14b8a6',
+          'Paramount+': '#3b82f6', 'Peacock': '#f5c518', 'Criterion': '#e6e6e6', 'BBC iPlayer': '#ff4fa3', 'Mubi': '#e6e6e6', 'Comedy Central': '#f3be00',
+        },
+      },
+    },
+
+    // Time column
+    time: {
+      enabled: true,
+      recentDays: 7,              // Uploads newer than this are marked as recent
+    },
+
+    // Remux and full-disc highlighting (HD and UHD sections)
+    highlight: {
+      enabled: true,
+      dimOthers: true,
+      fileNameTemplate: '{Title} ({Year}) [{Resolution}][{Type}][{Group}]',
+      hdRes: '1080P', uhdRes: '2160P',
+      discType: 'BDDisc', remuxType: 'BDRemux',
+    },
+
+    markLargest: true,            // Largest torrent in each section (full discs don't count)
+    foldSDWhen1080p: true,
+    foldHDWhenUHDBluray: true,
+
+    subtitles: {
+      enabled: true,
+      alphabetical: true,         // false = order of the tracks in the file
+      hideForced: false,
+    },
+
+    footerCredits: true,          // "Noir · ASSASSIN21 | Credits" at the bottom of every page
+    freezeAvatars: false,         // Animated forum avatars show one still frame; hover to play
+    freezeSignatures: false,      // The same for animated images in signatures and user titles
+    favicon: true,                // The Noir "P" film-frame icon in your browser tab
+    backToTop: true,              // A small button that appears once you scroll down
+    alignSidebar: true,           // Side cards line up with the posters / panels beside them
+
+    // Search looks. Easier: Tampermonkey menu → Customize Noir…, or More → Customize Noir (what you pick there wins over these)
+    search: {
+      header: 'scope',            // 'scope' (one field + scope menu), 'unified' (wide field, scopes as tabs), 'strip' (all seven fields), 'classic'
+      headerLinks: 'even',        // 'even', 'edges' or 'split' (left and right)
+      advanced: 'drawer',         // Movies and Collections: 'drawer' (search first), 'sections', 'toolbar' or 'classic'
+      requests: 'sections',       // Requests: 'sections', 'grid' (search first + format cards) or 'classic'
+      moveToMore: ['nav_comments', 'nav_staffinbox'],   // Header links that move into the More menu
+      settingsLink: true,         // Adds Customize Noir to the More menu
+    },
+
+    // Home page: new movies this week (IMDb), digital and physical releases (dvdsreleasedates.com)
+    upcoming: {
+      enabled: true,
+      tabs: ['list', 'calendar', 'digital', 'physical'],
+      defaultTab: 'list',         // The last tab you opened is remembered
+      country: 'US',              // Release dates for this country, e.g. 'GB', 'TR'
+      posterLinks: 'imdb',        // 'imdb' or 'letterboxd'
+      cacheHours: 24,
+      ptpCacheHours: 24,
+      ptpCheckDelayMs: 1200,      // Pause between "Is it on PTP?" checks, to go easy on the site
+    },
+
+    // Movie page panels from IMDb (one request per movie, cached)
+    imdb: {
+      cacheDays: 7,
+      parentsGuide: true,
+      castPhotos: true,
+      castMainRows: 1,            // Rows of main cast shown; the rest sit behind Supporting Cast
+      techSpecs: true,
+      boxOffice: true,
+      awards: true,
+      keywords: true,
+      alternateVersions: true,
+      soundtrack: true,
+      moreLikeThis: true,
+      certCountries: ['GB', 'US'],// Preferred age-rating country, in order
+    },
+  };
+
+  /* ==========================================================================
+     Customize Noir: what you pick in the panel is saved in Tampermonkey and laid over CONFIG
+     (Tampermonkey menu → Customize Noir…, or More → Customize Noir)
+     ========================================================================== */
+  const LOOK_DEFAULTS = { posters: 'muted', density: 'comfortable', corners: 'soft', textSize: 'standard', tagStyle: 'coloured' };
+  const LOOK_CHOICES = {
+    posters: ['muted', 'colour', 'dim'], density: ['comfortable', 'compact'], corners: ['soft', 'sharp'],
+    textSize: ['small', 'standard', 'large', 'larger'], tagStyle: ['coloured', 'pills', 'plain'],
+  };
+  // Switches and choices that live in CONFIG: [read, write]
+  const PREF_MAP = {
+    time: [() => CONFIG.time.enabled, (v) => { CONFIG.time.enabled = v; }],
+    highlight: [() => CONFIG.highlight.enabled, (v) => { CONFIG.highlight.enabled = v; }],
+    markLargest: [() => CONFIG.markLargest, (v) => { CONFIG.markLargest = v; }],
+    foldLower: [() => CONFIG.foldSDWhen1080p || CONFIG.foldHDWhenUHDBluray, (v) => { CONFIG.foldSDWhen1080p = CONFIG.foldHDWhenUHDBluray = v; }],
+    subtitles: [() => CONFIG.subtitles.enabled, (v) => { CONFIG.subtitles.enabled = v; }],
+    castPhotos: [() => CONFIG.imdb.castPhotos, (v) => { CONFIG.imdb.castPhotos = v; }],
+    castRows: [() => (CONFIG.imdb.castMainRows >= 99 ? 'all' : String(CONFIG.imdb.castMainRows)), (v) => { CONFIG.imdb.castMainRows = v === 'all' ? 99 : Math.max(1, +v || 1); }],
+    parentsGuide: [() => CONFIG.imdb.parentsGuide, (v) => { CONFIG.imdb.parentsGuide = v; }],
+    techBox: [() => CONFIG.imdb.techSpecs || CONFIG.imdb.boxOffice, (v) => { CONFIG.imdb.techSpecs = CONFIG.imdb.boxOffice = v; }],
+    awards: [() => CONFIG.imdb.awards, (v) => { CONFIG.imdb.awards = v; }],
+    altVersions: [() => CONFIG.imdb.alternateVersions, (v) => { CONFIG.imdb.alternateVersions = v; }],
+    soundtrack: [() => CONFIG.imdb.soundtrack, (v) => { CONFIG.imdb.soundtrack = v; }],
+    keywordsMlt: [() => CONFIG.imdb.keywords || CONFIG.imdb.moreLikeThis, (v) => { CONFIG.imdb.keywords = CONFIG.imdb.moreLikeThis = v; }],
+    upcoming: [() => CONFIG.upcoming.enabled, (v) => { CONFIG.upcoming.enabled = v; }],
+    upcomingTab: [() => CONFIG.upcoming.defaultTab, (v) => { CONFIG.upcoming.defaultTab = v; }],
+    upcomingCountry: [() => CONFIG.upcoming.country, (v) => { CONFIG.upcoming.country = v; }],
+    posterLinks: [() => CONFIG.upcoming.posterLinks, (v) => { CONFIG.upcoming.posterLinks = v; }],
+    backToTop: [() => CONFIG.backToTop, (v) => { CONFIG.backToTop = v; }],
+    favicon: [() => CONFIG.favicon, (v) => { CONFIG.favicon = v; }],
+    alignSidebar: [() => CONFIG.alignSidebar, (v) => { CONFIG.alignSidebar = v; }],
+    freezeAvatars: [() => CONFIG.freezeAvatars, (v) => { CONFIG.freezeAvatars = v; }],
+    freezeSignatures: [() => CONFIG.freezeSignatures, (v) => { CONFIG.freezeSignatures = v; }],
+  };
+  const PREFS = (() => {
+    let p = {};
+    try {
+      if (typeof GM_getValue === 'function') p = { ...(GM_getValue('searchLook', {}) || {}), ...(GM_getValue('noirPrefs', {}) || {}) };
+    } catch { /* no GM storage */ }
+    return p && typeof p === 'object' ? p : {};
+  })();
+  const PREF_DEFAULTS = Object.fromEntries(Object.entries(PREF_MAP).map(([k, [get]]) => [k, get()]));   // CONFIG before your picks
+  for (const [k, [, set]] of Object.entries(PREF_MAP)) {
+    if (!(k in PREFS) || typeof PREFS[k] !== typeof PREF_DEFAULTS[k]) continue;
+    try { set(PREFS[k]); } catch { /* bad value, keep CONFIG */ }
+  }
+  const LOOK_NOW = { ...LOOK_DEFAULTS };
+  for (const [k, list] of Object.entries(LOOK_CHOICES)) if (list.includes(PREFS[k])) LOOK_NOW[k] = PREFS[k];
+  const ACCENT_HEX = '#c8a96a';   // The theme's brass, for the drawn check marks
+
+  (function applyLook() {
+    const L = LOOK_NOW, root = document.documentElement, out = [];
+    if (L.posters === 'colour') out.push('html:root { --poster-filter: none !important; }');
+    if (L.posters === 'dim') out.push('html:root { --poster-filter: brightness(.82) !important; }');
+    if (L.corners === 'sharp') out.push('html:root { --radius: 2px !important; --radius-sm: 2px !important; }');
+    const zoom = { small: .93, large: 1.07, larger: 1.14 }[L.textSize];
+    if (zoom) out.push(`#wrapper > :not(#header) { zoom: ${zoom}; }`);
+    if (L.density === 'compact') {
+      root.classList.add('noir-compact');
+      out.push(`html:root { --gap: 10px !important; --gutter: 16px !important; }
+        html.noir-compact .panel__heading { padding-top: 8px !important; padding-bottom: 8px !important; }
+        html.noir-compact .panel__body { padding: 10px 12px !important; }
+        html.noir-compact :is(.table > thead > tr > th, .table > thead > tr > td, .table > tbody > tr > th, .table > tbody > tr > td, .table > tfoot > tr > td, .table > tr > td) { padding-top: 6px !important; padding-bottom: 6px !important; }
+        html.noir-compact :is(.basic-movie-list__torrent-row, .group_torrent) > td { padding-top: 4px !important; padding-bottom: 4px !important; }
+        html.noir-compact .forum-post__body, html.noir-compact .forum_post .body { padding: 10px 12px !important; }`);
+    }
+    if (L.tagStyle === 'plain') out.push('html .ptp-tag, html .ptp-tag__src { color: inherit !important; }');
+    if (L.tagStyle === 'pills') out.push(`html .ptp-tag { display: inline-block; margin: 1px 3px 1px 0; padding: 0 5px; border: 1px solid color-mix(in srgb, currentColor 38%, transparent);
+        border-radius: 4px; line-height: 1.45; font-size: .94em; }
+        html .ptp-tag-sep { display: none; }`);
+    // Freeze: animated images stay hidden until their still frame is drawn; hovering plays the real one
+    const moving = ':is([src*=".gif" i], [src*=".webp" i], [src*=".apng" i])';
+    const freeze = [CONFIG.freezeAvatars && '.forum-post__avatar img:not(.forum-post__avatar__partyhat)',
+      CONFIG.freezeSignatures && ':is(.signature, .forum-post__signature, .sig, .user_title) img'].filter(Boolean);
+    if (freeze.length) out.push(`:is(${freeze.join(', ')})${moving}:not([data-ptp-frozen]) { visibility: hidden !important; }
+        :not(:hover) > img[data-ptp-frozen="1"] { display: none !important; }
+        :hover > canvas.ptp-freeze { display: none !important; }`);
+    // Until the suite has rebuilt them, the parts it rearranges stay invisible, so the page doesn't jump
+    const S = CONFIG.search || {}, pick = (k) => PREFS[k] || S[k];
+    const cloak = [
+      pick('header') !== 'classic' && S.header !== false && '#header',
+      pick('advanced') !== 'classic' && S.advanced !== false && '.filter_torrents',
+      pick('requests') !== 'classic' && S.requests !== false && '#request-search-form',
+      (CONFIG.tags.enabled || CONFIG.time.enabled) && ':is(#torrent-table, .torrent_table)',
+      CONFIG.alignSidebar && '.sidebar',
+      'a.panel__heading__toggler', 'a.toggle',
+    ].filter(Boolean);
+    root.classList.add('ptp-boot');
+    out.push(`html.ptp-boot :is(${cloak.join(', ')}) { visibility: hidden !important; }`);
+    setTimeout(() => root.classList.remove('ptp-boot'), 4000);   // Never leave anything hidden if something goes wrong
+    const s = document.createElement('style');
+    s.id = 'ptp-noir-prefs';
+    s.textContent = out.join('\n');
+    (document.head || root).append(s);
+  })();
+
+  // Everything below needs the page, so it waits for the document to be read (still before most first paints)
+  function main() {
+  /* ==========================================================================
+     Utilities
+     ========================================================================== */
+  const $ = (sel, root = document) => root.querySelector(sel);
+  const $$ = (sel, root = document) => [...root.querySelectorAll(sel)];
+
+  // h('a.class', { href, onclick }, ...children)
+  function h(tag, props = {}, ...children) {
+    const [name, ...classes] = tag.split('.');
+    const el = document.createElement(name || 'div');
+    if (classes.length) el.className = classes.join(' ');
+    for (const [k, v] of Object.entries(props || {})) {
+      if (v == null || v === false) continue;
+      if (k.startsWith('on')) el.addEventListener(k.slice(2), v);
+      else if (k === 'style') el.style.cssText = v;
+      else if (k === 'dataset') Object.assign(el.dataset, v);
+      else if (k in el && k !== 'list') el[k] = v;
+      else el.setAttribute(k, v);
+    }
+    for (const c of children.flat(Infinity)) if (c != null && c !== false) el.append(c);
+    return el;
+  }
+
+  // One watcher for the whole page: callbacks run at most once per frame after the page changes
+  const pageWatchers = [];
+  let pageObserver = null;
+  function onPageChange(fn) {
+    pageWatchers.push(fn);
+    if (pageObserver) return;
+    let queued = false;
+    pageObserver = new MutationObserver((records) => {
+      if (queued || records.every((r) => !r.addedNodes.length)) return;
+      queued = true;
+      requestAnimationFrame(() => {
+        queued = false;
+        pageObserver.takeRecords();
+        for (const f of pageWatchers) { try { f(); } catch (e) { console.warn('[PTP Noir Suite]', e); } }
+      });
+    });
+    pageObserver.observe(document.body, { childList: true, subtree: true });
+  }
+
+  // Throttle for resize work
+  const onResize = (fn) => { let t = 0; window.addEventListener('resize', () => { cancelAnimationFrame(t); t = requestAnimationFrame(fn); }, { passive: true }); };
+
+  // Cached IMDb, TMDB and release data is cleared out once a day so Tampermonkey storage doesn't grow forever
+  function pruneCache() {
+    if (typeof GM_listValues !== 'function') return;
+    try {
+      const now = Date.now();
+      if (now - (+GM_getValue('lastPrune', 0)) < 86400000) return;
+      GM_setValue('lastPrune', now);
+      const maxAge = Math.max(CONFIG.imdb.cacheDays * 86400000, 30 * 86400000);
+      for (const key of GM_listValues()) {
+        if (!/^(imdb\d*_|tmdb\d*_|upcoming_)/.test(key)) continue;
+        if (key === 'upcoming_ptp') continue;
+        try { const v = JSON.parse(GM_getValue(key, 'null')); if (!v || !v.at || now - v.at > maxAge) GM_deleteValue(key); } catch (e) { GM_deleteValue(key); }
+      }
+    } catch (e) { /* Housekeeping only */ }
+  }
+  setTimeout(pruneCache, 4000);
+
+  const path = location.pathname;
+  const params = new URLSearchParams(location.search);
+  const isMoviePage = path === '/torrents.php' && params.has('id');
+
+  const plural = (n, one, many = one + 's') => `${n.toLocaleString()} ${n === 1 ? one : many}`;
+  const normName = (s) => (s || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/[^a-z0-9]/g, '');
+
+  // Resize an IMDb image URL (they end in ._V1_….jpg)
+  const imdbImg = (url, width) => url ? url.replace(/\._V1_[^/]*?\.(jpe?g|png|webp)$/i, `._V1_QL75_UX${width}_.$1`) : null;
+
+  // A 3:4 portrait crop of an IMDb image, centred on wide photos (the way IMDb crops its own headshots)
+  function imdbHeadshot(image, w = 300, h = 400) {
+    if (!image?.url) return null;
+    if (!image.width || !image.height) return imdbImg(image.url, w);
+    let spec;
+    if (image.width / image.height > w / h) {
+      const scaled = Math.round(image.width * h / image.height);
+      spec = `UY${h}_CR${Math.max(0, Math.round((scaled - w) / 2))},0,${w},${h}`;
+    } else {
+      spec = `UX${w}_CR0,0,${w},${h}`;
+    }
+    return image.url.replace(/\._V1_[^/]*?\.(jpe?g|png|webp)$/i, `._V1_QL75_${spec}_.$1`);
+  }
+
+  // Several spellings of a name, so "Shinobu Ôtake", "Shinobu Ohtake" and "Ohtake Shinobu" all match
+  function nameKeys(name) {
+    const base = normName(name);
+    const loose = (name || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase()
+      .replace(/[^a-z\s]/g, '').replace(/ou|oo|oh(?![aeiou])/g, 'o').replace(/uu/g, 'u').replace(/aa/g, 'a').replace(/ii/g, 'i').trim();
+    const tokens = loose.split(/\s+/).filter(Boolean).sort().join('');
+    return [...new Set([base, loose.replace(/\s+/g, ''), tokens])].filter(Boolean);
+  }
+
+  // Grey silhouette used when a photo or poster is missing or fails to load
+  const PLACEHOLDER = 'data:image/svg+xml,' + encodeURIComponent(
+    '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 160"><rect width="120" height="160" fill="#161616"/>' +
+    '<circle cx="60" cy="62" r="24" fill="#2a2a2a"/><path d="M18 160c4-34 22-52 42-52s38 18 42 52z" fill="#2a2a2a"/></svg>');
+
+  // Film-frame placeholder for posters
+  const POSTER_PLACEHOLDER = 'data:image/svg+xml,' + encodeURIComponent(
+    '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 180"><rect width="120" height="180" fill="#161616"/>' +
+    '<rect x="38" y="72" width="44" height="34" rx="3" fill="none" stroke="#2e2e2e" stroke-width="3"/>' +
+    '<path d="M44 72l6-10h20l6 10" fill="none" stroke="#2e2e2e" stroke-width="3"/><circle cx="60" cy="89" r="8" fill="none" stroke="#2e2e2e" stroke-width="3"/></svg>');
+
+  function img(src, alt, width, placeholder = PLACEHOLDER) {
+    const el = h('img', { alt: alt || '', loading: 'lazy', decoding: 'async', referrerPolicy: 'no-referrer' });
+    el.addEventListener('error', () => { if (el.src !== placeholder) { el.src = placeholder; el.classList.add('is-placeholder'); } });
+    el.src = src ? imdbImg(src, width) : placeholder;
+    if (!src) el.classList.add('is-placeholder');
+    return el;
+  }
+
+  // One Show / Hide control for every panel: a chevron that turns, and a short slide instead of a jump
+  const FOLD_SVG = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg>';
+  const calm = () => window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  function foldPaint(btn, open) {
+    btn.classList.toggle('is-closed', !open);
+    btn.title = open ? 'Hide' : 'Show';
+    btn.setAttribute('aria-label', open ? 'Hide' : 'Show');
+    btn.setAttribute('aria-expanded', String(open));
+  }
+  function foldButton(open, tag = 'button') {
+    const b = h(tag + '.ptp-fold', tag === 'button' ? { type: 'button' } : { href: '#' });
+    b.innerHTML = FOLD_SVG;
+    foldPaint(b, open);
+    return b;
+  }
+  // Slides elements open or shut. For a close, `done` runs once the slide ends (that is when the caller hides them);
+  // for an open, call it after they are visible again.
+  function slide(els, open, done) {
+    // Only what is actually on screen slides: a twin in a hidden tab would never finish and would hold the others open
+    els = [].concat(els).filter((el) => el && el.isConnected && el.getClientRects().length);
+    const set = (el, k, v) => el.style.setProperty(k, v, 'important');
+    const clear = (el) => ['height', 'opacity', 'overflow', 'padding-top', 'padding-bottom', 'transition'].forEach((k) => el.style.removeProperty(k));
+    if (!els.length || calm()) { done?.(); return; }
+    const table = (el) => /^table-(row|row-group|header-group|footer-group)$/.test(getComputedStyle(el).display);
+    const groups = new Map();   // Table rows and sections can't change height, so their table's box slides instead
+    for (const el of els) if (table(el)) { const t = el.closest('table'); if (t) { if (!groups.has(t)) groups.set(t, []); groups.get(t).push(el); } }
+    const blocks = els.filter((el) => !table(el));
+    let left = blocks.length + groups.size;
+    if (!left) { done?.(); return; }
+    // Everything stays where its slide left it until the last one ends; then the caller hides (on close) and the styles go
+    const tidy = [];
+    const finish = () => {
+      if (--left) return;
+      if (!open) done?.();
+      tidy.forEach((f) => f());
+      if (open) done?.();
+    };
+    groups.forEach((rows, tbl) => tidy.push(slideTable(tbl, rows, open, finish)));
+    for (const el of blocks) {
+      const cs = getComputedStyle(el), pt = cs.paddingTop, pb = cs.paddingBottom;
+      const full = el.scrollHeight;
+      set(el, 'overflow', 'hidden');
+      if (open) { set(el, 'height', '0px'); set(el, 'padding-top', '0px'); set(el, 'padding-bottom', '0px'); set(el, 'opacity', '0'); }
+      else { set(el, 'height', `${el.offsetHeight}px`); }
+      el.offsetWidth;   // Start from here
+      set(el, 'transition', 'height .32s cubic-bezier(.2, .7, .2, 1), padding .32s cubic-bezier(.2, .7, .2, 1), opacity .24s ease');
+      if (open) { set(el, 'height', `${full}px`); set(el, 'padding-top', pt); set(el, 'padding-bottom', pb); set(el, 'opacity', '1'); }
+      else { set(el, 'height', '0px'); set(el, 'padding-top', '0px'); set(el, 'padding-bottom', '0px'); set(el, 'opacity', '0'); }
+      tidy.push(() => clear(el));
+      let ended = false;
+      const end = () => { if (ended) return; ended = true; finish(); };
+      el.addEventListener('transitionend', function te(e) { if (e.target === el && e.propertyName === 'height') { el.removeEventListener('transitionend', te); end(); } });
+      setTimeout(end, 420);   // In case the browser skips transitionend
+    }
+  }
+
+  // A table slides in place: its bottom is clipped away while a negative margin pulls what follows up.
+  // Nothing is moved in the page, so the chevron keeps its hover. Returns the clean-up, which slide() runs at the end.
+  function slideTable(tbl, rows, open, done) {
+    const props = ['clip-path', 'margin-bottom', 'transition'];
+    const keepTbl = props.map((k) => [tbl.style.getPropertyValue(k), tbl.style.getPropertyPriority(k)]);
+    const keep = rows.map((r) => [r.style.getPropertyValue('display'), r.style.getPropertyPriority('display')]);   // Tabs may hide a section inline; leave that alone
+    const full = tbl.offsetHeight;
+    rows.forEach((r) => r.style.setProperty('display', 'none', 'important'));
+    const shut = tbl.offsetHeight;
+    rows.forEach((r, i) => (keep[i][0] ? r.style.setProperty('display', keep[i][0], keep[i][1]) : r.style.removeProperty('display')));
+    const cs = getComputedStyle(tbl);
+    const mb = parseFloat(cs.marginBottom) || 0, d = Math.max(0, full - shut);
+    const round = cs.borderBottomLeftRadius !== '0px' ? ` round ${cs.borderTopLeftRadius} ${cs.borderTopRightRadius} ${cs.borderBottomRightRadius} ${cs.borderBottomLeftRadius}` : '';
+    const at = (cut) => {
+      tbl.style.setProperty('clip-path', `inset(0 0 ${cut}px 0${round})`, 'important');
+      tbl.style.setProperty('margin-bottom', `${mb - cut}px`, 'important');
+    };
+    const ease = 'cubic-bezier(.2, .7, .2, 1)';
+    at(open ? d : 0);
+    rows.forEach((r) => { r.style.setProperty('opacity', open ? '0' : '1', 'important'); r.style.setProperty('transition', 'opacity .24s ease', 'important'); });
+    tbl.offsetWidth;   // Start from here
+    tbl.style.setProperty('transition', `clip-path .32s ${ease}, margin-bottom .32s ${ease}`, 'important');
+    at(open ? 0 : d);
+    rows.forEach((r) => r.style.setProperty('opacity', open ? '1' : '0', 'important'));
+    let ended = false;
+    const end = () => { if (ended) return; ended = true; done(); };
+    tbl.addEventListener('transitionend', function te(e) { if (e.target === tbl && e.propertyName === 'margin-bottom') { tbl.removeEventListener('transitionend', te); end(); } });
+    setTimeout(end, d ? 420 : 0);
+    return () => {
+      props.forEach((k, i) => (keepTbl[i][0] ? tbl.style.setProperty(k, keepTbl[i][0], keepTbl[i][1]) : tbl.style.removeProperty(k)));
+      rows.forEach((r) => { r.style.removeProperty('opacity'); r.style.removeProperty('transition'); });
+    };
+  }
+
+  // The site's own panel toggles ("Toggle"): same chevron, same slide; PTP still saves the state
+  function wireSiteToggles() {
+    for (const a of $$('a.panel__heading__toggler, a.toggle')) {
+      if (a.dataset.ptpFold) continue;
+      const m = (a.getAttribute('onclick') || '').match(/toggleItem\(\s*'([^']+)'(?:\s*,\s*'([^']+)')?/);
+      if (!m) continue;
+      const [, sel, setting] = m;
+      const targets = () => $$(sel);
+      const isOpen = () => { const t = targets(); return !!t.length && !t[0].classList.contains('hidden'); };
+      a.dataset.ptpFold = '1';
+      a.removeAttribute('onclick');
+      a.classList.add('ptp-fold');
+      a.innerHTML = FOLD_SVG;
+      foldPaint(a, isOpen());
+      const flip = () => {
+        try { unsafeWindow.toggleItem(sel, setting); } catch (e) { targets().forEach((t) => t.classList.toggle('hidden')); }
+      };
+      a.addEventListener('click', (e) => {
+        e.preventDefault();
+        if (a.dataset.busy) return;
+        const open = isOpen();
+        a.dataset.busy = '1';
+        foldPaint(a, !open);
+        if (open) slide(targets(), false, () => { flip(); delete a.dataset.busy; });
+        else { flip(); slide(targets(), true, () => { delete a.dataset.busy; }); }
+      });
+    }
+  }
+  wireSiteToggles();
+  onPageChange(wireSiteToggles);
+
+  // A panel in the site's own markup. Collapsible ones remember their state.
+  function panel(id, title, { collapsible = false, open = true } = {}) {
+    const right = h('span.ptp-panel-right');
+    const titleEl = h('span.panel__heading__title', {}, title);
+    const head = h('div.panel__heading', {}, titleEl, right);
+    const body = h('div.panel__body');
+    const box = h('div.panel.ptp-panel', { id }, head, body);
+    if (collapsible) {
+      const key = 'ptp-noir-open:' + id;
+      let isOpen = open;
+      try { const saved = localStorage.getItem(key); if (saved !== null) isOpen = saved === '1'; } catch (e) {}
+      box.classList.add('ptp-collapsible');
+      box.classList.toggle('is-collapsed', !isOpen);
+      const fold = foldButton(isOpen);
+      head.insertBefore(fold, right);   // Floats right, so it sits at the far right
+      const flip = () => {
+        if (fold.dataset.busy) return;
+        const open = !box.classList.contains('is-collapsed');
+        fold.dataset.busy = '1';
+        foldPaint(fold, !open);
+        try { localStorage.setItem(key, open ? '0' : '1'); } catch (e) {}
+        if (open) slide(body, false, () => { box.classList.add('is-collapsed'); delete fold.dataset.busy; });
+        else { box.classList.remove('is-collapsed'); slide(body, true, () => { delete fold.dataset.busy; }); }
+      };
+      fold.addEventListener('click', flip);
+      titleEl.addEventListener('click', flip);
+    }
+    return { box, head, right, body };
+  }
+
+  const chip = (text, props = {}) => h(props.href ? 'a.ptp-chip.ptp-chip--link' : 'span.ptp-chip', { target: props.href ? '_blank' : null, rel: props.href ? 'noopener' : null, ...props }, text);
+
+  function sanitize(html) {
+    const t = h('div');
+    t.innerHTML = html || '';
+    $$('script,style,iframe,object,embed,link,meta', t).forEach((n) => n.remove());
+    $$('*', t).forEach((el) => [...el.attributes].forEach((a) => {
+      if (/^on/i.test(a.name) || (a.name === 'href' && /^\s*javascript:/i.test(a.value))) el.removeAttribute(a.name);
+    }));
+    return t.innerHTML;
+  }
+
+  /* ==========================================================================
+     Styles
+     ========================================================================== */
+  const C = {
+    accent: 'var(--accent, #c8a96a)', text: 'var(--text, #ecebe6)', muted: 'var(--muted, #9b9a95)',
+    faint: 'var(--faint, #62615d)', border: 'var(--border, #222)', strong: 'var(--border-strong, #333)',
+    steel: '#8fa8c8', sage: '#8fb59a', rose: '#c9776f', amber: '#d0915c', mauve: '#b48ead', silver: '#d9d5cb',
+  };
+  const style = h('style', { id: 'ptp-noir-suite' });
+  style.textContent = `
+    /* Shared pieces */
+    .ptp-panel-right { float: right; display: inline-flex; gap: 6px; align-items: center; }
+    .ptp-chip { display: inline-block; padding: 2px 7px; border: 1px solid ${C.strong}; border-radius: var(--radius, 6px); color: ${C.text};
+      font: 600 10px/1.3 var(--font, inherit); letter-spacing: .08em; text-transform: uppercase; white-space: nowrap; }
+    .ptp-chip--link { color: ${C.muted} !important; text-decoration: none !important; cursor: pointer; }
+    .ptp-chip--link:hover { border-color: ${C.accent}; color: ${C.accent} !important; }
+    .ptp-note { color: ${C.faint}; font-size: 12px; }
+    .ptp-note button { margin-left: 8px; height: 24px; padding: 0 10px; border: 1px solid ${C.strong} !important; border-radius: var(--radius, 6px) !important;
+      background: transparent !important; color: ${C.text} !important; font: 600 11px/1 var(--font, inherit) !important; cursor: pointer; box-shadow: none !important; }
+    .ptp-hidden { display: none !important; }
+    .ptp-collapsible > .panel__heading .panel__heading__title { cursor: pointer; user-select: none; }
+    /* Show / Hide: one chevron for every panel */
+    html .ptp-fold { float: right; display: inline-grid !important; place-items: center; width: 26px; height: 26px; margin: -5px -7px -5px 10px !important; padding: 0 !important;
+      border: 0 !important; border-radius: var(--radius, 6px) !important; background: transparent !important; box-shadow: none !important;
+      color: ${C.faint} !important; font-size: 0 !important; line-height: 0; letter-spacing: 0 !important; text-decoration: none !important; cursor: pointer; transition: background-color .15s, color .15s; }
+    html .ptp-fold:hover, html a.ptp-fold:hover { background: rgba(255, 255, 255, .06) !important; color: ${C.text} !important; }
+    html .ptp-fold:focus-visible { outline: 2px solid ${C.accent}; outline-offset: 1px; }
+    .ptp-fold svg { width: 15px; height: 15px; transition: transform .32s cubic-bezier(.2, .7, .2, 1); }
+    .ptp-fold.is-closed svg { transform: rotate(-90deg); }
+    .ptp-fold + .ptp-panel-right { margin-right: 6px; }
+    /* A closed panel is just its heading: no line under it */
+    .panel:not(:has(> :not(.panel__heading):not(.hidden):not(script))) > .panel__heading,
+    .panel.is-hidden > .panel__heading, .panel.is-collapsed > .panel__heading { border-bottom-color: transparent !important; }
+    .ptp-collapsible.is-collapsed > .panel__body { display: none !important; }
+    @keyframes ptp-reveal { from { opacity: 0; clip-path: inset(0 0 100% 0); } to { opacity: 1; clip-path: inset(0 0 0 0); } }
+    #ptp-cast.is-expanded .ptp-person.is-extra,
+    #ptp-parents-guide .pg-items:not([hidden]) { animation: ptp-reveal .35s cubic-bezier(.2, .7, .2, 1) both; }
+
+    /* Back to top */
+    #ptp-top { position: fixed; right: 26px; bottom: 26px; z-index: 900; width: 42px; height: 42px; display: grid; place-items: center; cursor: pointer;
+      border: 0 !important; border-radius: var(--radius, 6px) !important; background: rgba(24, 24, 24, .88) !important; outline: 0;
+      -webkit-backdrop-filter: blur(8px); backdrop-filter: blur(8px); box-shadow: none !important;
+      color: ${C.muted} !important; padding: 0 !important; opacity: 0; visibility: hidden; transition: opacity .3s ease, visibility .3s, background-color .2s, color .2s; }
+    #ptp-top.is-shown { opacity: 1; visibility: visible; }
+    #ptp-top:hover { background: rgba(36, 36, 36, .95) !important; color: ${C.accent} !important; }
+    #ptp-top:focus-visible { outline: 2px solid ${C.accent}; outline-offset: 2px; }
+    #ptp-top svg { width: 18px; height: 18px; }
+    .ptp-kv > div { padding: 3px 0; font-size: 12.5px; line-height: 1.5; }
+    .ptp-kv strong { color: ${C.muted}; font-weight: 500; }
+    .ptp-kv .ptp-rank { color: ${C.faint}; font-size: 11px; margin-left: 4px; }
+
+    /* Tags (colours come from CONFIG.tags.colors) */
+    .ptp-tag-sep { color: ${C.faint}; }
+    .ptp-tag[data-kind="group"], .ptp-tag[data-kind="freeleech"], .ptp-tag[data-kind="status"],
+    .ptp-tag[data-kind="trumpable"], .ptp-tag[data-kind="reported"] { font-weight: 600; }
+    .ptp-tag__src { font-weight: 500; }
+    ${Object.entries(CONFIG.tags.colors.kind).map(([k, c]) => `.ptp-tag[data-kind="${k}"] { color: ${c}; }`).join('\n')}
+    ${Object.entries(CONFIG.tags.colors.tag).map(([t, c]) => `.ptp-tag[data-tag="${t}"] { color: ${c}; }`).join('\n')}
+    ${Object.entries(CONFIG.tags.colors.service).map(([t, c]) => `.ptp-tag__src[data-service="${t}"] { color: ${c}; }`).join('\n')}
+
+    /* Time column */
+    td.ptp-time, th.ptp-time { white-space: nowrap; padding-right: 14px !important; }
+    td.ptp-time .time { color: ${C.faint}; }
+    .ptp-time--recent .time, .time.ptp-time--recent { color: ${C.text} !important; font-weight: 600; }
+    .ptp-time--latest .time, .time.ptp-time--latest { color: ${C.accent} !important; font-weight: 600; }
+    .ptp-time--latest .time::before, .time.ptp-time--latest::before { content: "● "; font-size: 8px; vertical-align: 2px; }
+
+    /* Footer credits */
+    #ptp-noir-footer { clear: both; margin: 24px 0 0; padding: 14px 20px 18px; border-top: 1px solid #181818; text-align: center; color: #45443f; font-size: 11px; line-height: 1.5; }
+    #ptp-noir-footer .ptp-f-me, #ptp-noir-footer .ptp-f-toggle { font: 600 9.5px/1 var(--font, inherit); letter-spacing: .26em; text-transform: uppercase; color: #45443f; }
+    #ptp-noir-footer .ptp-f-me b { color: #7d6a45; font-weight: 600; }
+    #ptp-noir-footer .ptp-f-sep { margin: 0 12px; color: #2e2d2a; }
+    #ptp-noir-footer .ptp-f-toggle { height: auto !important; margin: 0 !important; padding: 0 !important; border: 0 !important; background: none !important; box-shadow: none !important;
+      color: #45443f !important; font: 600 9.5px/1 var(--font, inherit) !important; letter-spacing: .26em !important; text-transform: uppercase !important; cursor: pointer; }
+    #ptp-noir-footer .ptp-f-toggle:hover, #ptp-noir-footer.is-open .ptp-f-toggle { color: ${C.faint} !important; }
+    #ptp-noir-footer .ptp-f-toggle::after { content: "▸"; margin-left: 6px; letter-spacing: 0; }
+    #ptp-noir-footer .ptp-f-list { display: grid; grid-template-rows: 0fr; opacity: 0; line-height: 1.9; margin-top: 0;
+      transition: grid-template-rows .45s cubic-bezier(.2, .7, .2, 1), opacity .35s ease, margin-top .45s cubic-bezier(.2, .7, .2, 1); }
+    #ptp-noir-footer .ptp-f-list > div { min-height: 0; overflow: hidden; }
+    #ptp-noir-footer.is-open .ptp-f-list { grid-template-rows: 1fr; opacity: 1; margin-top: 12px; }
+    #ptp-noir-footer .ptp-f-toggle::after { display: inline-block; transition: transform .3s ease; }
+    #ptp-noir-footer.is-open .ptp-f-toggle::after { transform: rotate(90deg); }
+    #ptp-noir-footer .ptp-f-item { margin: 0 10px; white-space: nowrap; }
+    #ptp-noir-footer .ptp-f-dot { color: #2e2d2a; }
+    #ptp-noir-footer a { color: ${C.faint} !important; text-decoration: none !important; border-bottom: 1px dotted #2e2d2a; }
+    #ptp-noir-footer a:hover { color: ${C.accent} !important; border-bottom-color: #7d6a45; }
+    #ptp-noir-footer .ptp-f-data { margin-top: 8px; font-size: 10px; color: #3a3935; }
+
+    /* Home page: new releases */
+    #ptp-upcoming .ptp-up-tab { color: ${C.faint} !important; text-decoration: none !important; white-space: nowrap; }
+    #ptp-upcoming .ptp-up-tab:hover { color: ${C.text} !important; }
+    #ptp-upcoming .ptp-up-tab.is-active { color: ${C.text} !important; }
+    #ptp-upcoming .ptp-up-tabsep { margin: 0 10px; color: ${C.strong}; }
+    #ptp-upcoming.is-hidden > .panel__body { display: none !important; }
+    #ptp-upcoming > .panel__body { padding: 0 !important; }
+    #ptp-upcoming .ptp-up-nav { display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; gap: 12px; padding: 10px 14px; border-bottom: 1px solid ${C.border}; }
+    #ptp-upcoming .ptp-up-nav button:last-child { justify-self: end; }
+    #ptp-upcoming .ptp-up-arrow { height: 26px; padding: 0 12px; border: 1px solid ${C.strong} !important; border-radius: var(--radius, 6px) !important; background: transparent !important;
+      color: ${C.muted} !important; font: 600 11.5px/1 var(--font, inherit) !important; box-shadow: none !important; cursor: pointer; justify-self: start; }
+    #ptp-upcoming .ptp-up-arrow { white-space: nowrap; }
+    #ptp-upcoming .ptp-up-arrow:hover { border-color: ${C.accent} !important; color: ${C.accent} !important; }
+    #ptp-upcoming .ptp-up-label { text-align: center; line-height: 1.35; }
+    #ptp-upcoming .ptp-up-label strong { display: block; color: ${C.text}; font-weight: 600; }
+    #ptp-upcoming .ptp-up-label a { color: ${C.faint}; font-size: 11px; }
+    #ptp-upcoming .ptp-up-loading { padding: 28px; text-align: center; }
+    #ptp-upcoming .ptp-up-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(118px, 1fr)); gap: 16px 12px; padding: 14px; }
+    #ptp-upcoming .ptp-up-item { min-width: 0; font-size: 12px; line-height: 1.35; }
+    #ptp-upcoming .ptp-up-poster { display: block; aspect-ratio: 2 / 3; overflow: hidden; margin-bottom: 6px; border: 1px solid ${C.border}; border-radius: var(--radius, 6px); background: #161616; }
+    #ptp-upcoming .ptp-up-poster img { display: block; width: 100%; height: 100%; object-fit: cover; filter: var(--poster-filter, grayscale(.55)); transition: filter .35s ease; }
+    #ptp-upcoming .ptp-up-poster:hover img { filter: none; }
+    #ptp-upcoming .ptp-up-title { display: block; color: ${C.text}; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    #ptp-upcoming .ptp-up-meta { display: block; color: ${C.faint}; }
+    #ptp-upcoming .ptp-up-status { display: block; font-size: 11px; color: ${C.faint}; }
+    #ptp-upcoming .ptp-up-status a { font-weight: 600; text-decoration: none !important; }
+    #ptp-upcoming .ptp-up-status a.is-on { color: #4cc38a !important; }
+    #ptp-upcoming .ptp-up-status a.is-off { color: #c9776f !important; }
+    #ptp-upcoming .ptp-up-status a::before { content: "● "; font-size: 8px; vertical-align: 1px; }
+    #ptp-upcoming .ptp-up-list { padding: 4px 14px; }
+    #ptp-upcoming .ptp-up-row { display: grid; grid-template-columns: 84px minmax(0, 1fr) 210px; gap: 16px; padding: 12px 0; border-bottom: 1px solid ${C.border}; }
+    #ptp-upcoming .ptp-up-row:last-child { border-bottom: 0; }
+    #ptp-upcoming .ptp-up-row .ptp-up-poster { margin: 0; }
+    #ptp-upcoming .ptp-up-head { font-size: 14px; color: ${C.muted}; }
+    #ptp-upcoming .ptp-up-head strong { color: ${C.text}; font-weight: 600; }
+    #ptp-upcoming .ptp-up-row .ptp-up-meta { margin-top: 3px; font-size: 12px; }
+    #ptp-upcoming .ptp-up-meta a { color: ${C.muted}; }
+    #ptp-upcoming .ptp-up-plot { margin: 8px 0 0; color: ${C.muted}; font-size: 12.5px; line-height: 1.55; max-width: 100ch;
+      display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
+    #ptp-upcoming .ptp-up-rating { font-weight: 600; }
+    #ptp-upcoming .ptp-up-rating.is-good { color: #4cc38a; } #ptp-upcoming .ptp-up-rating.is-ok { color: #e8b545; } #ptp-upcoming .ptp-up-rating.is-low { color: #ef5f5f; }
+    #ptp-upcoming .ptp-up-side .ptp-up-status { font-size: 12px; margin-bottom: 10px; }
+    #ptp-upcoming .ptp-up-links { display: flex; flex-wrap: wrap; gap: 5px; }
+
+    /* Remux and Disc highlighting */
+    tr.ptp-hl--remux { --ptp-hl: ${C.accent}; }
+    tr.ptp-hl--disc { --ptp-hl: ${C.silver}; }
+    tr.ptp-hl > td { background: color-mix(in srgb, var(--ptp-hl) 7%, transparent) !important; }
+    tr.ptp-hl > td:first-child { box-shadow: inset 2px 0 0 var(--ptp-hl); }
+    tr.ptp-hl, tr.ptp-hl a.torrent-info-link { font-weight: 600; }
+    tr.ptp-dim { opacity: .4; transition: opacity .15s ease; }
+    tr.ptp-dim:hover, tr.ptp-largest.ptp-dim { opacity: 1; }
+    .ptp-hl-tools { display: inline-flex; align-items: center; gap: 6px; margin-left: 10px; vertical-align: 1px; }
+    .ptp-badge { display: inline-block; padding: 2px 7px; border-radius: var(--radius, 6px); white-space: nowrap;
+      font: 600 10px/1.3 var(--font, inherit); letter-spacing: .08em; text-transform: uppercase; }
+    .ptp-badge--type { border: 1px solid var(--ptp-hl); color: var(--ptp-hl); }
+    .ptp-badge--copy { border: 1px solid ${C.strong}; color: ${C.muted} !important; cursor: pointer; transition: color .15s, border-color .15s; }
+    .ptp-badge--copy:hover { border-color: ${C.accent}; color: ${C.accent} !important; }
+    .ptp-badge--copy.is-done { border-color: ${C.sage}; color: ${C.sage} !important; }
+    .ptp-badge--largest { margin-left: 8px; vertical-align: 1px; border: 1px dashed ${C.accent}; color: ${C.accent}; }
+    tr.ptp-largest > td.ptp-size { color: ${C.accent} !important; font-weight: 700; }
+
+    /* Folding sections and Reveal All / Close All */
+    tr.ptp-section { cursor: pointer; user-select: none; }
+    tr.ptp-section > td::before { content: ""; display: inline-block; margin: 0 8px 1px 0; vertical-align: middle;
+      border-left: 5px solid ${C.muted}; border-top: 4px solid transparent; border-bottom: 4px solid transparent; transform: rotate(90deg); transition: transform .15s ease; }
+    tr.ptp-section.is-folded > td::before { transform: none; }
+    tr.ptp-section:hover > td::before { border-left-color: ${C.accent}; }
+    tr.ptp-section .ptp-section__count { margin-left: 10px; color: ${C.faint}; font-size: 12px; font-weight: 500; }
+    tr.ptp-section:not(.is-folded) .ptp-section__count { display: none; }
+    tr.ptp-folded { display: none !important; }
+    #ptp-rca-bar { display: inline-flex; gap: 6px; margin-left: 12px; vertical-align: middle; }
+    #ptp-rca-bar button { height: 26px; margin: 0; padding: 0 12px; border: 1px solid ${C.strong} !important; border-radius: var(--radius, 6px) !important;
+      background: transparent !important; color: ${C.text} !important; font: 600 12px/1 var(--font, inherit) !important; letter-spacing: .04em;
+      box-shadow: none !important; animation: none !important; cursor: pointer; }
+    #ptp-rca-bar button:hover { border-color: ${C.accent} !important; color: ${C.accent} !important; }
+
+    /* Subtitles column in MediaInfo / BDInfo */
+    .ptp-subs-scroll { max-height: 230px; overflow: hidden; -webkit-mask-image: linear-gradient(to bottom, #000 88%, transparent); mask-image: linear-gradient(to bottom, #000 88%, transparent); }
+    .ptp-subs-scroll:hover { overflow-y: auto; }
+    .ptp-subs td { padding-right: 6px; }
+    .ptp-subs td:first-child { color: ${C.faint}; }
+    .ptp-subs tr.is-dupe td { opacity: .55; }
+    .ptp-subs .ptp-sub-flag { margin-left: 4px; padding: 0 4px; border: 1px solid ${C.strong}; border-radius: var(--radius, 6px); color: ${C.muted}; font-size: 9.5px; font-weight: 600; }
+
+    /* Ratings & Parents Guide: one row */
+    #ptp-parents-guide .panel__body { display: flex !important; flex-wrap: wrap; align-items: center; gap: 8px 24px; padding: 8px 12px !important; }
+    #ptp-parents-guide .ptp-rg-ratings { flex: 0 1 auto; min-width: 0; }
+    #ptp-parents-guide .ptp-pg-content { flex: 1 1 440px; display: grid; grid-template-columns: repeat(auto-fit, minmax(84px, 1fr)); gap: 6px; }
+    #ptp-parents-guide .ptp-pg-content > .ptp-note { grid-column: 1 / -1; }
+    #ptp-parents-guide .pg-cat { --sev: ${C.faint}; padding: 4px 8px 5px; border: 1px solid ${C.border}; border-radius: var(--radius, 6px); min-width: 0; }
+    #ptp-parents-guide .pg-cat.has-notes { cursor: pointer; }
+    #ptp-parents-guide .pg-cat.has-notes:hover, #ptp-parents-guide .pg-cat.is-open { border-color: var(--sev); }
+    #ptp-parents-guide .pg-cat-head { display: flex; align-items: baseline; gap: 5px; white-space: nowrap; }
+    #ptp-parents-guide .pg-cat-label { font-weight: 600; font-size: 12px; color: ${C.text}; overflow: hidden; text-overflow: ellipsis; }
+    #ptp-parents-guide .pg-count { color: ${C.faint}; font-size: 10px; }
+    #ptp-parents-guide .pg-cat-foot { display: flex; align-items: center; gap: 6px; margin-top: 2px; }
+    #ptp-parents-guide .pg-sev { color: var(--sev); font-weight: 600; font-size: 10px; letter-spacing: .06em; text-transform: uppercase; }
+    #ptp-parents-guide .pg-bar { flex: 1; height: 2px; background: ${C.border}; }
+    #ptp-parents-guide .pg-bar > i { display: block; height: 100%; background: var(--sev); }
+    #ptp-parents-guide .pg-items { flex: 1 0 100%; margin: 0; padding: 2px 0 0 10px; list-style: none; border-left: 2px solid var(--sev, #333); }
+    #ptp-parents-guide .pg-items[hidden] { display: none; }
+    #ptp-parents-guide .pg-items li { padding: 4px 0; color: ${C.muted}; font-size: 12.5px; line-height: 1.5; }
+    #ptp-parents-guide .pg-items li + li { border-top: 1px solid ${C.border}; }
+    #ptp-parents-guide .pg-items li.is-spoiler { filter: blur(4px); cursor: pointer; transition: filter .15s ease; }
+    #ptp-parents-guide .pg-items li.is-spoiler.is-revealed { filter: none; }
+
+    /* Cast */
+    :where(#ptp-cast) > .panel__body { display: grid !important; grid-template-columns: repeat(auto-fill, minmax(118px, 1fr)); gap: 16px 12px; padding: 14px !important; }
+    #ptp-cast .ptp-person { min-width: 0; font-size: 12.5px; line-height: 1.35; }
+    #ptp-cast .ptp-person.is-extra { display: none; }
+    #ptp-cast.is-expanded .ptp-person.is-extra { display: block; }
+    #ptp-cast .ptp-cast-more { display: block; width: calc(100% - 28px); margin: 0 14px 14px; padding: 8px 12px; text-align: left; cursor: pointer;
+      border: 1px dashed ${C.strong} !important; border-radius: var(--radius, 6px) !important; background: transparent !important; box-shadow: none !important;
+      color: ${C.muted} !important; font: 600 11px/1.2 var(--font, inherit) !important; letter-spacing: .1em; text-transform: uppercase; }
+    #ptp-cast .ptp-cast-more:hover { border-color: ${C.accent} !important; color: ${C.accent} !important; }
+    #ptp-cast .ptp-cast-more::after { content: " ▾"; }
+    #ptp-cast.is-expanded .ptp-cast-more::after { content: " ▴"; }
+    #ptp-cast .ptp-person__photo { display: block; margin-bottom: 7px; aspect-ratio: 3 / 4; overflow: hidden; border-radius: var(--radius, 6px); background: #161616; border: 1px solid ${C.border}; }
+    #ptp-cast .ptp-person__photo img { display: block; width: 100%; height: 100%; object-fit: cover; object-position: 50% 22%;
+      filter: var(--poster-filter, grayscale(.55) contrast(1.04)); transition: filter .35s ease; }
+    #ptp-cast .ptp-person:hover img { filter: none; }
+    #ptp-cast .ptp-person__name { display: block; color: ${C.text}; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    #ptp-cast .ptp-person__role { display: block; color: ${C.faint}; overflow: hidden; text-overflow: ellipsis; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
+
+    /* More Like This */
+    :where(#ptp-more-like-this) > .panel__body { display: grid !important; grid-template-columns: repeat(auto-fill, minmax(104px, 1fr)); gap: 14px 10px; padding: 14px !important; }
+    #ptp-more-like-this a { display: block; min-width: 0; color: ${C.text}; text-decoration: none; font-size: 12px; line-height: 1.35; }
+    #ptp-more-like-this .ptp-poster { aspect-ratio: 2 / 3; overflow: hidden; margin-bottom: 6px; border: 1px solid ${C.border}; border-radius: var(--radius, 6px); background: #161616; }
+    #ptp-more-like-this .ptp-poster img { width: 100%; height: 100%; object-fit: cover; filter: var(--poster-filter, grayscale(.55)); transition: filter .35s ease; }
+    #ptp-more-like-this a:hover img { filter: none; }
+    #ptp-more-like-this a:hover .ptp-mlt__title { color: ${C.accent}; }
+    #ptp-more-like-this .ptp-mlt__title { display: block; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    #ptp-more-like-this .ptp-mlt__meta { color: ${C.faint}; }
+
+    /* Soundtrack, Alternate Versions, Awards, Keywords */
+    :where(#ptp-soundtrack) > .panel__body { display: grid !important; grid-template-columns: repeat(auto-fill, minmax(320px, 1fr)); gap: 0 24px; padding: 6px 14px 10px !important; }
+    #ptp-soundtrack .ptp-song { padding: 7px 0; border-bottom: 1px solid ${C.border}; font-size: 12.5px; line-height: 1.45; }
+    #ptp-soundtrack .ptp-song__title { color: ${C.text}; font-weight: 600; }
+    #ptp-soundtrack .ptp-song__title a { color: inherit; }
+    #ptp-soundtrack .ptp-song__credits { color: ${C.faint}; }
+    #ptp-soundtrack .ptp-song__credits a { color: ${C.muted}; }
+    #ptp-alt-versions ul { margin: 0; padding: 0; list-style: none; }
+    #ptp-alt-versions li { padding: 7px 0; border-bottom: 1px solid ${C.border}; color: ${C.muted}; font-size: 13px; line-height: 1.55; max-width: 110ch; }
+    #ptp-alt-versions li:last-child { border-bottom: 0; }
+    #ptp-awards .ptp-award-sum { display: flex; gap: 14px; margin-bottom: 6px; }
+    #ptp-awards .ptp-award-sum b { display: block; font-size: 18px; font-weight: 600; color: ${C.text}; line-height: 1.1; }
+    #ptp-awards .ptp-award-sum span { color: ${C.faint}; font-size: 11px; text-transform: uppercase; letter-spacing: .06em; }
+    #ptp-awards .ptp-award-sum .is-oscar b { color: ${C.accent}; }
+    #ptp-awards ul { margin: 6px 0 0; padding: 0; list-style: none; }
+    #ptp-awards li { padding: 4px 0; border-top: 1px solid ${C.border}; font-size: 12px; line-height: 1.4; color: ${C.muted}; }
+    #ptp-awards li b { color: ${C.text}; font-weight: 600; }
+    #ptp-awards li.is-extra, #ptp-keywords a.is-extra { display: none; }
+    #ptp-awards.is-expanded li.is-extra, #ptp-keywords.is-expanded a.is-extra { display: revert; }
+    :where(#ptp-keywords) > .panel__body { display: flex !important; flex-wrap: wrap; gap: 5px; }
+    #ptp-keywords .panel__body a { padding: 2px 7px; border: 1px solid ${C.border}; border-radius: var(--radius, 6px); color: ${C.muted}; font-size: 11.5px; text-decoration: none; }
+    #ptp-keywords .panel__body a:hover { border-color: ${C.accent}; color: ${C.accent}; }
+
+    /* Smaller screens */
+    @media (max-width: 900px) {
+      #ptp-upcoming .ptp-up-row { grid-template-columns: 72px minmax(0, 1fr); gap: 12px; }
+      #ptp-upcoming .ptp-up-side { grid-column: 2; }
+      #ptp-parents-guide .ptp-pg-content { flex-basis: 100%; }
+    }
+    @media (max-width: 700px) {
+      #ptp-top { right: 14px; bottom: 14px; width: 40px; height: 40px; }
+      #ptp-upcoming .ptp-up-nav { grid-template-columns: auto minmax(0, 1fr) auto; gap: 6px; padding: 8px 10px; }
+      #ptp-upcoming .ptp-up-arrow { padding: 0 8px; font-size: 10.5px !important; }
+      #ptp-upcoming .ptp-up-label strong { font-size: 12px; }
+      #ptp-upcoming .ptp-up-grid { grid-template-columns: repeat(auto-fill, minmax(96px, 1fr)); gap: 12px 8px; padding: 10px; }
+      #ptp-upcoming .ptp-up-list { padding: 2px 10px; }
+      #ptp-upcoming .ptp-up-row { grid-template-columns: 56px minmax(0, 1fr); }
+      #ptp-upcoming .ptp-up-plot { -webkit-line-clamp: 2; }
+      :where(#ptp-cast, #ptp-more-like-this) > .panel__body { grid-template-columns: repeat(auto-fill, minmax(92px, 1fr)); gap: 12px 8px; padding: 10px !important; }
+      #ptp-cast .ptp-cast-more { width: calc(100% - 20px); margin: 0 10px 10px; }
+      :where(#ptp-soundtrack) > .panel__body { grid-template-columns: minmax(0, 1fr); }
+      #ptp-parents-guide .panel__body { gap: 8px 12px; }
+      #ptp-parents-guide .ptp-pg-content { grid-template-columns: repeat(auto-fit, minmax(96px, 1fr)); }
+      #ptp-rca-bar { display: flex; margin: 6px 0 0; }
+      #ptp-rca-bar button { height: 24px; padding: 0 9px; font-size: 11px !important; white-space: nowrap; }
+      #torrent-table :is(th, td).ptp-time { display: none; }   /* Frees room so the torrent table fits a phone without scrolling */
+      .ptp-hl-tools { margin-left: 6px; }
+      #ptp-noir-footer { padding: 12px 12px 16px; }
+      #ptp-noir-footer .ptp-f-item { white-space: normal; }
+      .ptp-panel-right { float: none; display: flex; flex-wrap: wrap; margin-top: 6px; }
+    }
+  `;
+  document.head.appendChild(style);
+
+  /* ==========================================================================
+     1. Titles: "[2017]" becomes "(2017)"
+     ========================================================================== */
+  $$('.page__title, .huge-movie-list__movie__title-row').forEach((t) => {
+    const walker = document.createTreeWalker(t, NodeFilter.SHOW_TEXT);
+    for (let n = walker.nextNode(); n; n = walker.nextNode()) {
+      if (/\[\d{4}\]/.test(n.nodeValue)) { n.nodeValue = n.nodeValue.replace(/\[(\d{4})\]/, '($1)'); break; }
+    }
+  });
+
+  /* ==========================================================================
+     2. Tags in torrent names  (from PTP Improved Tags by jmxd)
+     ========================================================================== */
+  const TAG_GROUPS = {
+    // kind: [order, tags]
+    tracker:    [-1, []],
+    resolution: [1, ['NTSC', 'PAL', '480p', '576p', '720p', '1080i', '1080p', '2160p']],
+    source:     [2, ['Blu-ray', 'DVD', 'WEB', 'HD-DVD', 'HDTV', 'TV', 'VHS']],
+    dv:         [4, ['Dolby Vision', 'Dolby Vision HDR10', 'Dolby Vision HDR10+']],
+    hdr:        [5, ['10-bit', 'HDR10', 'HDR10+']],
+    audio:      [6, ['Dolby Atmos', 'DTS:X']],
+    remux:      [7, ['Remux']],
+    codec:      [8, ['XviD', 'DivX', 'H.264', 'x264', 'H.265', 'x265', 'VP9', 'DVD5', 'DVD9', 'BD25', 'BD50', 'BD66', 'BD100']],
+    container:  [9, ['AVI', 'MPG', 'MKV', 'MP4', 'VOB IFO', 'ISO', 'm2ts']],
+    commentary: [10, ['With Commentary']],
+    other:      [11, []],
+    scene:      [12, ['Scene']],
+    group:      [14, []],
+    freeleech:  [15, []],
+    trumpable:  [16, ['Trumpable']],
+    reported:   [17, ['Reported']],
+    status:     [18, ['Seeding', 'Snatched', 'Downloaded', 'Uploaded', 'Leeching']],
+  };
+  const TAG_KIND = {};
+  for (const [kind, [, list]] of Object.entries(TAG_GROUPS)) for (const t of list) TAG_KIND[t] = kind;
+  const kindOf = (tag, el) => {
+    if (el?.classList.contains('torrent-info__download-modifier')) return 'freeleech';
+    if (TAG_KIND[tag]) return TAG_KIND[tag];
+    if (/^\d+\s*x\s*\d+$/i.test(tag)) return 'resolution';
+    if (/^\[[\w+.-]+\]$/.test(tag)) return 'tracker';
+    return 'other';
+  };
+
+  const STREAMING = [
+    [/\b(amzn|amazon(hd)?)\b/i, 'Amazon'], [/\b(atvp|atv|aptv)\b/i, 'Apple TV+'],
+    [/\b(it|itunes)\b(?=[ ._-]web[ ._-]?(dl|rip)\b)/i, 'iTunes'], [/\bcrit\b/i, 'Criterion'],
+    [/\b(dsnp|dsny|disney)\b/i, 'Disney+'], [/\b(hmax|hbom|hbo[ ._-]?max)\b/i, 'HBO Max'],
+    [/\bhbo\b(?![ ._-]max)(?=[ ._-]web[ ._-]?(dl|rip)\b)/i, 'HBO'], [/\bhulu\b/i, 'Hulu'],
+    [/\b(?<!hbo[ ._-])max\b(?=[ ._-]web[ ._-]?(dl|rip)\b)/i, 'Max'],
+    [/(?<!dts[ .-]?hd[ .-]?)\bma\b(?=.*\bweb[ ._-]?(dl|rip)\b)/i, 'Movies Anywhere'],
+    [/\b(nf|netflix(u?hd)?)\b/i, 'Netflix'], [/\b(pcok|peacock)\b/i, 'Peacock'], [/\b(pmtp|paramount plus)\b/i, 'Paramount+'],
+    [/\b(ip|iplayer)\b(?=.*\bweb)/i, 'BBC iPlayer'], [/\bcc\b[ ._-]web/i, 'Comedy Central'], [/\bmubi\b/i, 'Mubi'],
+  ];
+
+  const GROUP_BLACKLIST = new Set(('tbb avc hevc dvdiso dvd-r dvdr movie 4k 2160 1080 720 576 480 bluray bdmv bdiso proper aac ac3 flac vob ifo ' +
+    'uncut dl us r j jp jpn ita dvdrip bd bdremux hd eng exclusive japanese nogrp nogroup r1 r2 r2j extras trailers rifftrax cd1 cd2 ' +
+    'menace seeding commentary subs surround ray edition atmos h264 x264 x265 h265 remux web webdl webrip mkv mp4').split(' '));
+  $$('h2.page__title, a.basic-movie-list__movie__title').forEach((t) =>
+    t.textContent.split(/\s+/).forEach((w) => GROUP_BLACKLIST.add(w.replace(/[^\w]/g, '').toLowerCase())));
+
+  const STATUS_CLASSES = { seeding: 'Seeding', downloaded: 'Downloaded', snatched: 'Snatched', uploaded: 'Uploaded', leeching: 'Leeching' };
+
+  function releaseGroupOf(row, link) {
+    let g = row?.dataset.releasegroup?.trim();
+    if (!g) {
+      const name = row?.dataset.releasename || link.getAttribute('title') || '';
+      g = name.match(/(?:-|\s)([A-Za-z0-9]+)(?=[\s)]*(?:\[[^\]]+\])?(?:\s*\[(?:REPACK|PROPER)\])?(?:\.[A-Za-z0-9]+)?$)/)?.[1];
+    }
+    return g && !GROUP_BLACKLIST.has(g.toLowerCase()) && !TAG_KIND[g] ? g : null;
+  }
+
+  function improveTags() {
+    const T = CONFIG.tags;
+    for (const link of $$('a.torrent-info-link:not([data-ptp-tags])')) {
+      link.dataset.ptpTags = '1';
+      const row = link.closest('tr.group_torrent_header, tr.basic-movie-list__torrent-row');
+      const parts = []; // { tag, el }
+
+      // Split the link into its parts: plain text "A / B" and the site's own spans
+      for (const node of [...link.childNodes]) {
+        if (node.nodeType === Node.TEXT_NODE) {
+          node.textContent.split('/').map((s) => s.trim()).filter(Boolean).forEach((t) => parts.push({ tag: t }));
+        } else if (node.nodeType === Node.ELEMENT_NODE && node.textContent.trim()) {
+          parts.push({ tag: node.textContent.trim().replace(/ \((.*?) left\)$/i, ''), el: node });
+        }
+      }
+      let tags = parts.map((p) => p.tag);
+
+      if (T.combineDolbyVisionHDR && tags.includes('Dolby Vision')) {
+        const hdr = tags.find((t) => t === 'HDR10' || t === 'HDR10+');
+        if (hdr) {
+          parts.splice(tags.indexOf(hdr), 1);
+          parts.find((p) => p.tag === 'Dolby Vision').tag = 'Dolby Vision ' + hdr;
+          tags = parts.map((p) => p.tag);
+        }
+      }
+      if (T.hideX265WithHDR && tags.some((t) => /^(Dolby Vision|HDR10|10-bit)/.test(t))) {
+        for (let i = parts.length - 1; i >= 0; i--) if (/^(x265|H\.265)$/.test(parts[i].tag)) parts.splice(i, 1);
+      }
+
+      const group = T.addReleaseGroup ? releaseGroupOf(row, link) : null;
+      if (group && !parts.some((p) => p.tag.toLowerCase() === group.toLowerCase())) parts.push({ tag: group, kind: 'group' });
+
+      if (T.addStatus) {
+        for (const cls of [...link.classList]) {
+          const m = cls.match(/^torrent-info-link--user-(\w+)$/);
+          if (m && STATUS_CLASSES[m[1]]) { parts.push({ tag: STATUS_CLASSES[m[1]] }); link.classList.remove(cls); }
+        }
+      }
+
+      const source = T.addWebSource && tags.includes('WEB')
+        ? STREAMING.find(([re]) => re.test(row?.dataset.releasename || '') || re.test(link.getAttribute('title') || ''))?.[1]
+        : null;
+
+      // Build the new tag spans
+      const out = parts
+        .filter((p) => !T.remove.includes(p.tag))
+        .map((p) => {
+          const kind = p.kind || kindOf(p.tag, p.el);
+          const el = p.el || h('span');
+          el.removeAttribute('style');
+          el.classList.add('ptp-tag');
+          el.dataset.tag = p.tag;
+          el.dataset.kind = kind;
+          if (kind === 'freeleech') {
+            const text = el.textContent.trim().toLowerCase();
+            const left = text.match(/\((.*?) left\)/)?.[1];
+            el.textContent = (text.startsWith('half') ? T.halfLeechText : T.freeleechText) + (left ? ` (${left})` : '');
+          } else if (kind === 'tracker') {
+            el.textContent = p.tag.replace(/[[\]]/g, '');
+          } else {
+            el.textContent = T.rename[p.tag] ?? p.tag;
+          }
+          if (p.tag === 'WEB' && source) el.append(' ', h('span.ptp-tag__src', { dataset: { service: source } }, `(${source})`));
+          return { el, order: TAG_GROUPS[kind]?.[0] ?? 11 };
+        })
+        .sort((a, b) => a.order - b.order);
+
+      link.replaceChildren();
+      out.forEach(({ el }, i) => {
+        if (i) link.append(h('span.ptp-tag-sep', {}, ' / '));
+        link.append(el);
+      });
+    }
+  }
+
+  if (CONFIG.tags.enabled) {
+    improveTags();
+    // Browse pages load closed groups later and other scripts add rows: the page watcher below picks them up
+    onPageChange(() => { if ($('a.torrent-info-link:not([data-ptp-tags])')) improveTags(); });
+    document.addEventListener('PTPAddReleasesFromOtherTrackersComplete', improveTags);
+    document.dispatchEvent(new Event('PTPImprovedTagsEnabled')); // Lets that script know tags are handled
+  }
+
+  /* ==========================================================================
+     3. Time column, recent and latest uploads  (from the script by mcnellis)
+     ========================================================================== */
+  const MONTHS = { jan: 0, feb: 1, mar: 2, apr: 3, may: 4, jun: 5, jul: 6, aug: 7, sep: 8, oct: 9, nov: 10, dec: 11 };
+  function timeOf(span) { // "Dec 22 2017, 19:40" (UTC)
+    const m = span?.getAttribute('title')?.match(/(\w{3})\w*\s+(\d{1,2})\s+(\d{4}),?\s+(\d{1,2}):(\d{2})/);
+    return m ? Date.UTC(+m[3], MONTHS[m[1].toLowerCase()], +m[2], +m[4], +m[5]) : NaN;
+  }
+  function roundRelative(span) { // "8 years, 11 months ago" → "8 years ago"
+    const w = span.textContent.trim().split(/\s+/);
+    if (w.length > 2 && /^\d+$/.test(w[0])) span.textContent = `${w[0]} ${w[1].replace(',', '')} ago`;
+  }
+  function markTimes(spans, { latest = true } = {}) {
+    const items = spans.map((s) => ({ s, t: timeOf(s) })).filter((x) => !isNaN(x.t));
+    const now = Date.now();
+    for (const { s, t } of items) if (now - t < CONFIG.time.recentDays * 86400000) s.classList.add('ptp-time--recent');
+    if (latest && items.length > 1) {
+      const newest = Math.max(...items.map((x) => x.t));
+      items.filter((x) => x.t === newest).forEach(({ s }) => { s.classList.remove('ptp-time--recent'); s.classList.add('ptp-time--latest'); s.title += ' (Latest)'; });
+    }
+  }
+  const bumpColspan = (td) => td && td.setAttribute('colspan', (parseInt(td.getAttribute('colspan'), 10) || 1) + 1);
+  const ignoredBrowse = /type=(downloaded|uploaded|leeching|snatched|seeding)/.test(location.search);
+
+  function addTimeColumn() {
+    if (isMoviePage) {
+      const table = $('#torrent-table');
+      if (!table || $('th.ptp-time', table)) return;
+      $('thead tr th', table)?.after(h('th.ptp-time', {}, 'Time'));
+      $$('td.basic-movie-list__torrent-edition', table).forEach(bumpColspan);
+      $$('tr.torrent_info_row > td', table).forEach(bumpColspan);
+      const spans = [];
+      for (const row of $$('tr.group_torrent_header', table)) {
+        const src = $('span.time', row.nextElementSibling || h('div'));
+        const span = src ? src.cloneNode(true) : h('span.time', {}, '—');
+        if (src) { roundRelative(span); spans.push(span); }
+        row.cells[0].after(h('td.ptp-time', {}, span));
+      }
+      markTimes(spans);
+    } else if (path === '/torrents.php' && !ignoredBrowse) {
+      for (const group of $$('.torrent_table tbody')) markTimes($$('.basic-movie-list__torrent-row td span.time', group));
+    } else if (['/collages.php', '/artist.php', '/bookmarks.php'].includes(path)) {
+      const data = unsafeWindow.coverViewJsonData;
+      if (!data) return;
+      const timeById = {};
+      const groups = {};
+      for (const page of [].concat(data)) for (const movie of page.Movies || []) {
+        for (const ed of movie.GroupingQualities || []) for (const t of ed.Torrents || []) {
+          timeById[t.TorrentId] = t.Time;
+          (groups[movie.GroupId] = groups[movie.GroupId] || []).push(t.TorrentId);
+        }
+      }
+      const isSubscriptions = path === '/collages.php' && params.get('action') === 'subscriptions';
+      if (!isSubscriptions) {
+        const visible = $$('.torrent_table').filter((t) => t.offsetParent);
+        visible.forEach((t) => $$('thead tr th', t)[1]?.after(h('th.ptp-time', {}, 'Time')));
+        visible.forEach((t) => $$('td.basic-movie-list__torrent-edition', t).forEach(bumpColspan));
+        $$('.basic-movie-list__details-row').forEach((r) => bumpColspan(r.cells[1]));
+        for (const action of $$('.basic-movie-list__torrent-row .basic-movie-list__torrent__action')) {
+          const cell = action.parentElement;
+          const id = $('a.torrent-info-link', cell)?.getAttribute('href')?.match(/torrentid=(\d+)/)?.[1];
+          if (!id || cell.nextElementSibling?.classList.contains('ptp-time')) continue;
+          const td = h('td.ptp-time');
+          td.innerHTML = timeById[id] || '';
+          $('.time', td) && roundRelative($('.time', td));
+          cell.after(td);
+        }
+      }
+      // Mark recent and latest per movie
+      for (const ids of Object.values(groups)) {
+        const spans = ids.map((id) => $(`a.torrent-info-link[href*="torrentid=${id}"]`)?.closest('tr')?.querySelector('span.time')).filter(Boolean);
+        markTimes(spans);
+      }
+    }
+  }
+  if (CONFIG.time.enabled) addTimeColumn();
+
+  /* ==========================================================================
+     4. Subtitles column in MediaInfo / BDInfo boxes  (from the script by SB100)
+     ========================================================================== */
+  function readSubtitles(text) {
+    // MediaInfo: "Text #2" blocks
+    const blocks = text.match(/(?:^|\n)Text.+?(?=\n\s*\n|$)/gs);
+    if (blocks) {
+      return blocks.map((b, i) => {
+        const lang = b.match(/Language\s*:\s*([^\r\n]+)/i)?.[1].trim();
+        if (!lang) return null;
+        const title = b.match(/Title\s*:\s*([^\r\n]+)/i)?.[1].trim().replace(/\[(?:Forced|Full)\]$/i, '').trim();
+        return {
+          id: +(b.match(/Text #(\d+)/i)?.[1] || i + 1),
+          lang,
+          forced: /Forced\s*:\s*Yes/i.test(b),
+          title: title && !title.toLowerCase().startsWith(lang.toLowerCase()) ? title : null,
+        };
+      }).filter(Boolean);
+    }
+    // BDInfo full ("SUBTITLES:" table) or quick summary ("Subtitle: English")
+    const full = text.match(/SUBTITLES:\n.+?(?=\n\s*\n|$)/is);
+    const langs = full ? [...full[0].matchAll(/Graphics\s+(\w+)\s/gi)] : [...text.matchAll(/Subtitle:\s+(\S+)/gi)];
+    return langs.length ? langs.map((m, i) => ({ id: i + 1, lang: m[1], forced: false, title: null })) : null;
+  }
+
+  function addSubtitleColumn(box) {
+    if (box.classList.contains('mediainfo--with-subtitles') || box.dataset.ptpSubs) return;
+    box.dataset.ptpSubs = '1';
+    const quote = box.nextElementSibling;
+    let subs = quote && readSubtitles(quote.innerText + '\n');
+    if (!subs?.length) return;
+    if (CONFIG.subtitles.hideForced) subs = subs.filter((s) => !s.forced);
+    subs.sort(CONFIG.subtitles.alphabetical ? (a, b) => a.lang.localeCompare(b.lang) || a.id - b.id : (a, b) => a.id - b.id);
+
+    const seen = new Set();
+    const rows = subs.map((s) => {
+      const dupe = seen.has(s.lang.toLowerCase());
+      seen.add(s.lang.toLowerCase());
+      const flags = [s.forced && 'F', s.title && 'I'].filter(Boolean);
+      return h('tr', { className: dupe ? 'is-dupe' : '', title: [s.forced && 'Forced', s.title].filter(Boolean).join('; ') || null },
+        h('td', {}, `#${s.id}`),
+        h('td', {}, s.lang, flags.map((f) => h('span.ptp-sub-flag', {}, f))));
+    });
+    const table = h('table.nobr.mediainfo__section.ptp-subs', {},
+      h('caption.mediainfo__section__caption', {}, 'Subtitles'), h('tbody', {}, rows));
+    const scroll = h('div.ptp-subs-scroll', {}, table);
+    const firstRow = $('tbody tr', box);
+    if (!firstRow) return;
+    firstRow.append(h('td', {}, scroll));
+    box.classList.add('mediainfo--with-subtitles');
+    // Match the height of the tallest other column
+    const tallest = Math.max(0, ...$$('.mediainfo__section', box).filter((t) => t !== table).map((t) => t.offsetHeight));
+    if (tallest) scroll.style.maxHeight = Math.max(tallest, 100) + 'px';
+  }
+
+  if (CONFIG.subtitles.enabled && /^\/(torrents|forums|upload)\.php$/.test(path)) {
+    const scan = () => $$('.mediainfo:not([data-ptp-subs]):not(.mediainfo--with-subtitles)').forEach(addSubtitleColumn);
+    scan();
+    onPageChange(scan);
+  }
+
+  /* ==========================================================================
+     4c. Search: header, advanced and request search, each with a choice of looks
+     ========================================================================== */
+  // Pictures for Customize Noir: small working copies of each look
+  const CN_MINI = {"header.scope": [400, 240, "<div class=\"cm-r cm-hb\" style=\"height:34px\"><span class=\"cm-lg\">PASSTHEPOPCORN</span><span class=\"cm-b\">Home</span><span class=\"cm-mu\">Movies</span><span class=\"cm-mu\">Collections</span><span class=\"cm-mu\">Requests</span></div><div class=\"cm-r cm-hb\" style=\"height:40px;gap:9px\"><span class=\"cm-b\">ASSASSIN21</span><span class=\"cm-mu\">Edit</span><div class=\"cm-f cm-on\" style=\"width:150px;height:26px;padding:0 6px\"><span class=\"cm-sc\"><svg width=\"11\" height=\"11\" viewBox=\"0 0 24 24\" fill=\"none\" style=\"stroke:var(--accent)\" stroke-width=\"1.8\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><rect x=\"3.5\" y=\"5\" width=\"17\" height=\"14\" rx=\"2\"/><path d=\"M7.5 5v14M16.5 5v14M3.5 9.7h4M3.5 14.3h4M16.5 9.7h4M16.5 14.3h4\"/></svg>Movies <svg width=\"10\" height=\"10\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.8\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"M6 9l6 6 6-6\"/></svg></span><svg width=\"11\" height=\"11\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.8\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><circle cx=\"11\" cy=\"11\" r=\"6.5\"/><path d=\"M20 20l-4.2-4.2\"/></svg><span>Search…</span></div><span class=\"cm-mu\">Inbox</span><span class=\"cm-mu\">More ▾</span></div><div style=\"display:grid;grid-template-columns:repeat(6,1fr);gap:8px;padding:12px 14px\"><div style=\"aspect-ratio:2/3;border-radius:4px;background:linear-gradient(160deg,#5a4a3a,#1a1410)\"></div><div style=\"aspect-ratio:2/3;border-radius:4px;background:linear-gradient(160deg,#2e4a5a,#0f1a22)\"></div><div style=\"aspect-ratio:2/3;border-radius:4px;background:linear-gradient(160deg,#4a4a2e,#1a1a0f)\"></div><div style=\"aspect-ratio:2/3;border-radius:4px;background:linear-gradient(160deg,#4a2e4a,#1a0f1a)\"></div><div style=\"aspect-ratio:2/3;border-radius:4px;background:linear-gradient(160deg,#3a3a3a,#141414)\"></div><div style=\"aspect-ratio:2/3;border-radius:4px;background:linear-gradient(160deg,#2e4a3a,#0f1a14)\"></div></div><div class=\"cm-menu\" style=\"left:128px;top:72px;width:140px\"><div class=\"cm-mi cm-on\"><svg width=\"12\" height=\"12\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.8\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><rect x=\"3.5\" y=\"5\" width=\"17\" height=\"14\" rx=\"2\"/><path d=\"M7.5 5v14M16.5 5v14M3.5 9.7h4M3.5 14.3h4M16.5 9.7h4M16.5 14.3h4\"/></svg><span style=\"flex:1\">Movies</span><svg width=\"11\" height=\"11\" viewBox=\"0 0 24 24\" fill=\"none\" style=\"stroke:var(--accent)\" stroke-width=\"1.8\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"M5 12.5l4.5 4.5L19 7.5\"/></svg></div><div class=\"cm-mi\"><svg width=\"12\" height=\"12\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.8\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><circle cx=\"12\" cy=\"8.5\" r=\"3.5\"/><path d=\"M5 20c.8-3.6 3.6-5.5 7-5.5s6.2 1.9 7 5.5\"/></svg><span style=\"flex:1\">People</span></div><div class=\"cm-mi\"><svg width=\"12\" height=\"12\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.8\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><rect x=\"7.5\" y=\"7.5\" width=\"12.5\" height=\"12.5\" rx=\"2\"/><path d=\"M4 16.5V6a2 2 0 0 1 2-2h10.5\"/></svg><span style=\"flex:1\">Collections</span></div><div class=\"cm-mi\"><svg width=\"12\" height=\"12\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.8\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"M4 9.5v5h3l7.5 4.5v-14L7 9.5H4z\"/><path d=\"M18 9a4 4 0 0 1 0 6\"/></svg><span style=\"flex:1\">Requests</span></div><div class=\"cm-mi\"><svg width=\"12\" height=\"12\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.8\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"M3.5 5h11v8H8l-4.5 3.5z\"/><path d=\"M14.5 9h6v8.5L17 15h-6v-2\"/></svg><span style=\"flex:1\">Forums</span></div></div>"], "header.unified": [400, 240, "<div class=\"cm-r cm-hb\" style=\"height:34px\"><span class=\"cm-lg\">PASSTHEPOPCORN</span><span class=\"cm-b\">Home</span><span class=\"cm-mu\">Movies</span><span class=\"cm-mu\">Collections</span><span class=\"cm-mu\">Requests</span></div><div class=\"cm-r\" style=\"height:32px;justify-content:space-between\"><span class=\"cm-b\">ASSASSIN21</span><span class=\"cm-mu\">Edit</span><span class=\"cm-mu\">Logout</span><span class=\"cm-b\">Upload</span><span style=\"flex:1\"></span><span class=\"cm-mu\">Inbox</span><span class=\"cm-mu\">Uploads</span><span class=\"cm-mu\">More ▾</span></div><div class=\"cm-r cm-hb\" style=\"height:44px;justify-content:center\"><div class=\"cm-f cm-on\" style=\"width:372px;height:30px\"><span style=\"color:var(--accent)\"><svg width=\"12\" height=\"12\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.8\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><circle cx=\"11\" cy=\"11\" r=\"6.5\"/><path d=\"M20 20l-4.2-4.2\"/></svg></span><span>Search movies…</span><div class=\"cm-tabs\"><span class=\"cm-on\">Movies</span><span>People</span><span>Collections</span><span>Requests</span></div></div></div><div style=\"display:grid;grid-template-columns:repeat(6,1fr);gap:8px;padding:12px 14px\"><div style=\"aspect-ratio:2/3;border-radius:4px;background:linear-gradient(160deg,#5a4a3a,#1a1410)\"></div><div style=\"aspect-ratio:2/3;border-radius:4px;background:linear-gradient(160deg,#2e4a5a,#0f1a22)\"></div><div style=\"aspect-ratio:2/3;border-radius:4px;background:linear-gradient(160deg,#4a4a2e,#1a1a0f)\"></div><div style=\"aspect-ratio:2/3;border-radius:4px;background:linear-gradient(160deg,#4a2e4a,#1a0f1a)\"></div><div style=\"aspect-ratio:2/3;border-radius:4px;background:linear-gradient(160deg,#3a3a3a,#141414)\"></div><div style=\"aspect-ratio:2/3;border-radius:4px;background:linear-gradient(160deg,#2e4a3a,#0f1a14)\"></div></div>"], "header.strip": [400, 240, "<div class=\"cm-r cm-hb\" style=\"height:34px\"><span class=\"cm-lg\">PASSTHEPOPCORN</span><span class=\"cm-b\">Home</span><span class=\"cm-mu\">Movies</span><span class=\"cm-mu\">Collections</span><span class=\"cm-mu\">Requests</span></div><div class=\"cm-r\" style=\"height:32px;justify-content:space-between\"><span class=\"cm-b\">ASSASSIN21</span><span class=\"cm-mu\">Edit</span><span class=\"cm-mu\">Logout</span><span class=\"cm-b\">Upload</span><span style=\"flex:1\"></span><span class=\"cm-mu\">Inbox</span><span class=\"cm-mu\">Uploads</span><span class=\"cm-mu\">More ▾</span></div><div class=\"cm-r\" style=\"height:44px\"><div style=\"display:flex;width:100%;border:1px solid #333;border-radius:5px;background:#0a0a0a;overflow:hidden\"><div style=\"display:flex;align-items:center;gap:5px;padding:0 7px;height:28px;flex:1;box-shadow:inset 0 -2px 0 var(--accent);color:#ecebe6;font-size:10.5px\"><svg width=\"11\" height=\"11\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.8\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><rect x=\"3.5\" y=\"5\" width=\"17\" height=\"14\" rx=\"2\"/><path d=\"M7.5 5v14M16.5 5v14M3.5 9.7h4M3.5 14.3h4M16.5 9.7h4M16.5 14.3h4\"/></svg><span>Movies</span></div><div style=\"display:flex;align-items:center;gap:5px;padding:0 7px;height:28px;flex:1;border-left:1px solid #333;color:#62615d;font-size:10.5px\"><svg width=\"11\" height=\"11\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.8\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><circle cx=\"12\" cy=\"8.5\" r=\"3.5\"/><path d=\"M5 20c.8-3.6 3.6-5.5 7-5.5s6.2 1.9 7 5.5\"/></svg><span>People</span></div><div style=\"display:flex;align-items:center;gap:5px;padding:0 7px;height:28px;flex:1;border-left:1px solid #333;color:#62615d;font-size:10.5px\"><svg width=\"11\" height=\"11\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.8\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><rect x=\"7.5\" y=\"7.5\" width=\"12.5\" height=\"12.5\" rx=\"2\"/><path d=\"M4 16.5V6a2 2 0 0 1 2-2h10.5\"/></svg><span>Collections</span></div><div style=\"display:flex;align-items:center;gap:5px;padding:0 7px;height:28px;flex:1;border-left:1px solid #333;color:#62615d;font-size:10.5px\"><svg width=\"11\" height=\"11\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.8\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"M4 9.5v5h3l7.5 4.5v-14L7 9.5H4z\"/><path d=\"M18 9a4 4 0 0 1 0 6\"/></svg><span>Requests</span></div></div></div><div style=\"display:grid;grid-template-columns:repeat(6,1fr);gap:8px;padding:12px 14px\"><div style=\"aspect-ratio:2/3;border-radius:4px;background:linear-gradient(160deg,#5a4a3a,#1a1410)\"></div><div style=\"aspect-ratio:2/3;border-radius:4px;background:linear-gradient(160deg,#2e4a5a,#0f1a22)\"></div><div style=\"aspect-ratio:2/3;border-radius:4px;background:linear-gradient(160deg,#4a4a2e,#1a1a0f)\"></div><div style=\"aspect-ratio:2/3;border-radius:4px;background:linear-gradient(160deg,#4a2e4a,#1a0f1a)\"></div><div style=\"aspect-ratio:2/3;border-radius:4px;background:linear-gradient(160deg,#3a3a3a,#141414)\"></div><div style=\"aspect-ratio:2/3;border-radius:4px;background:linear-gradient(160deg,#2e4a3a,#0f1a14)\"></div></div>"], "header.classic": [400, 240, "<div class=\"cm-r cm-hb\" style=\"height:34px\"><span class=\"cm-lg\">PASSTHEPOPCORN</span><span class=\"cm-b\">Home</span><span class=\"cm-mu\">Movies</span><span class=\"cm-mu\">Collections</span><span class=\"cm-mu\">Requests</span></div><div class=\"cm-r\" style=\"height:32px;justify-content:space-between\"><span class=\"cm-b\">ASSASSIN21</span><span class=\"cm-mu\">Edit</span><span class=\"cm-mu\">Logout</span><span class=\"cm-b\">Upload</span><span style=\"flex:1\"></span><span class=\"cm-mu\">Inbox</span><span class=\"cm-mu\">Uploads</span><span class=\"cm-mu\">More ▾</span></div><div class=\"cm-r cm-hb\" style=\"height:44px;gap:14px;border-top:1px solid #ffffff14\"><div class=\"cm-ul\" style=\"flex:1\">Movies</div><div class=\"cm-ul\" style=\"flex:1\">People</div><div class=\"cm-ul\" style=\"flex:1\">Collections</div><div class=\"cm-ul\" style=\"flex:1\">Requests</div></div><div style=\"display:grid;grid-template-columns:repeat(6,1fr);gap:8px;padding:12px 14px\"><div style=\"aspect-ratio:2/3;border-radius:4px;background:linear-gradient(160deg,#5a4a3a,#1a1410)\"></div><div style=\"aspect-ratio:2/3;border-radius:4px;background:linear-gradient(160deg,#2e4a5a,#0f1a22)\"></div><div style=\"aspect-ratio:2/3;border-radius:4px;background:linear-gradient(160deg,#4a4a2e,#1a1a0f)\"></div><div style=\"aspect-ratio:2/3;border-radius:4px;background:linear-gradient(160deg,#4a2e4a,#1a0f1a)\"></div><div style=\"aspect-ratio:2/3;border-radius:4px;background:linear-gradient(160deg,#3a3a3a,#141414)\"></div><div style=\"aspect-ratio:2/3;border-radius:4px;background:linear-gradient(160deg,#2e4a3a,#0f1a14)\"></div></div>"], "headerLinks.even": [600, 110, "<div style=\"display:grid;grid-template-columns:1fr 150px 1fr;gap:18px;align-items:center;height:100%;padding:0 12px\"><div style=\"display:flex;justify-content:space-evenly;gap:0\"><span class=\"cm-b\">ASSASSIN21</span><span class=\"cm-b\">Upload</span><span class=\"cm-b\">Invite</span></div><div class=\"cm-f\" style=\"width:140px;height:26px\"><span class=\"cm-sc\" style=\"font-size:11px\">Movies <svg width=\"9\" height=\"9\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.8\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"M6 9l6 6 6-6\"/></svg></span><span style=\"font-size:11px\">Search…</span></div><div style=\"display:flex;justify-content:space-evenly;gap:0\"><span class=\"cm-mu\">Inbox</span><span class=\"cm-mu\">Posts</span><span class=\"cm-mu\">More ▾</span></div></div>"], "headerLinks.edges": [600, 110, "<div style=\"display:grid;grid-template-columns:1fr 150px 1fr;gap:18px;align-items:center;height:100%;padding:0 12px\"><div style=\"display:flex;justify-content:space-between;gap:0\"><span class=\"cm-b\">ASSASSIN21</span><span class=\"cm-b\">Upload</span><span class=\"cm-b\">Invite</span></div><div class=\"cm-f\" style=\"width:140px;height:26px\"><span class=\"cm-sc\" style=\"font-size:11px\">Movies <svg width=\"9\" height=\"9\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.8\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"M6 9l6 6 6-6\"/></svg></span><span style=\"font-size:11px\">Search…</span></div><div style=\"display:flex;justify-content:space-between;gap:0\"><span class=\"cm-mu\">Inbox</span><span class=\"cm-mu\">Posts</span><span class=\"cm-mu\">More ▾</span></div></div>"], "headerLinks.split": [600, 110, "<div style=\"display:grid;grid-template-columns:1fr 150px 1fr;gap:18px;align-items:center;height:100%;padding:0 12px\"><div style=\"display:flex;justify-content:flex-start;gap:6px\"><span class=\"cm-b\">ASSASSIN21</span><span class=\"cm-b\">Upload</span><span class=\"cm-b\">Invite</span></div><div class=\"cm-f\" style=\"width:140px;height:26px\"><span class=\"cm-sc\" style=\"font-size:11px\">Movies <svg width=\"9\" height=\"9\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.8\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"M6 9l6 6 6-6\"/></svg></span><span style=\"font-size:11px\">Search…</span></div><div style=\"display:flex;justify-content:flex-end;gap:6px\"><span class=\"cm-mu\">Inbox</span><span class=\"cm-mu\">Posts</span><span class=\"cm-mu\">More ▾</span></div></div>"], "advanced.drawer": [400, 240, "<div style=\"padding:12px;display:grid;gap:9px\">\n<div style=\"display:flex;gap:7px\"><div class=\"cm-f cm-on\" style=\"flex:1;height:30px;color:#9b9a95\"><svg width=\"12\" height=\"12\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.8\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><circle cx=\"11\" cy=\"11\" r=\"6.5\"/><path d=\"M20 20l-4.2-4.2\"/></svg>Movie name or IMDb link</div><div class=\"cm-f\" style=\"width:56px;height:30px\">Year</div><div class=\"cm-btn\" style=\"height:30px\">Filter</div></div>\n<div style=\"display:flex;gap:5px;align-items:center\"><span class=\"cm-chip cm-on\"><svg width=\"9\" height=\"9\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.8\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"M5 12.5l4.5 4.5L19 7.5\"/></svg>Feature Film</span><span class=\"cm-chip\">Short Film</span><span class=\"cm-chip\">Miniseries</span><span style=\"flex:1\"></span><span class=\"cm-gb cm-on\"><svg width=\"10\" height=\"10\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.8\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"M4 7h9M17 7h3M4 17h3M11 17h9\"/><circle cx=\"15\" cy=\"7\" r=\"2\"/><circle cx=\"9\" cy=\"17\" r=\"2\"/></svg>Filters <span class=\"cm-n\">2</span></span></div>\n<div style=\"border-top:1px solid #ffffff14;padding-top:9px;display:grid;grid-template-columns:repeat(3,1fr);gap:8px\">\n<div><div class=\"cm-lb\">Director</div><div class=\"cm-inp\" style=\"margin-top:4px\">Any director</div></div><div><div class=\"cm-lb\">Codec</div><div class=\"cm-sel\" style=\"margin-top:4px\">Any</div></div><div><div class=\"cm-lb\">Resolution</div><div class=\"cm-sel\" style=\"margin-top:4px\">2160p</div></div><div><div class=\"cm-lb\">Source</div><div class=\"cm-sel\" style=\"margin-top:4px\">Any</div></div><div><div class=\"cm-lb\">IMDb</div><div class=\"cm-inp\" style=\"margin-top:4px\">7.0 · Min votes</div></div><div><div class=\"cm-lb\">Tags</div><div class=\"cm-inp\" style=\"margin-top:4px\">drama</div></div></div></div>"], "advanced.sections": [400, 240, "<div style=\"display:flex;align-items:center;gap:6px;padding:8px 12px;border-bottom:1px solid #ffffff14;font:600 9px var(--font,sans-serif);letter-spacing:.14em\"><span class=\"cm-br\"><svg width=\"10\" height=\"10\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.8\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"M4 7h9M17 7h3M4 17h3M11 17h9\"/><circle cx=\"15\" cy=\"7\" r=\"2\"/><circle cx=\"9\" cy=\"17\" r=\"2\"/></svg></span>SEARCH MOVIES</div><div style=\"display:grid;grid-template-columns:52px 1fr;align-items:center;padding:7px 12px;border-bottom:1px solid #ffffff14\"><span class=\"cm-lb\">Find</span><div style=\"display:flex;gap:6px\"><div class=\"cm-inp\" style=\"flex:2\"><svg width=\"10\" height=\"10\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.8\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><circle cx=\"11\" cy=\"11\" r=\"6.5\"/><path d=\"M20 20l-4.2-4.2\"/></svg>&nbsp;Movie name</div><div class=\"cm-inp\" style=\"width:44px\">Year</div><div class=\"cm-inp\" style=\"flex:1\">Director</div></div></div><div style=\"display:grid;grid-template-columns:52px 1fr;align-items:center;padding:7px 12px;border-bottom:1px solid #ffffff14\"><span class=\"cm-lb\">Format</span><div style=\"display:flex;gap:6px\"><div class=\"cm-sel\" style=\"flex:1\">Container ▾</div><div class=\"cm-sel\" style=\"flex:1\">Codec ▾</div><div class=\"cm-sel\" style=\"flex:1\">Source ▾</div></div></div><div style=\"display:grid;grid-template-columns:52px 1fr;align-items:center;padding:7px 12px;border-bottom:1px solid #ffffff14\"><span class=\"cm-lb\">Ratings</span><div style=\"display:flex;gap:6px\"><div class=\"cm-pair\" style=\"flex:1\"><span>IMDb</span><span>Min rating</span></div><div class=\"cm-pair\" style=\"flex:1\"><span>PTP</span><span>Min rating</span></div></div></div><div style=\"display:grid;grid-template-columns:52px 1fr;align-items:center;padding:7px 12px;border-bottom:1px solid #ffffff14\"><span class=\"cm-lb\">Type</span><div style=\"display:flex;gap:6px\"><span class=\"cm-chip cm-on\"><svg width=\"9\" height=\"9\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.8\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"M5 12.5l4.5 4.5L19 7.5\"/></svg>Feature Film</span><span class=\"cm-chip\">Short Film</span><span class=\"cm-chip\">Miniseries</span></div></div>"], "advanced.toolbar": [400, 240, "<div style=\"padding:12px;display:grid;gap:9px;position:relative\">\n<div style=\"display:flex;gap:5px\"><div class=\"cm-f\" style=\"flex:1;min-width:0;height:28px;white-space:nowrap\"><svg width=\"11\" height=\"11\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.8\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><circle cx=\"11\" cy=\"11\" r=\"6.5\"/><path d=\"M20 20l-4.2-4.2\"/></svg>Movie name</div><span class=\"cm-gb cm-on\" style=\"height:28px\">Format <span class=\"cm-n\">1</span></span><span class=\"cm-gb cm-on\" style=\"height:28px\">Ratings <span class=\"cm-n\">1</span></span><span class=\"cm-gb\" style=\"height:28px\">Tags</span><div class=\"cm-btn\" style=\"padding:0 9px\">Filter</div></div>\n<div style=\"display:flex;gap:5px\"><span class=\"cm-tok\">Resolution <b>2160p</b> ×</span><span class=\"cm-tok\">IMDb ≥ <b>7</b> ×</span><span class=\"cm-fa\" style=\"font-size:11px;align-self:center\">Clear all</span></div>\n<div class=\"cm-menu\" style=\"left:150px;top:48px;width:190px;padding:9px;display:grid;gap:6px\"><div class=\"cm-lb\">IMDb</div><div class=\"cm-pair\"><span style=\"background:none;border:0;color:#ecebe6\">7.0</span><span style=\"border-left:1px solid #333\">Min votes</span></div><div class=\"cm-lb\">PTP</div><div class=\"cm-pair\"><span style=\"background:none;border:0\">Min rating</span><span style=\"border-left:1px solid #333\">Min votes</span></div><div style=\"display:flex;justify-content:flex-end;gap:6px;margin-top:2px\"><span class=\"cm-fa\" style=\"font-size:11px;align-self:center\">Clear</span><span class=\"cm-btn\" style=\"height:22px;font-size:10.5px\">Apply</span></div></div></div>"], "advanced.classic": [400, 240, "<div style=\"padding:10px 12px;display:grid;gap:6px\"><div class=\"cm-fa\" style=\"font-size:10.5px\">[-] Search</div><div style=\"display:grid;grid-template-columns:2fr 1fr 1.3fr;gap:6px\"><div class=\"cm-inp\" style=\"height:20px;font-size:10px;border-color:#2a2a2a\">Movie name or IMDb link</div><div class=\"cm-inp\" style=\"height:20px;font-size:10px;border-color:#2a2a2a\">Year</div><div class=\"cm-inp\" style=\"height:20px;font-size:10px;border-color:#2a2a2a\">Director</div></div><div style=\"display:grid;grid-template-columns:2fr 1fr 1.3fr;gap:6px\"><div class=\"cm-inp\" style=\"height:20px;font-size:10px;border-color:#2a2a2a\">Language</div><div class=\"cm-inp\" style=\"height:20px;font-size:10px;border-color:#2a2a2a\">IMDb rating</div><div class=\"cm-inp\" style=\"height:20px;font-size:10px;border-color:#2a2a2a\">min. # of votes</div></div><div style=\"display:grid;grid-template-columns:2fr 1fr 1.3fr;gap:6px\"><div class=\"cm-inp\" style=\"height:20px;font-size:10px;border-color:#2a2a2a\">Countries</div><div class=\"cm-inp\" style=\"height:20px;font-size:10px;border-color:#2a2a2a\">◉ Any ○ All</div><div class=\"cm-inp\" style=\"height:20px;font-size:10px;border-color:#2a2a2a\">MC rating</div></div><div style=\"display:grid;grid-template-columns:2fr 1fr 1.3fr;gap:6px\"><div class=\"cm-inp\" style=\"height:20px;font-size:10px;border-color:#2a2a2a\">Container ▾</div><div class=\"cm-inp\" style=\"height:20px;font-size:10px;border-color:#2a2a2a\">Codec ▾</div><div class=\"cm-inp\" style=\"height:20px;font-size:10px;border-color:#2a2a2a\">Source ▾</div></div><div style=\"display:flex;gap:6px;margin-top:2px\"><span class=\"cm-chip\" style=\"height:18px;font-size:10px\">☐ Feature Film</span><span class=\"cm-chip\" style=\"height:18px;font-size:10px\">☐ Short Film</span></div></div>"], "requests.sections": [540, 236, "<div style=\"display:flex;align-items:center;gap:6px;padding:8px 12px;border-bottom:1px solid #ffffff14;font:600 9px var(--font,sans-serif);letter-spacing:.14em\"><span class=\"cm-br\"><svg width=\"10\" height=\"10\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.8\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><circle cx=\"11\" cy=\"11\" r=\"6.5\"/><path d=\"M20 20l-4.2-4.2\"/></svg></span>SEARCH REQUESTS<span style=\"margin-left:auto;letter-spacing:0;font:500 10px var(--font,sans-serif);color:#9b9a95\">0 Results</span></div><div style=\"display:grid;grid-template-columns:74px 1fr;align-items:center;padding:8px 12px;border-bottom:1px solid #ffffff14\"><span class=\"cm-lb\">Find</span><div style=\"display:flex;gap:5px\"><div class=\"cm-inp\" style=\"flex:1\"><svg width=\"10\" height=\"10\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.8\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><circle cx=\"11\" cy=\"11\" r=\"6.5\"/><path d=\"M20 20l-4.2-4.2\"/></svg>&nbsp;Title, director or IMDb</div><div class=\"cm-inp\" style=\"width:46px\">Year</div></div></div><div style=\"display:grid;grid-template-columns:74px 1fr;align-items:center;padding:6px 12px\"><span class=\"cm-lb\">Codec</span><div style=\"display:flex;gap:4px\"><span class=\"cm-chip cm-on\" style=\"height:20px;font-size:10px\"><svg width=\"8\" height=\"8\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.8\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"M5 12.5l4.5 4.5L19 7.5\"/></svg>Any</span><span class=\"cm-chip\" style=\"height:20px;font-size:10px\">x264</span><span class=\"cm-chip\" style=\"height:20px;font-size:10px\">x265</span><span class=\"cm-chip\" style=\"height:20px;font-size:10px\">H.265</span><span class=\"cm-chip\" style=\"height:20px;font-size:10px\">BD50</span></div></div><div style=\"display:grid;grid-template-columns:74px 1fr;align-items:center;padding:6px 12px\"><span class=\"cm-lb\">Source</span><div style=\"display:flex;gap:4px\"><span class=\"cm-chip cm-on\" style=\"height:20px;font-size:10px\"><svg width=\"8\" height=\"8\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.8\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"M5 12.5l4.5 4.5L19 7.5\"/></svg>Any</span><span class=\"cm-chip\" style=\"height:20px;font-size:10px\">WEB</span><span class=\"cm-chip\" style=\"height:20px;font-size:10px\">Blu-ray</span><span class=\"cm-chip\" style=\"height:20px;font-size:10px\">DVD</span><span class=\"cm-chip\" style=\"height:20px;font-size:10px\">HDTV</span></div></div><div style=\"display:grid;grid-template-columns:74px 1fr;align-items:center;padding:6px 12px\"><span class=\"cm-lb\">Resolution</span><div style=\"display:flex;gap:4px\"><span class=\"cm-chip cm-on\" style=\"height:20px;font-size:10px\"><svg width=\"8\" height=\"8\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.8\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"M5 12.5l4.5 4.5L19 7.5\"/></svg>Any</span><span class=\"cm-chip\" style=\"height:20px;font-size:10px\">720p</span><span class=\"cm-chip\" style=\"height:20px;font-size:10px\">1080p</span><span class=\"cm-chip\" style=\"height:20px;font-size:10px\">2160p</span></div></div>"], "requests.grid": [540, 236, "<div style=\"display:flex;gap:6px;padding:10px 12px;border-bottom:1px solid #ffffff14\"><div class=\"cm-f cm-on\" style=\"flex:1;height:28px;color:#9b9a95\"><svg width=\"11\" height=\"11\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.8\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><circle cx=\"11\" cy=\"11\" r=\"6.5\"/><path d=\"M20 20l-4.2-4.2\"/></svg>Title, director or IMDb link</div><div class=\"cm-f\" style=\"width:50px;height:28px\">Year</div><div class=\"cm-btn\">Search</div></div>\n<div style=\"display:grid;grid-template-columns:110px 1fr\"><div style=\"padding:8px 10px;border-right:1px solid #ffffff14;display:grid;gap:5px\"><div><div class=\"cm-lb\">Tags</div><div class=\"cm-inp\" style=\"height:19px;font-size:9.5px;margin-top:3px\">drama, thriller</div></div><div><div class=\"cm-lb\">Countries</div><div class=\"cm-inp\" style=\"height:19px;font-size:9.5px;margin-top:3px\">Any country</div></div><div><div class=\"cm-lb\">Bounty</div><div class=\"cm-inp\" style=\"height:19px;font-size:9.5px;margin-top:3px\">At least</div></div></div>\n<div style=\"padding:8px 10px;display:grid;grid-template-columns:1fr 1fr;gap:6px;align-content:start\"><div style=\"border:1px solid #ffffff14;border-radius:5px;padding:6px\"><div style=\"display:flex;justify-content:space-between;margin-bottom:5px\"><span class=\"cm-lb\">Codec</span><span style=\"font-size:9.5px;color:#62615d\">Any</span></div><div style=\"display:flex;flex-wrap:wrap;gap:3px\"><span class=\"cm-chip cm-on\" style=\"height:17px;font-size:9.5px;padding:0 5px\">Any</span><span class=\"cm-chip\" style=\"height:17px;font-size:9.5px;padding:0 5px\">x264</span><span class=\"cm-chip\" style=\"height:17px;font-size:9.5px;padding:0 5px\">x265</span></div></div><div style=\"border:1px solid #ffffff14;border-radius:5px;padding:6px\"><div style=\"display:flex;justify-content:space-between;margin-bottom:5px\"><span class=\"cm-lb\">Source</span><span style=\"font-size:9.5px;color:var(--accent)\">2 Selected</span></div><div style=\"display:flex;flex-wrap:wrap;gap:3px\"><span class=\"cm-chip\" style=\"height:17px;font-size:9.5px;padding:0 5px\">Any</span><span class=\"cm-chip cm-on\" style=\"height:17px;font-size:9.5px;padding:0 5px\">WEB</span><span class=\"cm-chip cm-on\" style=\"height:17px;font-size:9.5px;padding:0 5px\">Blu-ray</span></div></div><div style=\"border:1px solid #ffffff14;border-radius:5px;padding:6px\"><div style=\"display:flex;justify-content:space-between;margin-bottom:5px\"><span class=\"cm-lb\">Container</span><span style=\"font-size:9.5px;color:#62615d\">Any</span></div><div style=\"display:flex;flex-wrap:wrap;gap:3px\"><span class=\"cm-chip cm-on\" style=\"height:17px;font-size:9.5px;padding:0 5px\">Any</span><span class=\"cm-chip\" style=\"height:17px;font-size:9.5px;padding:0 5px\">MKV</span><span class=\"cm-chip\" style=\"height:17px;font-size:9.5px;padding:0 5px\">MP4</span></div></div><div style=\"border:1px solid #ffffff14;border-radius:5px;padding:6px\"><div style=\"display:flex;justify-content:space-between;margin-bottom:5px\"><span class=\"cm-lb\">Resolution</span><span style=\"font-size:9.5px;color:var(--accent)\">1 Selected</span></div><div style=\"display:flex;flex-wrap:wrap;gap:3px\"><span class=\"cm-chip\" style=\"height:17px;font-size:9.5px;padding:0 5px\">Any</span><span class=\"cm-chip\" style=\"height:17px;font-size:9.5px;padding:0 5px\">1080p</span><span class=\"cm-chip cm-on\" style=\"height:17px;font-size:9.5px;padding:0 5px\">2160p</span></div></div></div></div>"], "requests.classic": [540, 236, "<div style=\"padding:10px 12px;display:grid;gap:7px\"><div style=\"display:flex;gap:6px\"><div class=\"cm-inp\" style=\"flex:1;height:20px;font-size:10px\">Search terms</div><div class=\"cm-inp\" style=\"width:60px;height:20px;font-size:10px\">Year</div></div><div style=\"display:flex;gap:6px;align-items:center;font-size:10px\"><span class=\"cm-mu\" style=\"width:52px;text-align:right\">Codec:</span><span class=\"cm-cb\"><i></i>Any</span><span class=\"cm-cb\"><i></i>XviD</span><span class=\"cm-cb\"><i></i>DivX</span><span class=\"cm-cb\"><i></i>H.264</span><span class=\"cm-cb\"><i></i>x264</span><span class=\"cm-cb\"><i></i>H.265</span></div><div style=\"display:flex;gap:6px;align-items:center;font-size:10px\"><span class=\"cm-mu\" style=\"width:52px;text-align:right\">Container:</span><span class=\"cm-cb\"><i></i>Any</span><span class=\"cm-cb\"><i></i>AVI</span><span class=\"cm-cb\"><i></i>MPG</span><span class=\"cm-cb\"><i></i>MKV</span><span class=\"cm-cb\"><i></i>MP4</span></div><div style=\"display:flex;gap:6px;align-items:center;font-size:10px\"><span class=\"cm-mu\" style=\"width:52px;text-align:right\">Source:</span><span class=\"cm-cb\"><i></i>Any</span><span class=\"cm-cb\"><i></i>VHS</span><span class=\"cm-cb\"><i></i>WEB</span><span class=\"cm-cb\"><i></i>DVD</span><span class=\"cm-cb\"><i></i>TV</span></div><div style=\"display:flex;gap:6px;align-items:center;font-size:10px\"><span class=\"cm-mu\" style=\"width:52px;text-align:right\">Resolution:</span><span class=\"cm-cb\"><i></i>Any</span><span class=\"cm-cb\"><i></i>NTSC</span><span class=\"cm-cb\"><i></i>PAL</span><span class=\"cm-cb\"><i></i>480p</span><span class=\"cm-cb\"><i></i>576p</span></div></div>"], "posters.muted": [232, 96, "<div class=\"cm-w\" style=\"left:14px;top:14px;width:36px;height:54px;background:linear-gradient(160deg,#7a3b2e,#2a1410);filter:grayscale(1) brightness(.85);\"></div><div class=\"cm-w\" style=\"left:58px;top:14px;width:36px;height:54px;background:linear-gradient(160deg,#2e5a7a,#0f1e2a);filter:grayscale(1) brightness(.85);\"></div><div class=\"cm-w\" style=\"left:102px;top:14px;width:36px;height:54px;background:linear-gradient(160deg,#6b6b2e,#22220f);filter:grayscale(1) brightness(.85);\"></div><div class=\"cm-w\" style=\"left:146px;top:14px;width:36px;height:54px;background:linear-gradient(160deg,#5a2e7a,#1c0f2a);filter:grayscale(1) brightness(.85);\"></div><div class=\"cm-wl\" style=\"left:14px;top:76px;width:120px\"></div>"], "posters.colour": [232, 96, "<div class=\"cm-w\" style=\"left:14px;top:14px;width:36px;height:54px;background:linear-gradient(160deg,#7a3b2e,#2a1410);\"></div><div class=\"cm-w\" style=\"left:58px;top:14px;width:36px;height:54px;background:linear-gradient(160deg,#2e5a7a,#0f1e2a);\"></div><div class=\"cm-w\" style=\"left:102px;top:14px;width:36px;height:54px;background:linear-gradient(160deg,#6b6b2e,#22220f);\"></div><div class=\"cm-w\" style=\"left:146px;top:14px;width:36px;height:54px;background:linear-gradient(160deg,#5a2e7a,#1c0f2a);\"></div><div class=\"cm-wl\" style=\"left:14px;top:76px;width:120px\"></div>"], "posters.dim": [232, 96, "<div class=\"cm-w\" style=\"left:14px;top:14px;width:36px;height:54px;background:linear-gradient(160deg,#7a3b2e,#2a1410);\"></div><div class=\"cm-w\" style=\"left:58px;top:14px;width:36px;height:54px;background:linear-gradient(160deg,#2e5a7a,#0f1e2a);\"></div><div class=\"cm-w\" style=\"left:102px;top:14px;width:36px;height:54px;background:linear-gradient(160deg,#6b6b2e,#22220f);\"></div><div class=\"cm-w\" style=\"left:146px;top:14px;width:36px;height:54px;background:linear-gradient(160deg,#5a2e7a,#1c0f2a);\"></div><div class=\"cm-wl\" style=\"left:14px;top:76px;width:120px\"></div><div style=\"position:absolute;inset:0;background:rgba(0,0,0,.35)\"></div>"], "density.comfortable": [232, 96, "<div class=\"cm-wl\" style=\"left:14px;top:12px;width:150px;height:6px\"></div><div class=\"cm-wl\" style=\"left:14px;top:29px;width:120px;height:6px\"></div><div class=\"cm-wl\" style=\"left:14px;top:46px;width:140px;height:6px\"></div><div class=\"cm-wl\" style=\"left:14px;top:63px;width:110px;height:6px\"></div><div class=\"cm-wl\" style=\"left:14px;top:80px;width:150px;height:6px\"></div>"], "density.compact": [232, 96, "<div class=\"cm-wl\" style=\"left:14px;top:12px;width:150px;height:4px\"></div><div class=\"cm-wl\" style=\"left:14px;top:23px;width:120px;height:4px\"></div><div class=\"cm-wl\" style=\"left:14px;top:34px;width:140px;height:4px\"></div><div class=\"cm-wl\" style=\"left:14px;top:45px;width:110px;height:4px\"></div><div class=\"cm-wl\" style=\"left:14px;top:56px;width:150px;height:4px\"></div><div class=\"cm-wl\" style=\"left:14px;top:67px;width:130px;height:4px\"></div>"], "corners.soft": [232, 96, "<div class=\"cm-wf\" style=\"left:22px;top:18px;width:110px;height:58px;border-radius:6px\"></div><div class=\"cm-wf cm-wa\" style=\"left:150px;top:30px;width:56px;height:24px;border-radius:6px;border:0\"></div>"], "corners.sharp": [232, 96, "<div class=\"cm-wf\" style=\"left:22px;top:18px;width:110px;height:58px;border-radius:1px\"></div><div class=\"cm-wf cm-wa\" style=\"left:150px;top:30px;width:56px;height:24px;border-radius:1px;border:0\"></div>"], "textSize.small": [232, 96, "<div style=\"position:absolute;left:18px;top:22px;font:700 14px var(--font,sans-serif);color:#cfcfcf\">Aa</div><div class=\"cm-wl\" style=\"left:18px;top:70px;width:90px\"></div>"], "textSize.standard": [232, 96, "<div style=\"position:absolute;left:18px;top:22px;font:700 18px var(--font,sans-serif);color:#cfcfcf\">Aa</div><div class=\"cm-wl\" style=\"left:18px;top:70px;width:114px\"></div>"], "textSize.large": [232, 96, "<div style=\"position:absolute;left:18px;top:22px;font:700 22px var(--font,sans-serif);color:#cfcfcf\">Aa</div><div class=\"cm-wl\" style=\"left:18px;top:70px;width:138px\"></div>"], "textSize.larger": [232, 96, "<div style=\"position:absolute;left:18px;top:22px;font:700 26px var(--font,sans-serif);color:#cfcfcf\">Aa</div><div class=\"cm-wl\" style=\"left:18px;top:70px;width:162px\"></div>"], "tagStyle.coloured": [232, 96, "<div style=\"position:absolute;left:14px;top:38px;font:600 12px var(--font,sans-serif);letter-spacing:.01em\"><span style=\"color:#5aa9e6\">WEB-DL</span> <span style=\"color:#555\">/</span> <span style=\"color:#4cc38a\">HDR</span> <span style=\"color:#555\">/</span> <span style=\"color:#e8b545\">Remux</span> <span style=\"color:#555\">/</span> <span style=\"color:#b18cf2\">FraMeSToR</span></div>"], "tagStyle.pills": [232, 96, "<div style=\"position:absolute;left:12px;top:36px;display:flex;gap:5px\"><span style=\"border:1px solid #5aa9e655;color:#5aa9e6;border-radius:4px;padding:1px 6px;font:600 10.5px var(--font,sans-serif)\">WEB-DL</span><span style=\"border:1px solid #4cc38a55;color:#4cc38a;border-radius:4px;padding:1px 6px;font:600 10.5px var(--font,sans-serif)\">HDR</span><span style=\"border:1px solid #e8b54555;color:#e8b545;border-radius:4px;padding:1px 6px;font:600 10.5px var(--font,sans-serif)\">Remux</span><span style=\"border:1px solid #b18cf255;color:#b18cf2;border-radius:4px;padding:1px 6px;font:600 10.5px var(--font,sans-serif)\">Group</span></div>"], "tagStyle.plain": [232, 96, "<div style=\"position:absolute;left:14px;top:38px;font:600 12px var(--font,sans-serif);letter-spacing:.01em\"><span style=\"color:#9b9a95\">WEB-DL</span> <span style=\"color:#555\">/</span> <span style=\"color:#9b9a95\">HDR</span> <span style=\"color:#555\">/</span> <span style=\"color:#9b9a95\">Remux</span> <span style=\"color:#555\">/</span> <span style=\"color:#9b9a95\">FraMeSToR</span></div>"]};
+  const CN_MINI_CSS = "#ptp-cn .cm-m{position:absolute;left:0;top:0;transform-origin:0 0;font:500 12px/1.3 var(--font,sans-serif);color:#ecebe6;background:#0c0c0c;overflow:hidden}\n#ptp-cn .cm-m .cm-r{display:flex;align-items:center;gap:12px;padding:0 14px;white-space:nowrap}\n#ptp-cn .cm-m .cm-lg{font:700 12px var(--font,sans-serif);letter-spacing:.2em}\n#ptp-cn .cm-m .cm-mu{color:#9b9a95}\n#ptp-cn .cm-m .cm-fa{color:#62615d}\n#ptp-cn .cm-m .cm-br{color:var(--accent)}\n#ptp-cn .cm-m .cm-b{font-weight:600}\n#ptp-cn .cm-m .cm-hb{border-bottom:1px solid #ffffff14}\n#ptp-cn .cm-m .cm-f{display:flex;align-items:center;gap:7px;height:28px;padding:0 9px;border:1px solid #333;border-radius:5px;background:#0a0a0a;color:#62615d;flex:none}\n#ptp-cn .cm-m .cm-f.cm-on{border-color:var(--accent);box-shadow:0 0 0 2px color-mix(in srgb,var(--accent) 12%,transparent)}\n#ptp-cn .cm-m .cm-sc{display:flex;align-items:center;gap:5px;color:#ecebe6;font-weight:600;padding-right:8px;border-right:1px solid #333;height:100%}\n#ptp-cn .cm-m .cm-kb{margin-left:auto;border:1px solid #333;border-radius:3px;padding:0 4px;font-size:9px;color:#62615d}\n#ptp-cn .cm-m .cm-menu{position:absolute;background:#121212;border:1px solid #ffffff1c;border-radius:6px;padding:4px;box-shadow:0 10px 24px rgba(0,0,0,.6)}\n#ptp-cn .cm-m .cm-mi{display:flex;align-items:center;gap:8px;height:24px;padding:0 8px;border-radius:4px;color:#9b9a95}\n#ptp-cn .cm-m .cm-mi.cm-on{background:color-mix(in srgb,var(--accent) 10%,transparent);color:#ecebe6}\n#ptp-cn .cm-m .cm-mi.cm-on svg:first-child{color:var(--accent)}\n#ptp-cn .cm-m .cm-tabs{display:flex;gap:2px;margin-left:auto}\n#ptp-cn .cm-m .cm-tabs span{padding:3px 7px;border-radius:4px;color:#9b9a95;font-size:11px}\n#ptp-cn .cm-m .cm-tabs span.cm-on{background:#262626;color:#ecebe6}\n#ptp-cn .cm-m .cm-chip{display:inline-flex;align-items:center;gap:4px;height:22px;padding:0 8px;border:1px solid #333;border-radius:5px;color:#9b9a95;font-size:11px;flex:none}\n#ptp-cn .cm-m .cm-chip.cm-on{border-color:color-mix(in srgb,var(--accent) 50%,transparent);background:color-mix(in srgb,var(--accent) 9%,transparent);color:var(--accent)}\n#ptp-cn .cm-m .cm-btn{display:inline-flex;align-items:center;justify-content:center;height:28px;padding:0 12px;border-radius:5px;background:var(--accent);color:#0a0a0a;font-weight:600;flex:none}\n#ptp-cn .cm-m .cm-gb{display:inline-flex;align-items:center;gap:5px;height:24px;padding:0 9px;border:1px solid #333;border-radius:5px;font-size:11px;color:#ecebe6;flex:none}\n#ptp-cn .cm-m .cm-gb.cm-on{border-color:color-mix(in srgb,var(--accent) 50%,transparent);background:color-mix(in srgb,var(--accent) 9%,transparent);color:var(--accent)}\n#ptp-cn .cm-m .cm-n{display:inline-grid;place-items:center;min-width:14px;height:14px;border-radius:7px;background:var(--accent);color:#0a0a0a;font-size:9px;font-weight:700;padding:0 3px}\n#ptp-cn .cm-m .cm-lb{font:600 8.5px var(--font,sans-serif);letter-spacing:.12em;text-transform:uppercase;color:#62615d}\n#ptp-cn .cm-m .cm-sel{display:flex;align-items:center;justify-content:space-between;height:24px;padding:0 8px;border:1px solid #333;border-radius:5px;color:#ecebe6;font-size:11px;background:#0a0a0a}\n#ptp-cn .cm-m .cm-inp{display:flex;align-items:center;height:24px;padding:0 8px;border:1px solid #333;border-radius:5px;color:#62615d;font-size:11px;background:#0a0a0a}\n#ptp-cn .cm-m .cm-pair{display:flex;height:24px;border:1px solid #333;border-radius:5px;overflow:hidden;font-size:11px}\n#ptp-cn .cm-m .cm-pair span{display:flex;align-items:center;padding:0 7px;color:#62615d}\n#ptp-cn .cm-m .cm-pair span:first-child{background:#ffffff08;color:#9b9a95;font-weight:600;border-right:1px solid #333}\n#ptp-cn .cm-m .cm-ul{border-bottom:1px solid #444;color:#62615d;padding:3px 0;font-size:11px}\n#ptp-cn .cm-m .cm-tok{display:inline-flex;align-items:center;gap:4px;height:22px;padding:0 4px 0 8px;border:1px solid #333;border-radius:5px;background:#181818;font-size:11px;color:#9b9a95}\n#ptp-cn .cm-m .cm-tok b{color:#ecebe6}\n#ptp-cn .cm-m .cm-cb{display:inline-flex;align-items:center;gap:3px;font-size:10.5px;color:#ecebe6}\n#ptp-cn .cm-m .cm-cb i{width:9px;height:9px;border-radius:2px;background:var(--accent);display:inline-block}\n#ptp-cn .cm-w{position:absolute;background:#262626;border-radius:3px}\n#ptp-cn .cm-wl{position:absolute;height:5px;background:#2e2e2e;border-radius:3px}\n#ptp-cn .cm-wa{background:var(--accent)!important}\n#ptp-cn .cm-wf{position:absolute;border:1px solid #3a3a3a;border-radius:4px;background:#111}";
+  const CN_ICON = {"brush": "<path d=\"M18.5 3.5l2 2-9 9-3-1-1-3z\"/><path d=\"M8 14c-2 0-3.5 1.5-3.5 3.5 0 1-.5 2-1.5 2.5 3.5 1 7-1 7-4\"/>", "search": "<circle cx=\"11\" cy=\"11\" r=\"6.5\"/><path d=\"M20 20l-4.2-4.2\"/>", "film": "<rect x=\"3.5\" y=\"5\" width=\"17\" height=\"14\" rx=\"2\"/><path d=\"M7.5 5v14M16.5 5v14M3.5 9.7h4M3.5 14.3h4M16.5 9.7h4M16.5 14.3h4\"/>", "list": "<path d=\"M8 6h12M8 12h12M8 18h12M4 6h.01M4 12h.01M4 18h.01\"/>", "home": "<path d=\"M4 11l8-6.5 8 6.5V20H4z\"/><path d=\"M10 20v-5h4v5\"/>", "spark": "<path d=\"M12 3v4M12 17v4M3 12h4M17 12h4M6 6l2.5 2.5M15.5 15.5L18 18M6 18l2.5-2.5M15.5 8.5L18 6\"/>", "users": "<circle cx=\"9\" cy=\"9\" r=\"3\"/><path d=\"M3.5 19.5c.6-3 2.8-4.7 5.5-4.7s4.9 1.7 5.5 4.7\"/><circle cx=\"16.5\" cy=\"8\" r=\"2.5\"/><path d=\"M16.5 13.3c2.2.1 3.7 1.6 4.2 4\"/>", "shield": "<path d=\"M12 3l7 3v6c0 4-3 7-7 9-4-2-7-5-7-9V6z\"/>", "award": "<circle cx=\"12\" cy=\"9\" r=\"5\"/><path d=\"M8.5 13l-1.5 8 5-3 5 3-1.5-8\"/>", "music": "<path d=\"M9 18V5l11-2v13\"/><circle cx=\"6.5\" cy=\"18\" r=\"2.5\"/><circle cx=\"17.5\" cy=\"16\" r=\"2.5\"/>", "tag": "<path d=\"M3.5 12.5V4.5h8l9 9-8 8z\"/><circle cx=\"8\" cy=\"9\" r=\"1.3\"/>", "grid": "<rect x=\"4\" y=\"4\" width=\"7\" height=\"7\" rx=\"1\"/><rect x=\"13\" y=\"4\" width=\"7\" height=\"7\" rx=\"1\"/><rect x=\"4\" y=\"13\" width=\"7\" height=\"7\" rx=\"1\"/><rect x=\"13\" y=\"13\" width=\"7\" height=\"7\" rx=\"1\"/>", "clock": "<circle cx=\"12\" cy=\"12\" r=\"8\"/><path d=\"M12 8v4l3 2\"/>", "star": "<path d=\"M12 4l2.4 5 5.6.8-4 3.9 1 5.5L12 16.6 7 19.2l1-5.5-4-3.9 5.6-.8z\"/>", "disc": "<circle cx=\"12\" cy=\"12\" r=\"8\"/><circle cx=\"12\" cy=\"12\" r=\"2.5\"/>", "size": "<path d=\"M4 20h16M7 16V9M12 16V5M17 16v-4\"/>", "fold": "<path d=\"M6 9l6 6 6-6\"/>", "cc": "<rect x=\"3.5\" y=\"6\" width=\"17\" height=\"12\" rx=\"2\"/><path d=\"M10 10.5a2 2 0 1 0 0 3M16 10.5a2 2 0 1 0 0 3\"/>", "x": "<path d=\"M7 7l10 10M17 7L7 17\"/>", "reset": "<path d=\"M4.5 12a7.5 7.5 0 1 0 2.2-5.3\"/><path d=\"M4.5 4.5v4h4\"/>", "up": "<path d=\"M6 14l6-6 6 6\"/>", "credit": "<path d=\"M5 4h14v16l-7-4-7 4z\"/>", "tab": "<rect x=\"3.5\" y=\"5\" width=\"17\" height=\"14\" rx=\"2\"/><path d=\"M3.5 9h17\"/>", "align": "<path d=\"M4 4v16M8 7h12M8 12h8M8 17h11\"/>", "cal": "<rect x=\"4\" y=\"5\" width=\"16\" height=\"15\" rx=\"2\"/><path d=\"M4 10h16M9 3v4M15 3v4\"/>", "globe": "<circle cx=\"12\" cy=\"12\" r=\"8\"/><path d=\"M4 12h16M12 4c2.5 2.5 2.5 13.5 0 16M12 4c-2.5 2.5-2.5 13.5 0 16\"/>", "pause": "<rect x=\"6.5\" y=\"5\" width=\"3.5\" height=\"14\" rx=\"1\"/><rect x=\"14\" y=\"5\" width=\"3.5\" height=\"14\" rx=\"1\"/>", "link": "<path d=\"M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1\"/>", "Movies": "<rect x=\"3.5\" y=\"5\" width=\"17\" height=\"14\" rx=\"2\"/><path d=\"M7.5 5v14M16.5 5v14M3.5 9.7h4M3.5 14.3h4M16.5 9.7h4M16.5 14.3h4\"/>", "People": "<circle cx=\"12\" cy=\"8.5\" r=\"3.5\"/><path d=\"M5 20c.8-3.6 3.6-5.5 7-5.5s6.2 1.9 7 5.5\"/>", "Collections": "<rect x=\"7.5\" y=\"7.5\" width=\"12.5\" height=\"12.5\" rx=\"2\"/><path d=\"M4 16.5V6a2 2 0 0 1 2-2h10.5\"/>", "Requests": "<path d=\"M4 9.5v5h3l7.5 4.5v-14L7 9.5H4z\"/><path d=\"M18 9a4 4 0 0 1 0 6\"/>", "Forums": "<path d=\"M3.5 5h11v8H8l-4.5 3.5z\"/><path d=\"M14.5 9h6v8.5L17 15h-6v-2\"/>", "chev": "<path d=\"M6 9l6 6 6-6\"/>", "check": "<path d=\"M5 12.5l4.5 4.5L19 7.5\"/>", "tune": "<path d=\"M4 7h9M17 7h3M4 17h3M11 17h9\"/><circle cx=\"15\" cy=\"7\" r=\"2\"/><circle cx=\"9\" cy=\"17\" r=\"2\"/>"};
+  (function noirSearch() {
+    // Built-in defaults, then CONFIG.search, then whatever you picked in Customize Noir (Tampermonkey menu or More → Customize Noir)
+    const DEFAULTS = { header: 'scope', headerLinks: 'even', advanced: 'drawer', requests: 'sections' };
+    const CHOICES = {
+      header: [
+        ['scope', 'Scope Picker', 'One compact field with a menu to choose what to search, between the two link groups.'],
+        ['unified', 'Unified Search', 'One wide centred field with every scope as a tab inside it.'],
+        ['strip', 'Joined Strip', 'All seven fields side by side in one bar, each with its own icon.'],
+        ['classic', 'Classic', 'The plain Noir header without the suite\'s changes.'],
+      ],
+      headerLinks: [
+        ['even', 'Spread Evenly', 'Links share out the space on each side.'],
+        ['edges', 'Spread To Edges', 'The first and last link of each group touch the edges.'],
+        ['split', 'Left And Right', 'Links bunch up at the far left and far right.'],
+      ],
+      advanced: [
+        ['drawer', 'Search First', 'A big search bar and type chips, every other filter in a drawer behind Filters.'],
+        ['sections', 'Sectioned Panel', 'Everything visible, grouped into labelled rows.'],
+        ['toolbar', 'Filter Toolbar', 'One row of filter buttons with small pop-overs, and removable tokens for active filters.'],
+        ['classic', 'Classic', 'PTP\'s own layout with Noir styling.'],
+      ],
+      requests: [
+        ['sections', 'Sectioned Panel', 'Labelled rows and toggle chips instead of checkbox walls.'],
+        ['grid', 'Search First + Format Grid', 'A big search bar, text filters on the left and the four format groups as cards.'],
+        ['classic', 'Classic', 'PTP\'s own layout with Noir styling.'],
+      ],
+    };
+    const fromConfig = Object.fromEntries(Object.entries(CONFIG.search || {}).map(([k, v]) => [k, v === true ? DEFAULTS[k] : v === false ? 'classic' : v]));
+    const valid = (k, v) => CHOICES[k].some(([c]) => c === v);
+    const LOOK_BASE = { ...DEFAULTS, ...fromConfig };
+    for (const k of Object.keys(DEFAULTS)) if (!valid(k, LOOK_BASE[k])) LOOK_BASE[k] = DEFAULTS[k];
+    const LOOK = { ...LOOK_BASE };
+    for (const k of Object.keys(DEFAULTS)) if (valid(k, PREFS[k])) LOOK[k] = PREFS[k];
+    const S = CONFIG.search || {};
+    const css = [];
+
+    const ICON = {
+      search: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="11" cy="11" r="6.5"/><path d="M20 20l-4.2-4.2"/></svg>',
+      chev: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M7 10l5 5 5-5"/></svg>',
+      tune: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M4 7h9M17 7h3M4 17h3M11 17h9"/><circle cx="15" cy="7" r="2"/><circle cx="9" cy="17" r="2"/></svg>',
+      check: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>',
+      reset: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4.5 12a7.5 7.5 0 1 0 2.2-5.3"/><path d="M4.5 4.5v4h4"/></svg>',
+      x: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M7 7l10 10M17 7L7 17"/></svg>',
+      // Scopes
+      Movies: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="3.5" y="5" width="17" height="14" rx="2"/><path d="M7.5 5v14M16.5 5v14M3.5 9.7h4M3.5 14.3h4M16.5 9.7h4M16.5 14.3h4"/></svg>',
+      People: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8.5" r="3.5"/><path d="M5 20c.8-3.6 3.6-5.5 7-5.5s6.2 1.9 7 5.5"/></svg>',
+      Collections: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="7.5" y="7.5" width="12.5" height="12.5" rx="2"/><path d="M4 16.5V6a2 2 0 0 1 2-2h10.5"/></svg>',
+      Requests: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9.5v5h3l7.5 4.5v-14L7 9.5H4z"/><path d="M18 9a4 4 0 0 1 0 6"/></svg>',
+      Forums: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M3.5 5h11v8H8l-4.5 3.5z"/><path d="M14.5 9h6v8.5L17 15h-6v-2"/></svg>',
+      Log: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M6 3.5h8.5l3.5 3.5v13.5H6z"/><path d="M9 11h6M9 14.5h6M9 18h3.5"/></svg>',
+      Users: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="9" r="3"/><path d="M3.5 19.5c.6-3 2.8-4.7 5.5-4.7s4.9 1.7 5.5 4.7"/><circle cx="16.5" cy="8" r="2.5"/><path d="M16.5 13.3c2.2.1 3.7 1.6 4.2 4"/></svg>',
+    };
+    const icon = (name, cls = 'ptp-ico') => { const s = h('span.' + cls); s.innerHTML = ICON[name] || ICON.search; return s; };
+    const store = {
+      get(k, d) { try { const v = localStorage.getItem('ptpNoir.' + k); return v == null ? d : JSON.parse(v); } catch { return d; } },
+      set(k, v) { try { localStorage.setItem('ptpNoir.' + k, JSON.stringify(v)); } catch { /* private mode */ } },
+    };
+    const brass = 'var(--accent, #c8a96a)';
+    const CHECK_URL = `url("data:image/svg+xml,${encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="${ACCENT_HEX}" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>`)}")`;
+    const submitForm = (form, btn) => { if (form.requestSubmit) form.requestSubmit(btn && btn.form === form ? btn : undefined); else if (btn) btn.click(); else form.submit(); };
+    const clearField = (e) => { if (!e) return; if (e.type === 'checkbox' || e.type === 'radio') e.checked = false; else if (e.tagName === 'SELECT') e.selectedIndex = 0; else e.value = ''; };
+    const isActive = (e) => e && (e.type === 'checkbox' ? e.checked : e.tagName === 'SELECT' ? e.selectedIndex > 0 : !!e.value.trim());
+    const valueText = (e) => (e.tagName === 'SELECT' ? e.options[e.selectedIndex]?.text : e.value).trim();
+
+    // Shared look: fields, chips, switches
+    css.push(`
+      .ptp-ico { display: inline-grid; place-items: center; width: 16px; height: 16px; flex: none; }
+      .ptp-ico svg { width: 100%; height: 100%; }
+      .ptp-lbl { display: block; margin: 0 0 7px; font: 600 10.5px/1 var(--font, inherit); letter-spacing: .12em; text-transform: uppercase; color: var(--faint, #62615d); }
+      html .ptp-form :is(input[type=text], input:not([type]), select) { height: 36px !important; margin: 0 !important; width: 100% !important; max-width: none !important;
+        padding: 0 12px !important; border: 1px solid var(--border-strong, #333) !important; border-radius: var(--radius, 6px) !important;
+        background-color: var(--field, #0c0c0c) !important; color: var(--text) !important; font-size: 13.5px !important; box-shadow: none !important; box-sizing: border-box !important; }
+      html .ptp-form select { padding-right: 32px !important; }
+      html .ptp-form :is(input[type=text], input:not([type]), select):focus { border-color: ${brass} !important; box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent, #c8a96a) 12%, transparent) !important; outline: 0 !important; }
+      html .ptp-form :is(input[type=text], input:not([type]))::placeholder { color: var(--faint, #62615d) !important; opacity: 1; }
+      .ptp-pair { display: flex; height: 36px; border: 1px solid var(--border-strong, #333); border-radius: var(--radius, 6px); background: var(--field, #0c0c0c); overflow: hidden; }
+      .ptp-pair:focus-within { border-color: ${brass}; box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent, #c8a96a) 12%, transparent); }
+      html .ptp-form .ptp-pair > input { flex: 1 1 0; min-width: 0; height: 34px !important; border: 0 !important; border-radius: 0 !important; background: transparent !important; box-shadow: none !important; }
+      html .ptp-form .ptp-pair > input + input { border-left: 1px solid var(--border-strong, #333) !important; }
+      .ptp-pair__name { display: flex; align-items: center; padding: 0 12px; border-right: 1px solid var(--border-strong, #333); background: rgba(255, 255, 255, .03);
+        color: var(--muted); font-size: 12.5px; font-weight: 600; white-space: nowrap; }
+      .ptp-with-seg { display: flex; gap: 8px; }
+      .ptp-with-seg > input { flex: 1 1 auto; min-width: 0; }
+      .ptp-seg { display: inline-flex; flex: none; height: 36px; padding: 3px; border: 1px solid var(--border-strong, #333); border-radius: var(--radius, 6px); background: var(--field, #0c0c0c); }
+      .ptp-seg > :is(label, button) { display: grid !important; place-items: center; margin: 0 !important; padding: 0 12px !important; border: 0 !important; border-radius: 4px !important;
+        background: transparent !important; color: var(--muted) !important; font: 500 13px/1 var(--font, inherit) !important; cursor: pointer; white-space: nowrap; box-shadow: none !important; height: auto !important; }
+      .ptp-seg > :is(label:has(input:checked), button.is-on) { background: #232323 !important; color: var(--text) !important; }
+      .ptp-seg input { position: absolute; opacity: 0; pointer-events: none; width: 1px; height: 1px; }
+      .ptp-chips { display: flex; flex-wrap: wrap; gap: 6px; margin: 0 !important; padding: 0 !important; border: 0 !important; list-style: none; }
+      .ptp-chips > li { margin: 0 !important; padding: 0 !important; }
+      html .ptp-chips :is(label, .ptp-chip-l) { display: inline-flex !important; align-items: center; gap: 6px; height: 30px; margin: 0 !important; padding: 0 12px !important;
+        border: 1px solid var(--border-strong, #333) !important; border-radius: var(--radius, 6px) !important; background: transparent !important;
+        color: var(--muted) !important; font: 500 13px/1 var(--font, inherit) !important; cursor: pointer; white-space: nowrap; user-select: none;
+        transition: border-color .15s, color .15s, background-color .15s; }
+      html .ptp-chips :is(label, .ptp-chip-l):hover { border-color: #4a4a4a !important; color: var(--text) !important; }
+      html .ptp-chips input[type=checkbox] { position: absolute !important; opacity: 0 !important; pointer-events: none; width: 1px !important; height: 1px !important; margin: 0 !important; }
+      html .ptp-chips :is(label:has(input:checked), input:checked + label) { border-color: color-mix(in srgb, var(--accent, #c8a96a) 45%, transparent) !important; background: color-mix(in srgb, var(--accent, #c8a96a) 9%, transparent) !important; color: ${brass} !important; }
+      html .ptp-chips :is(label:has(input:checked), input:checked + label)::before { content: ""; width: 15px; height: 15px; margin-left: -2px; background: ${CHECK_URL} center / 15px no-repeat; }
+      html body .ptp-btn.ptp-btn { display: inline-flex !important; align-items: center; justify-content: center; gap: 6px; height: 36px !important; margin: 0 !important; padding: 0 16px !important;
+        border: 1px solid var(--border-strong, #333) !important; border-radius: var(--radius, 6px) !important; background: var(--raised, #181818) !important;
+        color: var(--text) !important; font: 600 13.5px/1 var(--font, inherit) !important; letter-spacing: 0 !important; cursor: pointer; white-space: nowrap; box-shadow: none !important; text-decoration: none !important; }
+      html body .ptp-btn.ptp-btn:hover { border-color: #4a4a4a !important; color: var(--text) !important; }
+      html body .ptp-btn.ptp-btn--primary { border-color: ${brass} !important; background: ${brass} !important; color: #0a0a0a !important; }
+      html body .ptp-btn.ptp-btn--primary:hover { background: var(--accent-hover, #dcc08a) !important; border-color: var(--accent-hover, #dcc08a) !important; color: #0a0a0a !important; }
+      html body .ptp-btn.ptp-btn--ghost { border-color: transparent !important; background: transparent !important; color: var(--muted) !important; }
+      html body .ptp-btn.ptp-btn--ghost:hover { color: var(--text) !important; border-color: transparent !important; }
+      html body .ptp-btn.ptp-btn--sm { height: 30px !important; padding: 0 12px !important; font-size: 13px !important; }
+      html body .ptp-btn.ptp-btn.is-on { border-color: color-mix(in srgb, var(--accent, #c8a96a) 45%, transparent) !important; background: color-mix(in srgb, var(--accent, #c8a96a) 9%, transparent) !important; color: ${brass} !important; }
+      .ptp-btn .ptp-ico { width: 16px; height: 16px; }
+      .ptp-badge-n { display: inline-grid; place-items: center; min-width: 18px; height: 18px; padding: 0 5px; border-radius: 9px; background: ${brass}; color: #0a0a0a; font: 700 11px/1 var(--font, inherit); }
+      .ptp-badge-n[hidden] { display: none; }
+      .ptp-q { position: relative; flex: 1 1 auto; min-width: 0; }
+      .ptp-q > .ptp-ico { position: absolute; left: 13px; top: 50%; width: 17px; height: 17px; transform: translateY(-50%); color: var(--faint); pointer-events: none; z-index: 1; }
+      .ptp-q:focus-within > .ptp-ico { color: ${brass}; }
+      html .ptp-form .ptp-q > input { padding-left: 40px !important; }
+      .ptp-big { display: flex; gap: 10px; align-items: center; }
+      html body .ptp-form .ptp-big :is(input, .ptp-btn) { height: 44px !important; font-size: 15px !important; }
+      html body .ptp-form .ptp-big > input:not(.ptp-btn) { width: 140px !important; flex: none; }
+      html body .ptp-form .ptp-big > .ptp-btn--primary { padding: 0 24px !important; }
+      .ptp-head { display: flex; align-items: center; gap: 10px; padding: 12px 18px; border-bottom: 1px solid var(--hairline, var(--border)); background: var(--overlay-head, rgba(255, 255, 255, .018));
+        font: 600 11px/1 var(--font, inherit); letter-spacing: .14em; text-transform: uppercase; color: var(--text); }
+      .ptp-head .ptp-ico { color: ${brass}; }
+      .ptp-head__count { margin-left: auto; letter-spacing: 0; text-transform: none; font-weight: 500; font-size: 12.5px; color: var(--muted); }
+      .ptp-foot { display: flex !important; flex-wrap: wrap; align-items: center; gap: 10px; margin: 0 !important; padding: 14px 0 0 !important; border-top: 1px solid var(--hairline, var(--border)); }
+      .ptp-foot > :first-child { margin-right: auto; color: var(--muted); font-size: 13px; }
+      .ptp-foot .search-form__footer__buttons { display: flex; align-items: center; gap: 6px; }
+      html .ptp-form .ptp-foot select { width: 150px !important; color: var(--muted) !important; }
+      html .ptp-old { display: none !important; }
+      html .search-form:has(.ptp-form) { max-width: none !important; }
+      html .toggleable-search-form:has(.ptp-form) .toggleable-search-form__toggler-container { max-width: none !important; }
+      html .ptp-flush > .panel__body { padding: 0 !important; }
+      html .panel.ptp-adv-panel { overflow: visible !important; }   /* Pop-overs must not be clipped */
+      @media (max-width: 700px) {
+        .ptp-big { flex-wrap: wrap; gap: 8px; }
+        .ptp-big > .ptp-q { flex: 1 1 100%; }
+        html body .ptp-form .ptp-big > input:not(.ptp-btn) { flex: 1 1 0; min-width: 0; width: auto !important; }
+        html body .ptp-form .ptp-big > .ptp-btn:nth-child(2) { flex: 1 1 100%; }
+        html body .ptp-form .ptp-big :is(input, .ptp-btn) { font-size: 16px !important; }
+        .ptp-head { padding-left: 12px; padding-right: 12px; }
+      }
+    `);
+
+    /* ==== Header ============================================================ */
+    function header(mode) {
+      const hdr = $('#header'), bar = $('.search-bar', hdr), uname = $('#userinfo_username'), major = $('#userinfo_major'), minor = $('#userinfo_minor');
+      const fields = bar ? $$('.search-bar__list > li', bar) : [];
+      if (!hdr || !bar || !uname || !major || !minor || !fields.length) return;
+
+      // Staff Inbox and Comments move into More
+      const moreMenu = $('#nav_more .user-info-bar__drop-down-menu');
+      if (moreMenu) {
+        [...(S.moveToMore || ['nav_comments', 'nav_staffinbox'])].forEach((id) => {
+          const li = document.getElementById(id), a = li && $('a', li);
+          if (!a) return;
+          a.className = 'user-info-bar__drop-down-menu__link';
+          moreMenu.prepend(h('li.user-info-bar__drop-down-menu__item', { dataset: { from: id } }, a));
+          li.remove();
+        });
+      }
+
+      const NAMES = { searchbar_torrents: 'Movies', searchbar_people: 'People', searchbar_collections: 'Collections', searchbar_requests: 'Requests',
+        searchbar_forums: 'Forums', searchbar_log: 'Log', searchbar_users: 'Users' };
+      const scopes = fields.map((li) => ({ li, input: $('input.search-bar__search-field__input, input[type=text]', li),
+        name: NAMES[li.id] || ($('input', li)?.placeholder || 'Search').replace(/^./, (c) => c.toUpperCase()) })).filter((s) => s.input);
+      const byPage = { '/torrents.php': 'Movies', '/artist.php': 'People', '/collages.php': 'Collections', '/requests.php': 'Requests',
+        '/forums.php': 'Forums', '/log.php': 'Log', '/user.php': 'Users' };
+      let current = scopes.find((s) => s.name === byPage[path]) || scopes.find((s) => s.name === store.get('scope')) || scopes[0];
+
+      const mid = h('div.ptp-ubar__mid');
+      let use = (scope) => { current = scope; };
+
+      if (mode === 'scope' || mode === 'unified') {
+        const isMenu = mode === 'scope';
+        const label = h('span.ptp-scope__name');
+        const btnIcon = h('span.ptp-ico.ptp-scope__cur');
+        const btn = isMenu ? h('button.ptp-scope__btn', { type: 'button', 'aria-haspopup': 'menu', 'aria-expanded': 'false', title: 'Choose What To Search' }, btnIcon, label, icon('chev')) : null;
+        const menu = isMenu ? h('div.ptp-scope__menu', { role: 'menu', hidden: true }) : null;
+        const tabs = isMenu ? null : h('div.ptp-scope__tabs', { role: 'tablist' });
+        const kbd = h('kbd.ptp-scope__kbd', { title: 'Press / To Search' }, '/');
+        mid.append(...[btn, icon('search', 'ptp-ico ptp-scope__glass'), bar, kbd, menu, tabs].filter(Boolean));
+        const close = () => { if (!menu) return; menu.hidden = true; btn.setAttribute('aria-expanded', 'false'); };
+        const open = () => { menu.hidden = false; btn.setAttribute('aria-expanded', 'true'); ($('.is-on', menu) || menu.firstChild)?.focus(); };
+        use = (scope, focus) => {
+          current = scope;
+          scopes.forEach((s) => s.li.classList.toggle('is-active', s === scope));
+          label.textContent = scope.name;
+          btnIcon.innerHTML = ICON[scope.name] || ICON.search;
+          scope.input.placeholder = `Search ${scope.name.toLowerCase()}…`;
+          $$('button', menu || tabs).forEach((b) => { const on = b.dataset.scope === scope.name; b.classList.toggle('is-on', on); if (tabs) b.setAttribute('aria-selected', String(on)); });
+          if (focus) scope.input.focus();
+        };
+        const pick = (s) => { const typed = current.input.value; use(s, true); if (typed && !s.input.value) s.input.value = typed; store.set('scope', s.name); close(); };
+        scopes.forEach((s) => (menu || tabs).append(isMenu
+          ? h('button', { type: 'button', role: 'menuitem', dataset: { scope: s.name }, onclick: () => pick(s) },
+            icon(s.name, 'ptp-ico ptp-scope__icon'), h('span.ptp-scope__label', {}, s.name), icon('check', 'ptp-ico ptp-scope__tick'))
+          : h('button', { type: 'button', role: 'tab', dataset: { scope: s.name }, title: `Search ${s.name}`, onclick: () => pick(s) }, s.name)));
+        if (isMenu) {
+          btn.addEventListener('click', () => (menu.hidden ? open() : close()));
+          menu.addEventListener('keydown', (e) => {
+            const items = $$('button', menu), i = items.indexOf(document.activeElement);
+            if (e.key === 'ArrowDown') { e.preventDefault(); items[(i + 1) % items.length].focus(); }
+            if (e.key === 'ArrowUp') { e.preventDefault(); items[(i - 1 + items.length) % items.length].focus(); }
+            if (e.key === 'Escape') { close(); btn.focus(); }
+          });
+          document.addEventListener('click', (e) => { if (!mid.contains(e.target)) close(); });
+        }
+      } else {
+        // Joined strip: every field visible, each with its icon
+        scopes.forEach((s) => { s.li.prepend(icon(s.name, 'ptp-ico ptp-strip__icon')); s.input.placeholder = `Search ${s.name.toLowerCase()}`; });
+        mid.append(bar);
+      }
+
+      document.addEventListener('keydown', (e) => {
+        if (e.key !== '/' || e.ctrlKey || e.metaKey || e.altKey) return;
+        const t = e.target;
+        if (t.isContentEditable || /^(input|textarea|select)$/i.test(t.tagName)) return;
+        e.preventDefault(); current.input.focus(); current.input.select();
+      });
+
+      const ubar = h('div', { id: 'ptp-ubar' }, h('div.ptp-ubar__side.ptp-ubar__side--l', {}, uname, major), mid, h('div.ptp-ubar__side.ptp-ubar__side--r', {}, minor));
+      hdr.append(ubar);
+      use(current);
+      document.documentElement.classList.add('ptp-hdr', `ptp-hdr--${mode}`, `ptp-links--${LOOK.headerLinks}`);
+      moreFix();
+
+      // Layout shared by every header style
+      css.push(`
+        html.ptp-hdr #header > #ptp-ubar { grid-area: ubar !important; display: grid; align-items: center; min-height: 42px; }
+        html.ptp-hdr #header::before { grid-row: 2; }
+        @media (min-width: 1280px) { html.ptp-hdr #header { grid-template-areas: "logo menu menu stats" "ubar ubar ubar ubar" !important; } }
+        @media (max-width: 1279px) {
+          html.ptp-hdr #header { grid-template-areas: "logo . stats" "menu menu menu" "ubar ubar ubar" !important; }
+          html.ptp-hdr #header::before { grid-row: 3; }
+        }
+        html.ptp-hdr .ptp-ubar__side { display: flex; align-items: center; justify-content: space-evenly; min-width: 0; gap: 2px; overflow-x: auto; scrollbar-width: none; }
+        html.ptp-hdr .ptp-ubar__side::-webkit-scrollbar { display: none; }
+        html.ptp-links--edges .ptp-ubar__side { justify-content: space-between; }
+        html.ptp-links--split .ptp-ubar__side--l { justify-content: flex-start; gap: 4px; }
+        html.ptp-links--split .ptp-ubar__side--r { justify-content: flex-end; gap: 4px; }
+        html.ptp-hdr .ptp-ubar__side > :is(#userinfo_username, #userinfo_major, #userinfo_minor) { display: contents !important; }
+        html.ptp-hdr .ptp-ubar__side .user-info-bar__item { margin: 0 !important; }
+        html.ptp-hdr .ptp-ubar__side .user-info-bar__link { white-space: nowrap; }
+        html.ptp-hdr .ptp-ubar__mid { position: relative; display: flex; align-items: center; min-width: 0; }
+        html.ptp-hdr #ptp-ubar .search-bar { grid-area: auto !important; flex: 1 1 auto; min-width: 0; margin: 0 !important; padding: 0 !important; border: 0 !important; }
+        html.ptp-hdr #ptp-ubar .search-bar input.search-bar__search-field__input { width: 100% !important; margin: 0 !important; border: 0 !important; border-radius: 0 !important;
+          background: transparent !important; box-shadow: none !important; color: var(--text) !important; font-size: 13px !important; }
+        html.ptp-hdr #ptp-ubar .search-bar input.search-bar__search-field__input::placeholder { color: var(--faint) !important; opacity: 1; }
+        html.ptp-hdr .ptp-scope__kbd { margin-right: 8px; padding: 1px 6px; border: 1px solid var(--border-strong, #333); border-radius: 4px; background: none;
+          color: var(--faint); font: 600 10.5px/1.4 var(--font, inherit); box-shadow: none; }
+        html.ptp-hdr .ptp-ubar__mid:focus-within .ptp-scope__kbd { visibility: hidden; }
+        html.ptp-hdr #ptp-ubar .search-bar__results { left: -1px !important; right: -1px !important; top: calc(100% + 6px) !important; width: auto !important; z-index: 1001; }
+        html.ptp-hdr .ptp-scope__glass { width: 15px; height: 15px; margin-left: 11px; color: var(--faint); }
+        html.ptp-hdr .ptp-ubar__mid:focus-within .ptp-scope__glass { color: ${brass}; }
+        @keyframes ptp-noir-drop { from { opacity: 0; clip-path: inset(0 0 100% 0); } to { opacity: 1; clip-path: inset(0 0 0 0); } }
+      `);
+
+      if (mode === 'scope') css.push(`
+        html.ptp-hdr--scope #header > #ptp-ubar { grid-template-columns: minmax(0, 1fr) clamp(260px, 22vw, 400px) minmax(0, 1fr); column-gap: clamp(12px, 1.6vw, 28px); padding: 4px 0; }
+        @media (min-width: 1440px) and (max-width: 1599px) { html.ptp-hdr--scope .ptp-ubar__side .user-info-bar__link { padding-left: 4px; padding-right: 4px; } }
+        /* Below 1440px the two link groups share one row and the search gets its own full-width row */
+        @media (max-width: 1439px) {
+          html.ptp-hdr--scope #header > #ptp-ubar { grid-template-columns: minmax(0, max-content) minmax(0, max-content); justify-content: space-between; column-gap: 24px; row-gap: 8px; padding: 6px 0 10px; }
+          html.ptp-hdr--scope .ptp-ubar__mid { grid-column: 1 / -1; grid-row: 2; height: 36px; }
+        }
+        html.ptp-hdr--scope .ptp-ubar__mid { height: 32px; border: 1px solid var(--border-strong, #333); border-radius: var(--radius, 6px); background: var(--field, #0c0c0c); transition: border-color .15s, box-shadow .15s; }
+        html.ptp-hdr--scope .ptp-ubar__mid:focus-within { border-color: ${brass}; box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent, #c8a96a) 12%, transparent); }
+        html.ptp-hdr .ptp-scope__btn { display: flex; align-items: center; gap: 6px; height: 100%; margin: 0; padding: 0 8px 0 11px !important; border: 0 !important;
+          border-right: 1px solid var(--border-strong, #333) !important; border-radius: var(--radius, 6px) 0 0 var(--radius, 6px) !important;
+          background: transparent !important; color: var(--text) !important; font: 600 12.5px/1 var(--font, inherit) !important; letter-spacing: 0 !important; cursor: pointer; box-shadow: none !important; }
+        html.ptp-hdr .ptp-scope__btn:hover { background: rgba(255, 255, 255, .03) !important; }
+        html.ptp-hdr .ptp-scope__btn .ptp-ico { width: 15px; height: 15px; color: var(--faint); transition: transform .2s; }
+        html.ptp-hdr .ptp-scope__btn .ptp-scope__cur { color: ${brass}; }
+        html.ptp-hdr .ptp-scope__btn[aria-expanded="true"] > .ptp-ico:last-child { transform: rotate(180deg); }
+        html.ptp-hdr--scope #ptp-ubar .search-bar__list { display: block !important; margin: 0 !important; }
+        html.ptp-hdr--scope #ptp-ubar .search-bar__list > li { display: none !important; position: static !important; }
+        html.ptp-hdr--scope #ptp-ubar .search-bar__list > li.is-active { display: block !important; }
+        html.ptp-hdr--scope #ptp-ubar .search-bar input.search-bar__search-field__input { height: 30px !important; padding: 0 10px !important; }
+        html.ptp-hdr .ptp-scope__menu { position: absolute; top: calc(100% + 6px); left: -1px; z-index: 1002; min-width: 210px; padding: 6px;
+          border: 1px solid var(--hairline, #2a2a2a); border-radius: var(--radius, 6px); background: #121212; box-shadow: 0 18px 40px rgba(0, 0, 0, .6);
+          animation: ptp-noir-drop .22s cubic-bezier(.2, .7, .2, 1) both; }
+        html.ptp-hdr .ptp-scope__menu[hidden] { display: none; }
+        html.ptp-hdr .ptp-scope__menu button { display: flex; align-items: center; gap: 11px; width: 100%; height: 34px; margin: 0; padding: 0 10px !important; border: 0 !important;
+          border-radius: 4px !important; background: transparent !important; color: var(--muted) !important; font: 500 13px/1 var(--font, inherit) !important; letter-spacing: 0 !important;
+          text-align: left; cursor: pointer; box-shadow: none !important; }
+        html.ptp-hdr .ptp-scope__menu button:is(:hover, :focus-visible) { background: rgba(255, 255, 255, .05) !important; color: var(--text) !important; outline: 0; }
+        html.ptp-hdr .ptp-scope__menu button.is-on { background: color-mix(in srgb, var(--accent, #c8a96a) 9%, transparent) !important; color: var(--text) !important; }
+        html.ptp-hdr .ptp-scope__icon { width: 16px; height: 16px; color: var(--faint); }
+        html.ptp-hdr .ptp-scope__menu button:is(:hover, :focus-visible) .ptp-scope__icon { color: var(--muted); }
+        html.ptp-hdr .ptp-scope__menu button.is-on .ptp-scope__icon { color: ${brass}; }
+        html.ptp-hdr .ptp-scope__label { flex: 1; }
+        html.ptp-hdr .ptp-scope__tick { width: 14px; height: 14px; color: ${brass}; visibility: hidden; }
+        html.ptp-hdr .ptp-scope__menu button.is-on .ptp-scope__tick { visibility: visible; }
+      `);
+
+      if (mode === 'unified') css.push(`
+        @media (min-width: 1101px) {
+          html.ptp-hdr--unified #header > #ptp-ubar { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); column-gap: 32px; row-gap: 10px; padding: 6px 0 12px; }
+          html.ptp-hdr--unified .ptp-ubar__mid { grid-column: 1 / -1; grid-row: 2; }
+        }
+        html.ptp-hdr--unified .ptp-ubar__mid { justify-self: center; width: min(100%, 1100px); min-height: 40px; padding: 0 4px 0 0;
+          border: 1px solid var(--border-strong, #333); border-radius: var(--radius, 6px); background: var(--field, #0c0c0c); transition: border-color .15s, box-shadow .15s; }
+        html.ptp-hdr--unified .ptp-ubar__mid:focus-within { border-color: ${brass}; box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent, #c8a96a) 12%, transparent); }
+        html.ptp-hdr--unified .ptp-scope__glass { margin-left: 13px; width: 16px; height: 16px; }
+        html.ptp-hdr--unified #ptp-ubar .search-bar__list { display: block !important; margin: 0 !important; }
+        html.ptp-hdr--unified #ptp-ubar .search-bar__list > li { display: none !important; position: static !important; }
+        html.ptp-hdr--unified #ptp-ubar .search-bar__list > li.is-active { display: block !important; }
+        html.ptp-hdr--unified #ptp-ubar .search-bar input.search-bar__search-field__input { height: 38px !important; padding: 0 12px !important; font-size: 14px !important; }
+        html.ptp-hdr--unified .ptp-scope__tabs { display: flex; align-items: center; gap: 2px; flex: none; padding: 3px; }
+        html.ptp-hdr--unified .ptp-scope__tabs button { height: 28px; margin: 0; padding: 0 10px !important; border: 0 !important; border-radius: 4px !important; background: transparent !important;
+          color: var(--muted) !important; font: 500 12.5px/1 var(--font, inherit) !important; letter-spacing: 0 !important; white-space: nowrap; cursor: pointer; box-shadow: none !important; }
+        html.ptp-hdr--unified .ptp-scope__tabs button:hover { color: var(--text) !important; background: rgba(255, 255, 255, .04) !important; }
+        html.ptp-hdr--unified .ptp-scope__tabs button.is-on { background: #232323 !important; color: var(--text) !important; }
+        html.ptp-hdr--unified .ptp-scope__kbd { margin-right: 4px; }
+        @media (max-width: 900px) {
+          html.ptp-hdr--unified .ptp-ubar__mid { flex-wrap: wrap; padding: 0; }
+          html.ptp-hdr--unified .ptp-ubar__mid > .search-bar { flex-basis: 0; }
+          html.ptp-hdr--unified .ptp-scope__tabs { flex: 1 1 100%; order: 9; overflow-x: auto; scrollbar-width: none; border-top: 1px solid var(--border-strong, #333); }
+          html.ptp-hdr--unified .ptp-scope__tabs::-webkit-scrollbar { display: none; }
+        }
+      `);
+
+      if (mode === 'strip') css.push(`
+        @media (min-width: 1101px) {
+          html.ptp-hdr--strip #header > #ptp-ubar { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); column-gap: 32px; row-gap: 10px; padding: 6px 0 12px; }
+          html.ptp-hdr--strip .ptp-ubar__mid { grid-column: 1 / -1; grid-row: 2; }
+        }
+        html.ptp-hdr--strip .ptp-ubar__mid { border: 1px solid var(--border-strong, #333); border-radius: var(--radius, 6px); background: var(--field, #0c0c0c); overflow: visible; }
+        html.ptp-hdr--strip #ptp-ubar .search-bar__list { display: grid !important; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 0 !important; margin: 0 !important; }
+        html.ptp-hdr--strip #ptp-ubar .search-bar__list > li { position: relative !important; display: block !important; min-width: 0; }
+        html.ptp-hdr--strip #ptp-ubar .search-bar__list > li + li { border-left: 1px solid var(--border-strong, #333); }
+        html.ptp-hdr--strip .ptp-strip__icon { position: absolute; left: 11px; top: 50%; width: 15px; height: 15px; transform: translateY(-50%); color: var(--faint); pointer-events: none; z-index: 1; }
+        html.ptp-hdr--strip #ptp-ubar .search-bar__list > li:focus-within .ptp-strip__icon { color: ${brass}; }
+        html.ptp-hdr--strip #ptp-ubar .search-bar input.search-bar__search-field__input { height: 36px !important; padding: 0 8px 0 33px !important; transition: box-shadow .15s; }
+        html.ptp-hdr--strip #ptp-ubar .search-bar input.search-bar__search-field__input:focus { box-shadow: inset 0 -2px 0 ${brass} !important; }
+        html.ptp-hdr--strip #ptp-ubar .search-bar__results { left: -1px !important; right: auto !important; min-width: 280px; }
+        @media (max-width: 1100px) {
+          html.ptp-hdr--strip #ptp-ubar .search-bar__list { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+          html.ptp-hdr--strip #ptp-ubar .search-bar__list > li:nth-child(n+5) { border-top: 1px solid var(--border-strong, #333); }
+          html.ptp-hdr--strip #ptp-ubar .search-bar__list > li:nth-child(5) { border-left: 0; }
+        }
+        @media (max-width: 700px) {
+          html.ptp-hdr--strip #ptp-ubar .search-bar__list { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+          html.ptp-hdr--strip #ptp-ubar .search-bar__list > li:nth-child(n+3) { border-top: 1px solid var(--border-strong, #333); }
+          html.ptp-hdr--strip #ptp-ubar .search-bar__list > li:nth-child(odd) { border-left: 0; }
+          html.ptp-hdr--strip #ptp-ubar .search-bar__list > li:nth-child(5) { border-left: 0; }
+        }
+      `);
+
+      // Smaller screens, every header style
+      css.push(`
+        @media (max-width: 1100px) {
+          html.ptp-hdr #header { grid-template-areas: "logo stats" "menu menu" "ubar ubar" !important; }
+          html.ptp-hdr #header > #ptp-ubar { grid-template-columns: minmax(0, 1fr); row-gap: 4px; padding: 2px 0 10px; }
+          html.ptp-hdr .ptp-ubar__mid { grid-column: 1; grid-row: 3; }
+          html.ptp-hdr .ptp-ubar__side, html.ptp-hdr .ptp-ubar__side--r { justify-content: flex-start; gap: 2px; overscroll-behavior-x: contain; margin: 0 -6px; }
+          html.ptp-hdr .ptp-ubar__mid { margin-top: 4px; }
+        }
+        @media (max-width: 700px) {
+          html.ptp-hdr #header { grid-template-areas: "logo" "stats" "menu" "ubar" !important; }
+          html.ptp-hdr .ptp-scope__kbd { display: none; }
+          html.ptp-hdr #ptp-ubar .search-bar input.search-bar__search-field__input { font-size: 16px !important; }
+        }
+      `);
+    }
+
+    // The link rows scroll sideways, which would clip the More menu, so it opens as a fixed layer under its button
+    function moreFix() {
+      const more = $('#nav_more'), dd = more && $('.user-info-bar__drop-down-menu', more);
+      const opener = more && [...more.children].find((c) => c !== dd);
+      if (!dd || !opener) return;
+      const place = () => {
+        const r = more.getBoundingClientRect(), vw = document.documentElement.clientWidth;
+        dd.style.setProperty('--ptp-dd-top', `${Math.round(r.bottom)}px`);
+        dd.style.setProperty('--ptp-dd-right', `${Math.max(8, Math.round(vw - r.right))}px`);
+      };
+      const shut = () => more.classList.remove('is-open');
+      more.addEventListener('pointerenter', place);
+      more.addEventListener('focusin', place);
+      opener.addEventListener('click', (e) => { e.preventDefault(); place(); more.classList.toggle('is-open'); });
+      document.addEventListener('click', (e) => { if (!more.contains(e.target)) shut(); });
+      document.addEventListener('keydown', (e) => { if (e.key === 'Escape') shut(); });
+      window.addEventListener('scroll', () => { if (more.matches('.is-open, :hover, :focus-within')) place(); }, { passive: true });
+      onResize(place);
+      css.push(`
+        html.ptp-hdr #ptp-ubar #nav_more > .user-info-bar__drop-down-menu { position: fixed !important; top: var(--ptp-dd-top, 120px) !important; right: var(--ptp-dd-right, 12px) !important;
+          left: auto !important; z-index: 1003; max-height: calc(100vh - var(--ptp-dd-top, 120px) - 12px); overflow-y: auto; box-shadow: 0 18px 40px rgba(0, 0, 0, .6); }
+        html.ptp-hdr #ptp-ubar #nav_more.is-open > .user-info-bar__drop-down-menu { display: block; animation: ptp-noir-drop .22s cubic-bezier(.2, .7, .2, 1) both; }
+        @media (max-width: 700px) { html.ptp-hdr #ptp-ubar #nav_more > .user-info-bar__drop-down-menu { left: 12px !important; right: 12px !important; } }
+      `);
+    }
+
+    /* ==== Advanced search on Movies and Collections ========================= */
+    function advanced(style) {
+      const form = $$('form').find((f) => $('.filter_torrents .panel__body', f) && f.elements.searchstr);
+      if (!form || form.id === 'request-search-form') return;
+      const body = $('.filter_torrents .panel__body', form);
+      const el = (n) => form.elements[n] instanceof RadioNodeList ? form.elements[n][0] : form.elements[n];
+      const used = new Set();
+      const take = (n) => { const e = n && el(n); if (e) used.add(e); return e; };
+      const tokenSrc = [];   // [label, element] for the toolbar's tokens
+      const pair = (name, a, b, la, lb) => {
+        const x = take(a), y = take(b);
+        if (x && la) tokenSrc.push([la, x]); if (y && lb) tokenSrc.push([lb, y]);
+        return x || y ? h('div.ptp-pair', {}, name ? h('span.ptp-pair__name', {}, name) : null, x, y) : null;
+      };
+      const seg = (n) => {
+        const radios = form.elements[n] instanceof RadioNodeList ? [...form.elements[n]] : [];
+        if (!radios.length) return null;
+        radios.forEach((r) => used.add(r));
+        return h('div.ptp-seg', {}, radios.map((r) => { const l = r.closest('label') || r; l.className = ''; return l; }));
+      };
+      const withSeg = (field, radios) => { const f = take(field), s = seg(radios); return f ? (s ? h('div.ptp-with-seg', {}, f, s) : f) : null; };
+
+      // Friendlier placeholders (before anything moves: moved fields leave form.elements until re-attached)
+      const ph = (n, text, test) => { const e = el(n); if (e && (!test || test.test(e.placeholder))) e.placeholder = text; };
+      ['imdbrating', 'ptprating'].forEach((n) => ph(n, 'Min rating', /rating/i));
+      ph('imdbvotes', 'Min votes', /votes/i); ph('ptpvotes', 'Min votes', /votes/i);
+      if (style === 'sections') ph('remasteryear', 'Edition year');
+      ph('mcrating', style === 'sections' ? 'Min score' : 'Metacritic'); ph('rtrating', style === 'sections' ? 'Min score' : 'Rotten Tomatoes');
+      if (el('searchstr') && !el('searchstr').placeholder) el('searchstr').placeholder = 'Movie name or IMDb link';
+
+      const submit = $('.search-form__footer input[type=submit]', form) || $('input[type=submit]', form);
+      if (submit) { used.add(submit); submit.className = 'ptp-btn ptp-btn--primary'; if (/^filter/i.test(submit.value)) submit.value = style === 'sections' && path === '/collages.php' ? 'Filter Collection' : 'Filter'; }
+      const search = take('searchstr'), year = take('year');
+      if (year) tokenSrc.push(['Year', year]);
+      const types = $('ul.list--inline-full-width', body) || $('[name="filter_cat[1]"]', form)?.closest('ul');
+      if (types) { types.className = 'ptp-chips'; $$('input', types).forEach((i) => used.add(i)); }
+      const order = take('order_by');
+      const tagsToggle = [...$$('a.form__input', body)].find((a) => /tags/i.test(a.textContent));
+      if (tagsToggle) { tagsToggle.className = 'ptp-adv__taglink'; tagsToggle.textContent = 'Tag List'; }
+      const tagList = $('#taglist', body);
+      const footer = $('.search-form__footer', body);
+      const basic = $('#filter_torrents_typetext_div', body);
+
+      // Every control, once
+      const T = (key, label, name) => { const e = take(name); if (e) tokenSrc.push([label, e]); return e; };
+      const C = {
+        director: T('director', 'Director', 'artistname'), edition: T('edition', 'Edition', 'remastertitle'), language: T('language', 'Language', 'language'), runtime: T('runtime', 'Runtime', 'runtime'),
+        container: T('container', 'Container', 'encoding'), codec: T('codec', 'Codec', 'format'), source: T('source', 'Source', 'media'), resolution: T('resolution', 'Resolution', 'resolution'),
+        release: T('release', 'Release Type', 'scene'), filelist: T('filelist', 'File List', 'filelist'),
+        editionYear: T('editionYear', 'Edition Year', 'remasteryear'), subtitles: T('subtitles', 'Subtitles', 'subtitles'), leech: T('leech', 'Leech Type', 'freetorrent'), grouping: T('grouping', 'Grouping', 'grouping'),
+        orderWay: take('order_way'),
+      };
+      const named = style === 'sections';
+      C.imdb = pair(named ? 'IMDb' : '', 'imdbrating', 'imdbvotes', 'IMDb ≥', 'IMDb Votes');
+      C.ptp = pair(named ? 'PTP' : '', 'ptprating', 'ptpvotes', 'PTP ≥', 'PTP Votes');
+      if (named) { C.mc = pair('Metacritic', 'mcrating', null, 'Metacritic ≥'); C.rt = pair('Rotten Tomatoes', 'rtrating', null, 'RT ≥'); }
+      else C.mcrt = pair('', 'mcrating', 'rtrating', 'Metacritic ≥', 'RT ≥');
+      const ctry = el('countrylist'), tagf = el('taglist');
+      C.countries = withSeg('countrylist', 'country_type'); if (ctry) tokenSrc.push(['Countries', ctry]);
+      C.tags = withSeg('taglist', 'tags_type'); if (tagf) tokenSrc.push(['Tags', tagf]);
+      // Anything else the form has gets a place of its own
+      const extras = [];
+      [...form.elements].forEach((e) => {
+        if (used.has(e) || e.type === 'hidden' || /^(submit|button|reset)$/.test(e.type) || (footer && footer.contains(e)) || e.closest('.ptp-form')) return;
+        if (e.type === 'radio' || e.type === 'checkbox') return;
+        const name = (e.placeholder || (e.tagName === 'SELECT' ? e.options[0]?.text : e.name) || e.name).replace(/^./, (c) => c.toUpperCase());
+        used.add(e); tokenSrc.push([name, e]); extras.push([name, e]);
+      });
+      const cell = (label, ...nodes) => (nodes.some(Boolean) ? h('div.ptp-adv__cell', {}, h('span.ptp-lbl', {}, label), ...nodes) : null);
+      const LABEL = { director: 'Director', edition: 'Edition Title', language: 'Language', runtime: 'Runtime', container: 'Container', codec: 'Codec', source: 'Source',
+        resolution: 'Resolution', imdb: 'IMDb', ptp: 'PTP', mcrt: 'Metacritic · Rotten Tomatoes', release: 'Release Type', countries: 'Countries', tags: 'Tags',
+        filelist: 'File List', orderWay: 'Order', editionYear: 'Edition Year', subtitles: 'Subtitles', leech: 'Leech Type', grouping: 'Grouping' };
+      const cellOf = (k) => cell(LABEL[k], C[k], k === 'tags' ? tagsToggle : null);
+      const extraCells = () => extras.map(([n, e]) => cell(n, e));
+
+      if (footer) {
+        footer.className = 'ptp-foot';
+        $$('input[type=button], input[type=submit], input[type=reset], button', footer).forEach((b) => { if (b !== submit) b.className = 'ptp-btn ptp-btn--ghost ptp-btn--sm'; });
+      }
+      if (basic) basic.classList.add('ptp-adv__mode');
+      const finish = (wrap, modeHost) => {
+        [...body.children].forEach((c) => { if (c !== basic) c.classList.add('ptp-old'); });
+        body.append(wrap);
+        if (basic && modeHost) modeHost(basic);
+        body.closest('.panel')?.classList.add('ptp-adv-panel');
+      };
+      css.push(`
+        .ptp-adv__cell { min-width: 0; position: relative; }
+        .ptp-adv__taglink { position: absolute; top: -1px; right: 0; font-size: 11px; color: var(--muted) !important; cursor: pointer; }
+        .ptp-adv__taglink:hover { color: ${brass} !important; }
+        html .ptp-form #taglist { margin: 14px 0 0 !important; }
+        .ptp-adv__mode { margin: 0 6px 0 0; font-size: 12px; }
+        .ptp-adv__mode a { color: var(--muted) !important; font-weight: 500 !important; }
+        .ptp-adv__mode a:hover { color: var(--text) !important; }
+      `);
+
+      /* -- Search first: big bar, chips, everything else in a drawer -- */
+      if (style === 'drawer') {
+        const keys = ['director', 'edition', 'language', 'runtime', 'container', 'codec', 'source', 'resolution', 'imdb', 'ptp', 'mcrt', 'release', 'countries', 'tags', 'filelist', 'orderWay', 'editionYear', 'subtitles', 'leech', 'grouping'];
+        const grid = h('div.ptp-adv__grid', {}, keys.map(cellOf).filter(Boolean), extraCells());
+        const drawer = h('div.ptp-adv__drawer', {}, h('div.ptp-adv__drawer-in', {}, grid, tagList));
+        const countEl = h('span.ptp-badge-n');
+        const toggle = h('button.ptp-btn.ptp-btn--sm.ptp-adv__toggle', { type: 'button', 'aria-expanded': 'false' }, icon('tune'), 'Filters', countEl);
+        const count = () => {
+          const n = [...grid.querySelectorAll('input[type=text], select')].filter((e) => e.name !== 'order_way' && isActive(e)).length;   // Sort direction is not a filter
+          countEl.textContent = n || ''; countEl.hidden = !n;
+          return n;
+        };
+        const setOpen = (on) => { drawer.classList.toggle('is-open', on); toggle.setAttribute('aria-expanded', String(on)); toggle.classList.toggle('is-on', on); };
+        toggle.addEventListener('click', () => { const on = !drawer.classList.contains('is-open'); setOpen(on); store.set('advOpen', on); });
+        grid.addEventListener('input', count); grid.addEventListener('change', count);
+        const row2 = h('div.ptp-adv__row', {}, types, h('span.ptp-adv__spacer'), toggle, order ? h('div.ptp-adv__sort', {}, order) : null);
+        finish(h('div.ptp-adv.ptp-form', {}, h('div.ptp-big', {}, h('div.ptp-q', {}, icon('search'), search), year, submit), row2, drawer, footer), (b) => row2.insertBefore(b, toggle));
+        setOpen(count() > 0 || store.get('advOpen', false));
+        css.push(`
+          .ptp-adv { display: grid; gap: 0; }
+          .ptp-adv > .ptp-big { padding: 2px 0 14px; }
+          .ptp-adv__row { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; padding-bottom: 14px; }
+          .ptp-adv__spacer { flex: 1; }
+          html .ptp-adv .ptp-adv__sort select { width: 230px !important; height: 30px !important; font-size: 13px !important; }
+          .ptp-adv__drawer { display: grid; grid-template-rows: 0fr; opacity: 0; transition: grid-template-rows .35s cubic-bezier(.2, .7, .2, 1), opacity .25s ease; }
+          .ptp-adv__drawer.is-open { grid-template-rows: 1fr; opacity: 1; }
+          .ptp-adv__drawer-in { min-height: 0; overflow: hidden; }
+          .ptp-adv__drawer.is-open .ptp-adv__drawer-in { overflow: visible; }
+          .ptp-adv__grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 16px 14px; padding: 18px 0 20px; border-top: 1px solid var(--hairline, var(--border)); }
+          @media (max-width: 1100px) { .ptp-adv__grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+          @media (max-width: 700px) {
+            .ptp-adv__grid { grid-template-columns: minmax(0, 1fr); gap: 12px; }
+            .ptp-adv__row .ptp-adv__spacer { display: none; }
+            .ptp-adv__sort { flex: 1 1 160px; }
+            html .ptp-adv .ptp-adv__sort select { width: 100% !important; }
+          }
+        `);
+      }
+
+      /* -- Sectioned panel: everything visible in labelled rows -- */
+      if (style === 'sections') {
+        const row = (k, cls, ...nodes) => (nodes.flat().some(Boolean) ? h('div.ptp-advs__sec', {}, h('span.ptp-lbl.ptp-advs__k', {}, k), h('div.ptp-advs__v' + (cls ? '.' + cls : ''), {}, ...nodes)) : null);
+        const tagsBox = C.tags ? h('div.ptp-adv__cell', {}, C.tags, tagsToggle) : null;
+        const extra = [C.editionYear, C.subtitles, C.leech, C.grouping, ...extras.map(([, e]) => e)].filter(Boolean);
+        const title = path === '/collages.php' ? 'Search This Collection' : 'Search Movies';
+        const sortRow = h('div.ptp-advs__sort', {}, order, C.orderWay);
+        if (footer && submit) footer.append(submit);
+        finish(h('div.ptp-advs.ptp-form', {},
+          h('div.ptp-head', {}, icon('tune'), h('span', {}, title)),
+          row('Find', 'ptp-advs__find', h('div.ptp-q', {}, icon('search'), search), year, C.director, C.edition),
+          row('Format', 'ptp-advs__six', C.container, C.codec, C.source, C.resolution, C.release, C.runtime),
+          row('Ratings', 'ptp-advs__four', C.imdb, C.ptp, C.mc, C.rt),
+          row('Details', 'ptp-advs__four', C.language, C.countries, tagsBox, C.filelist),
+          extra.length ? row('More', 'ptp-advs__four', extra) : null,
+          tagList ? h('div.ptp-advs__taglist', {}, tagList) : null,
+          row('Type', '', types),
+          row('Sort', '', sortRow),
+          footer ? h('div.ptp-advs__foot', {}, footer) : null), (b) => sortRow.append(b));
+        body.closest('.panel')?.classList.add('ptp-flush');
+        if (!footer && submit) $('.ptp-advs', body).append(h('div.ptp-advs__foot', {}, h('div.ptp-foot', {}, h('span'), submit)));
+        css.push(`
+          .ptp-advs__sec { display: grid; grid-template-columns: 110px minmax(0, 1fr); align-items: center; padding: 12px 18px; border-bottom: 1px solid var(--hairline, var(--border)); }
+          .ptp-advs__k { margin: 0; }
+          .ptp-advs__v { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 10px; min-width: 0; }
+          .ptp-advs__find { grid-template-columns: minmax(0, 2.2fr) 100px minmax(0, 1fr) minmax(0, 1fr); }
+          .ptp-advs__six { grid-template-columns: repeat(6, minmax(0, 1fr)); }
+          .ptp-advs__four { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+          .ptp-advs__sort { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
+          html .ptp-advs .ptp-advs__sort select { width: 200px !important; }
+          .ptp-advs__taglist { padding: 0 18px 12px 146px; border-bottom: 1px solid var(--hairline, var(--border)); }
+          .ptp-advs__taglist:has(#taglist[style*="none"]), .ptp-advs__taglist:has(#taglist.hidden) { display: none; }
+          .ptp-advs__foot { padding: 0 18px 14px; }
+          .ptp-advs__foot > .ptp-foot { border-top: 0; }
+          .ptp-advs .ptp-adv__cell:has(> .ptp-adv__taglink) { display: flex; align-items: center; gap: 10px; }
+          .ptp-advs .ptp-adv__cell > .ptp-with-seg { flex: 1 1 auto; min-width: 0; }
+          html .ptp-advs .ptp-adv__taglink { position: static; flex: none; }
+          @media (max-width: 1279px) {
+            .ptp-advs__six { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+            .ptp-advs__four { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+          }
+          @media (max-width: 900px) {
+            .ptp-advs__find { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+            .ptp-advs__find > .ptp-q { grid-column: 1 / -1; }
+          }
+          @media (max-width: 700px) {
+            .ptp-advs__sec { grid-template-columns: minmax(0, 1fr); gap: 8px; padding: 12px; }
+            .ptp-advs__six, .ptp-advs__four { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+            .ptp-advs__taglist { padding: 0 12px 12px; }
+            .ptp-advs__foot { padding: 0 12px 12px; }
+            html .ptp-advs .ptp-advs__sort select { width: 100% !important; flex: 1 1 140px; }
+          }
+          @media (max-width: 480px) { .ptp-advs__six, .ptp-advs__four, .ptp-advs__find { grid-template-columns: minmax(0, 1fr); } }
+        `);
+      }
+
+      /* -- Filter toolbar: one row of pop-overs, tokens for what is active -- */
+      if (style === 'toolbar') {
+        const groups = [
+          ['Format', ['container', 'codec', 'source', 'resolution', 'release', 'runtime']],
+          ['Ratings', ['imdb', 'ptp', 'mcrt']],
+          ['Tags & Places', ['tags', 'countries', 'language']],
+          ['Details', ['director', 'edition', 'filelist', 'editionYear', 'subtitles', 'leech', 'grouping', 'orderWay']],
+        ];
+        const pops = [];
+        const closeAll = (except) => pops.forEach((p) => { if (p !== except) { p.pop.hidden = true; p.btn.classList.remove('is-open'); p.btn.setAttribute('aria-expanded', 'false'); } });
+        const makePop = (name, content, fieldsOf) => {
+          const badge = h('span.ptp-badge-n', { hidden: true });
+          const btn = h('button.ptp-btn.ptp-btn--sm.ptp-advt__btn', { type: 'button', 'aria-expanded': 'false' }, name, badge, icon('chev'));
+          const clear = h('button.ptp-btn.ptp-btn--ghost.ptp-btn--sm', { type: 'button', onclick: () => { fieldsOf().forEach(clearField); refresh(); } }, 'Clear');
+          const apply = h('button.ptp-btn.ptp-btn--primary.ptp-btn--sm', { type: 'button', onclick: () => submitForm(form, submit) }, 'Apply');
+          const pop = h('div.ptp-advt__pop', { hidden: true }, content, h('div.ptp-advt__popfoot', {}, clear, apply));
+          const wrap = h('div.ptp-advt__menu', {}, btn, pop);
+          const p = { btn, pop, badge, fieldsOf, wrap };
+          btn.addEventListener('click', () => {
+            const show = pop.hidden; closeAll(p); pop.hidden = !show; btn.classList.toggle('is-open', show); btn.setAttribute('aria-expanded', String(show));
+            if (show) { pop.classList.remove('is-right'); const r = pop.getBoundingClientRect(); if (r.right > document.documentElement.clientWidth - 8) pop.classList.add('is-right'); }
+          });
+          pops.push(p);
+          return wrap;
+        };
+        const fieldsIn = (node) => () => [...node.querySelectorAll('input[type=text], input:not([type]), select, input[type=checkbox]')].filter((e) => e.name !== 'order_way');
+        const menus = groups.map(([name, keys]) => {
+          const grid = h('div.ptp-advt__grid', {}, keys.map(cellOf).filter(Boolean), name === 'Details' ? extraCells() : null);
+          if (!grid.children.length) return null;
+          const content = h('div', {}, grid, name === 'Tags & Places' ? tagList : null);
+          return makePop(name, content, fieldsIn(grid));
+        }).filter(Boolean);
+        if (types) menus.push(makePop('Type', h('div.ptp-advt__types', {}, types), fieldsIn(types)));
+        $$('input[type=checkbox]', types || h('div')).forEach((b) => {
+          const l = b.closest('label') || (b.id && $(`label[for="${b.id}"]`, form));
+          tokenSrc.push(['Type', b, () => (l ? l.textContent.trim() : 'On')]);
+        });
+
+        const tokens = h('div.ptp-advt__tokens');
+        function refresh() {
+          tokens.replaceChildren();
+          const active = tokenSrc.filter(([, e]) => isActive(e));
+          active.forEach(([label, e, text]) => tokens.append(h('span.ptp-advt__token', {}, h('span.ptp-advt__tk', {}, label), ' ', h('b', {}, text ? text() : valueText(e)),
+            h('button', { type: 'button', title: 'Remove', onclick: () => { clearField(e); submitForm(form, submit); } }, icon('x')))));
+          if (active.length > 1) tokens.append(h('button.ptp-advt__clear', { type: 'button', onclick: () => { active.forEach(([, e]) => clearField(e)); submitForm(form, submit); } }, 'Clear all'));
+          pops.forEach((p) => { const n = p.fieldsOf().filter(isActive).length; p.badge.textContent = n || ''; p.badge.hidden = !n; p.btn.classList.toggle('is-on', n > 0); });
+        }
+        const barEl = h('div.ptp-advt__bar', {}, h('div.ptp-q', {}, icon('search'), search), year,
+          h('div.ptp-advt__menus', {}, menus), order ? h('div.ptp-advt__sort', {}, order) : null, submit);
+        document.addEventListener('click', (e) => { if (!barEl.contains(e.target)) closeAll(); });
+        document.addEventListener('keydown', (e) => { if (e.key === 'Escape') closeAll(); });
+        form.addEventListener('change', refresh);
+        const below = h('div.ptp-advt__below', {}, tokens);
+        finish(h('div.ptp-advt.ptp-form', {}, barEl, below, footer), (b) => below.append(b));
+        refresh();
+        css.push(`
+          .ptp-advt { display: grid; gap: 0; }
+          .ptp-advt__bar { position: relative; display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+          html .ptp-advt .ptp-advt__bar > input[name=year] { width: 90px !important; flex: none; }
+          .ptp-advt__menus { display: flex; align-items: center; gap: 6px; }
+          .ptp-advt__menu { position: relative; }
+          html body .ptp-advt .ptp-btn.ptp-advt__btn { height: 36px !important; }
+          .ptp-advt__btn .ptp-ico { width: 14px; height: 14px; color: var(--faint); transition: transform .2s; }
+          .ptp-advt__btn.is-open .ptp-ico { transform: rotate(180deg); }
+          html .ptp-advt .ptp-advt__sort select { width: 200px !important; }
+          .ptp-advt__pop { position: absolute; top: calc(100% + 6px); left: 0; z-index: 50; width: 480px; max-width: calc(100vw - 24px); padding: 14px;
+            border: 1px solid var(--hairline, #2a2a2a); border-radius: var(--radius, 6px); background: #121212; box-shadow: 0 18px 40px rgba(0, 0, 0, .6);
+            animation: ptp-noir-drop .22s cubic-bezier(.2, .7, .2, 1) both; }
+          .ptp-advt__pop[hidden] { display: none; }
+          .ptp-advt__pop.is-right { left: auto; right: 0; }
+          .ptp-advt__grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+          .ptp-advt__grid > .ptp-adv__cell:has(.ptp-with-seg, .ptp-pair) { grid-column: 1 / -1; }
+          .ptp-advt__popfoot { display: flex; justify-content: flex-end; gap: 8px; margin-top: 14px; padding-top: 12px; border-top: 1px solid var(--hairline, var(--border)); }
+          .ptp-advt__below { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; min-height: 30px; padding: 12px 0 14px; }
+          .ptp-advt__tokens { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; flex: 1 1 auto; min-width: 0; }
+          .ptp-advt__token { display: inline-flex; align-items: center; gap: 4px; height: 28px; padding: 0 4px 0 10px; border: 1px solid var(--border-strong, #333); border-radius: var(--radius, 6px);
+            background: var(--raised, #181818); color: var(--muted); font-size: 12.5px; white-space: nowrap; }
+          .ptp-advt__token b { color: var(--text); font-weight: 600; }
+          .ptp-advt__token button { display: grid; place-items: center; width: 20px; height: 20px; margin: 0; padding: 0 !important; border: 0 !important; border-radius: 4px !important;
+            background: transparent !important; color: var(--faint) !important; cursor: pointer; box-shadow: none !important; }
+          .ptp-advt__token button:hover { color: var(--text) !important; background: rgba(255, 255, 255, .06) !important; }
+          .ptp-advt__token button .ptp-ico { width: 12px; height: 12px; }
+          .ptp-advt__clear { height: auto; margin: 0 0 0 4px; padding: 0 !important; border: 0 !important; background: none !important; color: var(--muted) !important;
+            font: 500 12.5px/1 var(--font, inherit) !important; letter-spacing: 0 !important; cursor: pointer; box-shadow: none !important; }
+          .ptp-advt__clear:hover { color: var(--text) !important; }
+          .ptp-advt__below > .ptp-adv__mode { margin: 0 0 0 auto; }
+          @media (max-width: 1279px) {
+            .ptp-advt__bar > .ptp-q { flex: 1 1 100%; order: -1; }
+            .ptp-advt__menus { flex: 1 1 auto; flex-wrap: wrap; }
+          }
+          @media (max-width: 700px) {
+            .ptp-advt__menu { position: static; }
+            .ptp-advt__pop, .ptp-advt__pop.is-right { left: 0; right: 0; width: auto; max-width: none; }
+            .ptp-advt__grid { grid-template-columns: minmax(0, 1fr); }
+            html .ptp-advt .ptp-advt__bar > input[name=year] { flex: 1 1 0; width: auto !important; min-width: 0; }
+            .ptp-advt__sort { flex: 1 1 140px; }
+            html .ptp-advt .ptp-advt__sort select { width: 100% !important; }
+            html .ptp-advt .ptp-advt__bar input[type=text] { font-size: 16px !important; }
+          }
+        `);
+      }
+    }
+
+    /* ==== Request search ===================================================== */
+    function requests(style) {
+      const form = $('#request-search-form');
+      if (!form) return;
+      const body = $('.panel__body', form) || form;
+      const take = (n) => form.elements[n];
+      const named = (label, input) => (input ? h('div.ptp-pair', {}, h('span.ptp-pair__name', {}, label), input) : null);
+      if (take('search')) take('search').placeholder = 'Title, director or IMDb link';
+      const search = take('search'), year = take('year'), tags = take('tags'), countries = take('countries'), languages = take('languages'), runtime = take('runtime'), bounty = take('bounty');
+
+      // Codec, Container, Source, Resolution: the first box in each row is "Any"
+      const groups = ['formats[]', 'bitrates[]', 'media[]', 'resolutions[]'].map((n) => {
+        const boxes = form.elements[n] instanceof RadioNodeList ? [...form.elements[n]] : (form.elements[n] ? [form.elements[n]] : []);
+        if (!boxes.length) return null;
+        const row = boxes[0].closest('.grid');
+        const name = ($('.form__label', row)?.textContent || n).replace(/[:\s]+$/, '').trim();
+        const chips = h('div.ptp-chips.ptp-req__group');
+        boxes.forEach((b) => { const l = b.nextElementSibling?.tagName === 'LABEL' ? b.nextElementSibling : $(`label[for="${b.id}"]`, form); chips.append(b); if (l) chips.append(l); });
+        const any = boxes[0];
+        boxes.forEach((b) => { b.removeAttribute('onchange'); b.removeAttribute('onclick'); });
+        const summary = h('span.ptp-reqg__sum');
+        const sync = () => { const rest = boxes.slice(1); if (!rest.some((b) => b.checked)) boxes.forEach((b) => { b.checked = true; }); any.checked = rest.every((b) => b.checked); };
+        const paint = () => { const n = boxes.slice(1).filter((b) => b.checked).length; summary.textContent = any.checked ? 'Any' : `${n} Selected`; summary.classList.toggle('is-on', !any.checked); };
+        chips.addEventListener('change', (e) => {
+          const b = e.target;
+          if (b === any) boxes.forEach((x) => { x.checked = true; });
+          else { if (any.checked) { boxes.forEach((x) => { x.checked = false; }); b.checked = true; } sync(); }
+          paint();
+        }, true);
+        paint();
+        return { name, chips, summary };
+      }).filter(Boolean);
+
+      // Golden Popcorn: two boxes (Yes, No) become Any / Yes / No
+      const yes = $('#gponly_yes', form), no = $('#gponly_no', form);
+      let gp = null;
+      if (yes && no) {
+        const btn = (t, y, n) => h('button', { type: 'button', onclick: () => { yes.checked = y; no.checked = n; paint(); } }, t);
+        gp = h('div.ptp-seg', {}, btn('Any', true, true), btn('Yes', true, false), btn('No', false, true));
+        const paint = () => { const k = yes.checked && no.checked ? 0 : yes.checked ? 1 : 2; [...gp.children].forEach((b, i) => b.classList.toggle('is-on', i === k)); };
+        paint();
+        gp.append(h('span', { hidden: true }, yes, no));
+      }
+      const other = h('div.ptp-chips');
+      // These boxes have no ids, so their text is whatever follows them up to the next box
+      ['show_filled', 'buy_link_exists', 'source_exists'].forEach((n) => {
+        const b = take(n); if (!b) return;
+        let text = '', node = b.nextSibling;
+        while (node && !(node.nodeType === 1 && (/^(INPUT|BR)$/.test(node.tagName) || node.querySelector('input')))) { text += node.textContent; node = node.nextSibling; }
+        text = (text.trim() || n.replace(/_/g, ' ')).replace(/^./, (c) => c.toUpperCase());
+        other.append(h('label', {}, b, text));
+      });
+      const types = $('ul.list--inline-full-width', body);
+      if (types) types.className = 'ptp-chips';
+
+      const footer = $('.search-form__footer', body);
+      const submit = $('input[type=submit]', form);
+      const count = footer && (footer.textContent.match(/[\d,]+\s+results?/i) || [])[0];
+      const countText = count && count.replace(/results?/i, (w) => w[0].toUpperCase() + w.slice(1));
+      if (submit) { submit.className = 'ptp-btn ptp-btn--primary'; submit.value = style === 'grid' ? 'Search' : 'Search Requests'; }
+      const reset = h('a.ptp-btn.ptp-btn--ghost', { href: 'requests.php' }, icon('reset'), 'Reset');
+      let card;
+      css.push(`
+        .ptp-req__name { font: 600 10.5px/1 var(--font, inherit); letter-spacing: .12em; text-transform: uppercase; color: var(--faint); }
+        html .ptp-req__group:has(> input:first-child:checked) > input:not(:first-child) + label { border-color: var(--border-strong, #333) !important; background: transparent !important; color: var(--muted) !important; }
+        html .ptp-req__group:has(> input:first-child:checked) > input:not(:first-child) + label::before { content: none !important; }
+        .ptp-form .ptp-seg > button { height: auto !important; }
+      `);
+
+      if (style === 'sections') {
+        const sec = (k, ...content) => h('div.ptp-req__sec', {}, h('span.ptp-lbl.ptp-req__k', {}, k), h('div.ptp-req__v', {}, ...content));
+        card = h('div.ptp-req.ptp-form', {},
+          h('div.ptp-head', {}, icon('search'), h('span', {}, 'Search Requests'), countText ? h('span.ptp-head__count', {}, countText) : null),
+          sec('Find', h('div.ptp-req__find', {}, h('div.ptp-q', {}, icon('search'), search), year, tags, countries, languages)),
+          sec('Limits', h('div.ptp-req__limits', {}, named('Runtime', runtime), named('Bounty', bounty))),
+          h('div.ptp-req__sec.ptp-req__sec--formats', {}, groups.map((g) => h('div.ptp-req__line', {}, h('span.ptp-req__name', {}, g.name), g.chips))),
+          sec('Options', h('div.ptp-req__opts', {}, gp ? h('span.ptp-req__gp', {}, h('span.ptp-req__gpname', {}, 'Golden Popcorn'), gp) : null, gp && other.children.length ? h('span.ptp-req__div') : null, other)),
+          types ? sec('Type', types) : null,
+          h('div.ptp-req__foot', {}, reset, submit));
+        css.push(`
+          .ptp-req__sec { display: grid; grid-template-columns: 130px minmax(0, 1fr); align-items: start; padding: 16px 18px; border-bottom: 1px solid var(--hairline, var(--border)); }
+          .ptp-req__k { margin: 12px 0 0; }
+          .ptp-req__find { display: grid; grid-template-columns: minmax(0, 2fr) 110px repeat(3, minmax(0, 1fr)); gap: 10px; }
+          .ptp-req__limits { display: grid; grid-template-columns: repeat(2, minmax(0, 260px)); gap: 10px; }
+          .ptp-req__sec--formats { display: grid; grid-template-columns: 1fr; gap: 6px; }
+          .ptp-req__line { display: grid; grid-template-columns: 130px minmax(0, 1fr); align-items: start; }
+          .ptp-req__line > .ptp-req__name { padding-top: 9px; }
+          .ptp-req__opts { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 18px; }
+          .ptp-req__gp { display: inline-flex; align-items: center; gap: 10px; }
+          .ptp-req__gpname { color: var(--muted); font-size: 13px; }
+          .ptp-req__div { width: 1px; height: 24px; background: var(--hairline, var(--border)); }
+          .ptp-req__foot { display: flex; justify-content: flex-end; align-items: center; gap: 10px; padding: 14px 18px; }
+          @media (max-width: 1100px) { .ptp-req__find { grid-template-columns: repeat(2, minmax(0, 1fr)); } .ptp-req__find > .ptp-q { grid-column: 1 / -1; } }
+          @media (max-width: 520px) { .ptp-req__limits { grid-template-columns: minmax(0, 1fr); } }
+          @media (max-width: 800px) {
+            .ptp-req__sec, .ptp-req__line { grid-template-columns: minmax(0, 1fr); gap: 8px; padding-left: 12px; padding-right: 12px; }
+            .ptp-req__line { padding: 0; }
+            .ptp-req__k { margin: 0; }
+            .ptp-req__line > .ptp-req__name { padding-top: 0; }
+            .ptp-req__foot { padding-left: 12px; padding-right: 12px; }
+            .ptp-req__div { display: none; }
+          }
+        `);
+      } else {
+        // Search first + format grid
+        const f = (label, ...nodes) => (nodes.some(Boolean) ? h('div.ptp-reqg__f', {}, h('span.ptp-lbl', {}, label), ...nodes) : null);
+        if (tags) tags.placeholder = 'drama, thriller';
+        if (countries) countries.placeholder = 'Any country';
+        if (languages) languages.placeholder = 'Any language';
+        if (runtime) runtime.placeholder = 'Min–max';
+        if (bounty) bounty.placeholder = 'At least';
+        card = h('div.ptp-reqg.ptp-form', {},
+          h('div.ptp-big.ptp-reqg__top', {}, h('div.ptp-q', {}, icon('search'), search), year, submit),
+          h('div.ptp-reqg__body', {},
+            h('div.ptp-reqg__side', {},
+              f('Tags', tags), f('Countries', countries), f('Languages', languages),
+              h('div.ptp-reqg__two', {}, f('Runtime', runtime), f('Bounty', bounty)),
+              gp ? f('Golden Popcorn', gp) : null,
+              other.children.length ? f('Show', other) : null),
+            h('div.ptp-reqg__main', {},
+              h('div.ptp-reqg__cards', {}, groups.map((g) => h('div.ptp-reqg__card', {}, h('div.ptp-reqg__cardhead', {}, h('span.ptp-req__name', {}, g.name), g.summary), g.chips))),
+              types ? f('Type', types) : null)),
+          h('div.ptp-reqg__foot', {}, countText ? h('span', {}, countText) : h('span'), reset));
+        css.push(`
+          .ptp-reqg__top { padding: 16px 18px; border-bottom: 1px solid var(--hairline, var(--border)); }
+          .ptp-reqg__body { display: grid; grid-template-columns: 300px minmax(0, 1fr); }
+          .ptp-reqg__side { display: grid; align-content: start; gap: 14px; padding: 16px 18px; border-right: 1px solid var(--hairline, var(--border)); }
+          .ptp-reqg__two { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+          .ptp-reqg__f { min-width: 0; }
+          .ptp-reqg__main { display: grid; align-content: start; gap: 16px; padding: 16px 18px; min-width: 0; }
+          .ptp-reqg__cards { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+          .ptp-reqg__card { min-width: 0; padding: 12px; border: 1px solid var(--hairline, var(--border)); border-radius: var(--radius, 6px); background: rgba(255, 255, 255, .012); }
+          .ptp-reqg__cardhead { display: flex; align-items: center; justify-content: space-between; margin-bottom: 10px; }
+          .ptp-reqg__sum { color: var(--faint); font-size: 12px; }
+          .ptp-reqg__sum.is-on { color: ${brass}; }
+          html .ptp-reqg .ptp-chips :is(label) { height: 28px; padding: 0 10px !important; font-size: 12.5px !important; }
+          .ptp-reqg__foot { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 12px 18px; border-top: 1px solid var(--hairline, var(--border)); color: var(--muted); font-size: 13px; }
+          @media (max-width: 1100px) { .ptp-reqg__cards { grid-template-columns: minmax(0, 1fr); } }
+          @media (max-width: 900px) {
+            .ptp-reqg__body { grid-template-columns: minmax(0, 1fr); }
+            .ptp-reqg__side { grid-template-columns: repeat(2, minmax(0, 1fr)); border-right: 0; border-bottom: 1px solid var(--hairline, var(--border)); }
+          }
+          @media (max-width: 700px) {
+            .ptp-reqg__top, .ptp-reqg__side, .ptp-reqg__main, .ptp-reqg__foot { padding-left: 12px; padding-right: 12px; }
+            .ptp-reqg__side { grid-template-columns: minmax(0, 1fr); }
+          }
+        `);
+      }
+      [...body.children].forEach((c) => c.classList.add('ptp-old'));
+      body.append(card);
+      body.closest('.panel')?.classList.add('ptp-flush');
+    }
+
+    /* ==== Customize Noir ===================================================== */
+    const CN_TAB_KEY = 'ptpNoir.customizeTab';
+    function customizeNoir() {
+      $('#ptp-cn')?.remove();
+      const defaults = { ...LOOK_DEFAULTS, ...LOOK_BASE, ...PREF_DEFAULTS };
+      const pick = { ...LOOK_NOW, ...LOOK, ...Object.fromEntries(Object.entries(PREF_MAP).map(([k, [get]]) => [k, get()])) };
+      const svg = (name, size) => {
+        const s = h('span.cn-i');
+        s.innerHTML = `<svg viewBox="0 0 24 24"${size ? ` width="${size}" height="${size}"` : ''} fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">${CN_ICON[name] || ''}</svg>`;
+        return s;
+      };
+      const minis = [];
+      const mini = (key) => {
+        const [w, ht, markup] = CN_MINI[key] || [232, 96, ''];
+        const m = h('div.cm-m', { style: `width:${w}px;height:${ht}px` });
+        m.innerHTML = markup;
+        const box = h('div.cn-thumb', { dataset: { w, h: ht, wire: w === 232 ? '1' : '' } }, m);
+        minis.push(box);
+        return box;
+      };
+      const fit = () => minis.forEach((box) => {
+        const w = +box.dataset.w, ht = +box.dataset.h, wire = box.dataset.wire, avail = box.clientWidth;
+        if (!avail) return;
+        const k = wire ? Math.min(1, avail / w) : avail / w;
+        const m = box.firstChild;
+        m.style.transform = `scale(${k})`;
+        m.style.left = wire ? `${Math.max(0, (avail - w * k) / 2)}px` : '0';
+        box.style.height = `${Math.round(ht * k)}px`;
+      });
+      const changed = () => dlg.classList.toggle('is-dirty', Object.keys(pick).some((k) => pick[k] !== LIVE[k]));
+      const LIVE = { ...pick };
+      const set = (k, v) => { pick[k] = v; changed(); };
+      let uid = 0;
+
+      // Cards with a picture of each choice
+      const cards = (key, title, desc, opts, cols) => {
+        const name = `cn-${key}-${++uid}`;
+        return h('section.cn-grp', {},
+          h('h4', {}, title), desc ? h('p.cn-gd', {}, desc) : null,
+          h(`div.cn-cards.cn-c${cols}`, {}, opts.map(([v, label, sub]) => h('label.cn-card', {},
+            h('input', { type: 'radio', name, value: v, checked: pick[key] === v, onchange: () => set(key, v) }),
+            mini(`${key}.${v}`),
+            h('span.cn-cap', {}, h('b', {}, label), h('span.cn-ck')),
+            sub ? h('span.cn-sub', {}, sub) : null))));
+      };
+      // Rows with a switch, a segmented choice or a list
+      const toggle = (key) => h('label.cn-tg', {},
+        h('input', { type: 'checkbox', role: 'switch', checked: !!pick[key], onchange: (e) => set(key, e.target.checked) }), h('span'));
+      const seg = (key, opts) => {
+        const name = `cn-${key}-${++uid}`;
+        return h('div.cn-seg', { role: 'radiogroup' }, opts.map(([v, label]) => h('label', {},
+          h('input', { type: 'radio', name, value: v, checked: String(pick[key]) === v, onchange: () => set(key, v) }), h('span', {}, label))));
+      };
+      const list = (key, opts) => h('select.cn-sel', { onchange: (e) => set(key, e.target.value) },
+        opts.map(([v, label]) => h('option', { value: v, selected: pick[key] === v }, label)));
+      const rows = (title, desc, items) => h('section.cn-grp', {}, h('h4', {}, title), desc ? h('p.cn-gd', {}, desc) : null,
+        h('div.cn-rows', {}, items.map(([ic, label, sub, ctl, dep]) => {
+          const row = h('div.cn-row', {}, h('span.cn-ri', {}, svg(ic)), h('div.cn-rt', {}, h('b', {}, label), sub ? h('span', {}, sub) : null), ctl);
+          if (dep) { row.dataset.dep = dep; }
+          return row;
+        })));
+
+      const tabs = {
+        appearance: ['brush', 'Appearance', () => [
+          cards('posters', 'Posters', '', [['muted', 'Muted', 'Grey until you hover, then full colour.'], ['colour', 'Full Colour', 'Always in colour.'], ['dim', 'Dim', 'Colour, slightly darkened.']], 3),
+          h('div.cn-pair', {},
+            cards('density', 'Spacing', '', [['comfortable', 'Comfortable'], ['compact', 'Compact']], 2),
+            cards('corners', 'Corners', '', [['soft', 'Soft'], ['sharp', 'Sharp']], 2)),
+          cards('textSize', 'Text Size', '', [['small', 'Small'], ['standard', 'Standard'], ['large', 'Large'], ['larger', 'Larger']], 4),
+        ]],
+        search: ['search', 'Search', () => [
+          cards('header', 'Header Search', '', CHOICES.header.map(([v, n]) => [v, n]), 4),
+          cards('headerLinks', 'Header Links', 'How the links sit on either side of the search field.', CHOICES.headerLinks.map(([v, n]) => [v, n]), 3),
+          cards('advanced', 'Movies & Collections Search', '', CHOICES.advanced.map(([v, n]) => [v, n]), 4),
+          cards('requests', 'Request Search', '', CHOICES.requests.map(([v, n]) => [v, v === 'grid' ? 'Search First + Grid' : n]), 3),
+        ]],
+        movie: ['film', 'Movie Pages', () => [
+          cards('tagStyle', 'Torrent Tags', 'How release details look in torrent names.', [['coloured', 'Coloured'], ['pills', 'Coloured Pills'], ['plain', 'Plain']], 3),
+          rows('Torrent List', '', [
+            ['clock', 'Time Column', 'When each torrent was uploaded, with recent ones marked.', toggle('time')],
+            ['star', 'Highlight Remux And Discs', 'Accent marks on Remux and full-disc rows, with Copy File Name.', toggle('highlight')],
+            ['size', 'Mark The Largest', 'A Largest badge on the biggest file in each section.', toggle('markLargest')],
+            ['fold', 'Fold Lower Qualities', 'Fold SD when 1080p exists, and HD when a UHD Blu-ray exists.', toggle('foldLower')],
+            ['cc', 'Subtitle Tags', 'Languages pulled from MediaInfo and BDInfo boxes.', toggle('subtitles')],
+          ]),
+          rows('Movie Details', 'Panels added from IMDb.', [
+            ['users', 'Cast Photos', 'Photos for the cast, in billing order.', toggle('castPhotos')],
+            ['grid', 'Main Cast Rows', 'Rows shown before Supporting Cast.', seg('castRows', [['1', '1'], ['2', '2'], ['all', 'All']]), 'castPhotos'],
+            ['shield', 'Ratings & Parents Guide', 'Severity bars with notes you can open.', toggle('parentsGuide')],
+            ['disc', 'Technical Specs · Box Office', '', toggle('techBox')],
+            ['award', 'Awards', 'Wins, nominations and the big ones.', toggle('awards')],
+            ['film', 'Alternate Versions', '', toggle('altVersions')],
+            ['music', 'Soundtrack', '', toggle('soundtrack')],
+            ['tag', 'Keywords · More Like This', '', toggle('keywordsMlt')],
+          ]),
+        ]],
+        home: ['home', 'Home & Extras', () => [
+          rows('Coming Soon Panel', 'New movies this week, digital and physical releases.', [
+            ['cal', 'Show The Panel', 'On the home page, above the latest torrents.', toggle('upcoming')],
+            ['list', 'Opens On', 'The tab shown first.', seg('upcomingTab', (CONFIG.upcoming.tabs || []).map((t) => [t, t[0].toUpperCase() + t.slice(1)])), 'upcoming'],
+            ['globe', 'Release Dates For', 'Country for the new-this-week list.', list('upcomingCountry', CN_COUNTRIES), 'upcoming'],
+            ['link', 'Poster Links Go To', '', seg('posterLinks', [['imdb', 'IMDb'], ['letterboxd', 'Letterboxd']]), 'upcoming'],
+          ]),
+          rows('Extras', '', [
+            ['up', 'Back To Top Button', 'Appears once you scroll down.', toggle('backToTop')],
+            ['tab', 'Noir Tab Icon', 'The film-frame P in your browser tab.', toggle('favicon')],
+            ['align', 'Line Up Side Cards', 'Side cards start level with the posters and panels beside them.', toggle('alignSidebar')],
+          ]),
+          rows('Forums', 'Animated images show one still frame. Hover over one to play it.', [
+            ['pause', 'Freeze Animated Avatars', 'Profile pictures beside forum posts and comments.', toggle('freezeAvatars')],
+            ['pause', 'Freeze Animated Signatures', 'Images in signatures and user titles.', toggle('freezeSignatures')],
+          ]),
+        ]],
+      };
+      if (!CN_COUNTRIES.some(([c]) => c === pick.upcomingCountry)) CN_COUNTRIES.push([pick.upcomingCountry, pick.upcomingCountry]);
+
+      let current = 'appearance';
+      try { const t = localStorage.getItem(CN_TAB_KEY); if (tabs[t]) current = t; } catch { /* private mode */ }
+      const body = h('div.cn-body');
+      const navBtns = {};
+      const nav = h('nav.cn-nav', { role: 'tablist' },
+        Object.entries(tabs).map(([k, [ic, label]]) => (navBtns[k] = h('button.cn-tab', { type: 'button', role: 'tab', onclick: () => show(k) }, svg(ic), h('span', {}, label)))),
+        h('div.cn-sp'), h('div.cn-hint', {}, 'Also in More → Customize Noir and the Tampermonkey menu.'));
+      const panes = {};
+      // The list fades out where it meets the header and footer, only on the sides that have more to scroll to
+      const edges = () => {
+        const max = body.scrollHeight - body.clientHeight;
+        body.classList.toggle('has-above', body.scrollTop > 2);
+        body.classList.toggle('has-below', body.scrollTop < max - 2);
+      };
+      body.addEventListener('scroll', edges, { passive: true });
+      const deps = () => $$('.cn-row[data-dep]', dlg).forEach((r) => r.classList.toggle('is-off', !pick[r.dataset.dep]));
+      function show(k) {
+        current = k;
+        try { localStorage.setItem(CN_TAB_KEY, k); } catch { /* private mode */ }
+        for (const [t, b] of Object.entries(navBtns)) { b.classList.toggle('is-on', t === k); b.setAttribute('aria-selected', String(t === k)); }
+        if (!panes[k]) panes[k] = h('div.cn-pane', {}, tabs[k][2]());
+        body.replaceChildren(panes[k]);
+        body.scrollTop = 0;
+        deps();
+        requestAnimationFrame(() => { fit(); edges(); });
+      }
+
+      const save = (val) => {
+        try { GM_setValue('noirPrefs', val); if (typeof GM_deleteValue === 'function') GM_deleteValue('searchLook'); } catch { /* no GM storage */ }
+        try { if (val.upcomingTab !== LIVE.upcomingTab) localStorage.removeItem('ptp-noir-upcoming:view'); } catch { /* private mode */ }
+        location.reload();
+      };
+      const diff = () => Object.fromEntries(Object.entries(pick).filter(([k, v]) => v !== defaults[k]));
+      const dlg = h('dialog', { id: 'ptp-cn', 'aria-label': 'Customize Noir', autofocus: true },
+        h('div.cn-head', {}, h('span.cn-t', {}, 'Customize Noir'), h('span.cn-s', {}, 'Changes apply when you save'),
+          h('button.cn-x', { type: 'button', title: 'Close', onclick: () => dlg.close() }, svg('x'))),
+        h('div.cn-mid', {}, nav, body),
+        h('div.cn-foot', {},
+          h('button.cn-btn.cn-btn--ghost', { type: 'button', onclick: () => save({}) }, svg('reset', 15), 'Reset To Defaults'),
+          h('span.cn-note', {}, 'Saved in Tampermonkey · carries over updates'),
+          h('button.cn-btn.cn-btn--primary', { type: 'button', onclick: () => save(diff()) }, 'Save & Reload')));
+      dlg.addEventListener('change', deps);
+      dlg.addEventListener('click', (e) => { if (e.target === dlg) dlg.close(); });
+      dlg.addEventListener('close', () => setTimeout(() => dlg.remove(), 50));
+      document.body.append(dlg);
+      const ro = typeof ResizeObserver === 'function' ? new ResizeObserver(() => fit()) : null;
+      ro?.observe(body);
+      ro && new ResizeObserver(edges).observe(body.firstChild || body);
+      show(current);
+      dlg.showModal();
+    }
+    const CN_COUNTRIES = [['US', 'United States'], ['GB', 'United Kingdom'], ['CA', 'Canada'], ['AU', 'Australia'], ['IE', 'Ireland'], ['NZ', 'New Zealand'],
+      ['DE', 'Germany'], ['FR', 'France'], ['ES', 'Spain'], ['IT', 'Italy'], ['NL', 'Netherlands'], ['BE', 'Belgium'], ['SE', 'Sweden'], ['NO', 'Norway'],
+      ['DK', 'Denmark'], ['FI', 'Finland'], ['PL', 'Poland'], ['PT', 'Portugal'], ['TR', 'Turkey'], ['GR', 'Greece'], ['IN', 'India'], ['JP', 'Japan'],
+      ['KR', 'South Korea'], ['BR', 'Brazil'], ['MX', 'Mexico'], ['AR', 'Argentina'], ['ZA', 'South Africa']];
+    css.push(CN_MINI_CSS, `
+      #ptp-cn { width: min(1080px, calc(100vw - 24px)); height: min(760px, calc(100vh - 40px)); max-height: none; padding: 0; border: 1px solid var(--hairline, #2a2a2a); border-radius: 12px;
+        background: #101010; color: var(--text); box-shadow: 0 40px 100px rgba(0, 0, 0, .75); overflow: hidden; font: 500 14px/1.5 var(--font, sans-serif); }
+      #ptp-cn:focus { outline: 0; }
+      #ptp-cn[open] { display: grid; grid-template-rows: auto minmax(0, 1fr) auto; animation: ptp-cn-pop .22s cubic-bezier(.2, .7, .2, 1) both; }
+      @keyframes ptp-cn-pop { from { opacity: 0; transform: translateY(8px) scale(.985); } }
+      #ptp-cn::backdrop { background: rgba(0, 0, 0, .6); backdrop-filter: blur(2px); }
+      #ptp-cn button { margin: 0; box-shadow: none !important; text-transform: none; letter-spacing: 0; }
+      #ptp-cn .cn-i { display: inline-grid; place-items: center; flex: none; }
+      #ptp-cn .cn-i svg { width: 100%; height: 100%; }
+      .cn-head { display: flex; align-items: center; gap: 12px; padding: 15px 22px; border-bottom: 1px solid var(--hairline, #222); }
+      .cn-t { font: 600 12px/1 var(--font, inherit); letter-spacing: .2em; text-transform: uppercase; }
+      .cn-s { color: var(--faint); font-size: 12.5px; }
+      #ptp-cn .cn-x { display: grid; place-items: center; width: 30px; height: 30px; margin-left: auto; padding: 0 !important; border: 0 !important; border-radius: 6px !important;
+        background: none !important; color: var(--muted) !important; cursor: pointer; }
+      #ptp-cn .cn-x .cn-i { width: 18px; height: 18px; }
+      #ptp-cn .cn-x:hover { background: rgba(255, 255, 255, .06) !important; color: var(--text) !important; }
+      .cn-mid { display: grid; grid-template-columns: 210px minmax(0, 1fr); min-height: 0; }
+      .cn-nav { display: flex; flex-direction: column; gap: 2px; padding: 14px 10px; border-right: 1px solid var(--hairline, #222); }
+      #ptp-cn .cn-tab { display: flex; align-items: center; justify-content: flex-start; gap: 11px; width: 100%; height: 38px; padding: 0 12px !important; border: 0 !important; border-radius: 6px !important;
+        background: none !important; color: var(--muted) !important; font: 500 13.5px/1 var(--font, inherit) !important; text-align: left; cursor: pointer; transition: background-color .15s, color .15s; }
+      #ptp-cn .cn-tab .cn-i { width: 17px; height: 17px; color: var(--faint); }
+      #ptp-cn .cn-tab:hover { background: rgba(255, 255, 255, .04) !important; color: var(--text) !important; }
+      #ptp-cn .cn-tab.is-on { background: color-mix(in srgb, var(--accent) 9%, transparent) !important; color: var(--text) !important; }
+      #ptp-cn .cn-tab.is-on .cn-i { color: var(--accent); }
+      #ptp-cn .cn-tab:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+      .cn-sp { flex: 1; }
+      .cn-hint { padding: 10px 12px; color: var(--faint); font-size: 11.5px; line-height: 1.5; }
+      .cn-body { min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding: 20px 24px 24px; --cn-ft: 0px; --cn-fb: 0px;
+        -webkit-mask-image: linear-gradient(to bottom, transparent 0, #000 var(--cn-ft), #000 calc(100% - var(--cn-fb)), transparent 100%);
+        mask-image: linear-gradient(to bottom, transparent 0, #000 var(--cn-ft), #000 calc(100% - var(--cn-fb)), transparent 100%);
+        transition: --cn-ft .2s ease, --cn-fb .2s ease; }
+      .cn-body.has-above { --cn-ft: 28px; }
+      .cn-body.has-below { --cn-fb: 72px; }
+      @property --cn-ft { syntax: '<length>'; inherits: false; initial-value: 0px; }
+      @property --cn-fb { syntax: '<length>'; inherits: false; initial-value: 0px; }
+      .cn-pane { display: grid; gap: 22px; align-content: start; animation: ptp-cn-in .2s ease both; }
+      @keyframes ptp-cn-in { from { opacity: 0; transform: translateY(4px); } }
+      .cn-grp { min-width: 0; }
+      .cn-grp h4 { margin: 0 0 4px; padding: 0; border: 0; background: none; color: var(--faint); font: 600 10.5px/1.4 var(--font, inherit); letter-spacing: .14em; text-transform: uppercase; }
+      .cn-gd { margin: 0 0 10px; color: var(--faint); font-size: 12px; }
+      .cn-grp h4 + .cn-cards, .cn-grp h4 + .cn-rows { margin-top: 8px; }
+      .cn-pair { display: grid; grid-template-columns: 1fr 1fr; gap: 22px; }
+      .cn-cards { display: grid; gap: 10px; }
+      .cn-c2 { grid-template-columns: repeat(2, minmax(0, 1fr)); } .cn-c3 { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+      .cn-c4 { grid-template-columns: repeat(4, minmax(0, 1fr)); } .cn-c6 { grid-template-columns: repeat(6, minmax(0, 1fr)); }
+      .cn-card, .cn-sw { position: relative; display: flex; flex-direction: column; min-width: 0; margin: 0; border: 1px solid var(--border-strong, #333); border-radius: 8px;
+        background: #131313; overflow: hidden; cursor: pointer; transition: border-color .15s, box-shadow .15s; }
+      .cn-card:hover, .cn-sw:hover { border-color: #4a4a4a; }
+      .cn-card:has(input:checked), .cn-sw:has(input:checked) { border-color: color-mix(in srgb, var(--accent) 60%, transparent); box-shadow: 0 0 0 1px color-mix(in srgb, var(--accent) 25%, transparent); }
+      .cn-card:has(input:focus-visible), .cn-sw:has(input:focus-visible) { outline: 2px solid var(--accent); outline-offset: 2px; }
+      .cn-card input, .cn-sw input, .cn-seg input { position: absolute; opacity: 0; pointer-events: none; }
+      .cn-thumb { position: relative; height: 96px; overflow: hidden; background: #0b0b0b; border-bottom: 1px solid var(--hairline, #222); }
+      .cn-thumb .cm-m { position: absolute; left: 0; top: 0; transform-origin: 0 0; }
+      .cn-thumb[data-wire="1"] .cm-m { background: transparent; }
+      .cn-cap { display: flex; align-items: center; gap: 8px; padding: 9px 11px 10px; }
+      .cn-cap b { font-size: 12.5px; font-weight: 600; color: var(--text); }
+      .cn-card:has(input:checked) .cn-cap b { color: var(--accent); }
+      .cn-ck { display: grid; place-items: center; width: 16px; height: 16px; margin-left: auto; flex: none; border: 1.5px solid var(--border-strong, #333); border-radius: 50%; }
+      .cn-card:has(input:checked) .cn-ck { border-color: var(--accent); background: var(--accent); }
+      .cn-card:has(input:checked) .cn-ck::after { content: ""; width: 7px; height: 4px; border-left: 1.8px solid #0a0a0a; border-bottom: 1.8px solid #0a0a0a; transform: rotate(-45deg) translate(1px, -1px); }
+      .cn-sub { margin-top: -6px; padding: 0 11px 10px; color: var(--faint); font-size: 11px; line-height: 1.4; }
+      .cn-sw { align-items: center; gap: 8px; padding: 12px 10px 10px; color: var(--sw); }
+      .cn-dot { position: relative; width: 34px; height: 34px; border-radius: 50%; background: var(--sw); }
+      .cn-sw:has(input:checked) .cn-dot::after { content: ""; position: absolute; inset: -5px; border: 1.5px solid currentColor; border-radius: 50%; opacity: .7; }
+      .cn-sw b { color: var(--text); font-size: 12px; font-weight: 600; }
+      .cn-sw:has(input:checked) b { color: var(--sw); }
+      .cn-rows { border: 1px solid var(--hairline, #222); border-radius: 8px; overflow: hidden; }
+      .cn-row { display: grid; grid-template-columns: 34px minmax(0, 1fr) auto; align-items: center; gap: 12px; padding: 11px 14px; border-bottom: 1px solid var(--hairline, #222); transition: opacity .2s; }
+      .cn-row:last-child { border-bottom: 0; }
+      .cn-row.is-off { opacity: .4; pointer-events: none; }
+      .cn-ri { display: grid; place-items: center; width: 34px; height: 34px; border-radius: 7px; background: #181818; color: var(--muted); }
+      .cn-ri .cn-i { width: 17px; height: 17px; }
+      .cn-rt b { display: block; color: var(--text); font-size: 13px; font-weight: 600; }
+      .cn-rt span { display: block; color: var(--faint); font-size: 11.5px; line-height: 1.4; }
+      .cn-tg { position: relative; display: inline-block; width: 36px; height: 20px; margin: 0; cursor: pointer; }
+      .cn-tg input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: pointer; z-index: 1; }
+      .cn-tg span { position: absolute; inset: 0; border-radius: 10px; background: #2a2a2a; transition: background-color .2s; }
+      .cn-tg span::after { content: ""; position: absolute; top: 3px; left: 3px; width: 14px; height: 14px; border-radius: 50%; background: #777; transition: left .2s cubic-bezier(.2, .7, .2, 1), background-color .2s; }
+      .cn-tg input:checked + span { background: var(--accent); }
+      .cn-tg input:checked + span::after { left: 19px; background: #0a0a0a; }
+      .cn-tg input:focus-visible + span { outline: 2px solid var(--accent); outline-offset: 2px; }
+      .cn-seg { display: inline-flex; padding: 3px; border: 1px solid var(--border-strong, #333); border-radius: 6px; background: #0c0c0c; }
+      .cn-seg label { position: relative; margin: 0; cursor: pointer; }
+      .cn-seg span { display: block; padding: 4px 11px; border-radius: 4px; color: var(--muted); font-size: 12px; line-height: 1.4; transition: background-color .15s, color .15s; }
+      .cn-seg label:hover span { color: var(--text); }
+      .cn-seg input:checked + span { background: #262626; color: var(--text); }
+      .cn-seg input:focus-visible + span { outline: 2px solid var(--accent); outline-offset: 1px; }
+      html #ptp-cn .cn-sel { min-width: 170px; height: 32px; }
+      .cn-foot { display: flex; align-items: center; gap: 10px; padding: 14px 22px; border-top: 1px solid var(--hairline, #222); }
+      .cn-note { color: var(--faint); font-size: 12px; }
+      #ptp-cn .cn-btn { display: inline-flex; align-items: center; gap: 7px; height: 36px; padding: 0 16px !important; border: 0 !important; border-radius: 6px !important;
+        font: 600 13.5px/1 var(--font, inherit) !important; cursor: pointer; transition: background-color .15s, color .15s; }
+      #ptp-cn .cn-btn--ghost { background: none !important; color: var(--muted) !important; }
+      #ptp-cn .cn-btn--ghost:hover { background: rgba(255, 255, 255, .05) !important; color: var(--text) !important; }
+      #ptp-cn .cn-btn--primary { margin-left: auto; background: var(--accent) !important; color: #0a0a0a !important; }
+      #ptp-cn .cn-btn--primary:hover { background: var(--accent-hover, var(--accent)) !important; }
+      #ptp-cn .cn-btn:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+      #ptp-cn.is-dirty .cn-s { color: var(--accent); }
+      #ptp-cn.is-dirty .cn-s::before { content: "Unsaved changes · "; }
+      @media (max-width: 900px) {
+        .cn-c4 { grid-template-columns: repeat(2, minmax(0, 1fr)); } .cn-c6 { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+        .cn-pair { grid-template-columns: minmax(0, 1fr); }
+      }
+      @media (max-width: 720px) {
+        .cn-mid { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr); }
+        .cn-nav { flex-direction: row; overflow-x: auto; padding: 8px 10px; border-right: 0; border-bottom: 1px solid var(--hairline, #222); }
+        #ptp-cn .cn-tab { width: auto; flex: none; }
+        .cn-sp, .cn-hint, .cn-note, .cn-s { display: none; }
+        .cn-body { padding: 16px; }
+        .cn-c3 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+        .cn-row { grid-template-columns: minmax(0, 1fr) auto; } .cn-ri { display: none; }
+      }
+    `);
+    if (typeof GM_registerMenuCommand === 'function') GM_registerMenuCommand('Customize Noir…', customizeNoir);
+    if (S.settingsLink !== false) {
+      const moreMenu = $('#nav_more .user-info-bar__drop-down-menu');
+      if (moreMenu) moreMenu.append(h('li.user-info-bar__drop-down-menu__item', {},
+        h('a.user-info-bar__drop-down-menu__link', { href: '#', onclick: (e) => { e.preventDefault(); $('#nav_more')?.classList.remove('is-open'); customizeNoir(); } }, 'Customize Noir')));
+    }
+
+    try { if (LOOK.header !== 'classic') header(LOOK.header); } catch (e) { console.warn('[PTP Noir] Header search', e); }
+    try { if (LOOK.advanced !== 'classic') advanced(LOOK.advanced); } catch (e) { console.warn('[PTP Noir] Advanced search', e); }
+    try { if (LOOK.requests !== 'classic') requests(LOOK.requests); } catch (e) { console.warn('[PTP Noir] Request search', e); }
+    document.head.append(h('style', { id: 'ptp-noir-search' }, css.join('\n')));
+  })();
+
+  /* ==========================================================================
+     4b. Favicon, back to top, cards lined up with the content beside them
+     ========================================================================== */
+  if (CONFIG.favicon) {
+    const svg = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><defs><linearGradient id="b" x1="0" y1="0" x2="1" y2="1">'
+      + '<stop offset="0" stop-color="#e3cb93"/><stop offset=".55" stop-color="#c8a96a"/><stop offset="1" stop-color="#9c7f45"/></linearGradient></defs>'
+      + '<rect width="64" height="64" rx="14" fill="#0b0b0b"/><rect x="1" y="1" width="62" height="62" rx="13" fill="none" stroke="#2a2a2a" stroke-width="2"/>'
+      + '<g fill="#1f1f1f">' + [9, 22, 36, 49].map((y) => `<rect x="6" y="${y}" width="5" height="6" rx="1.5"/><rect x="53" y="${y}" width="5" height="6" rx="1.5"/>`).join('') + '</g>'
+      + '<path fill="url(#b)" fill-rule="evenodd" d="M20 13h14.5C42.5 13 48 18.2 48 25.5S42.5 38 34.5 38H28v13h-8zM28 20.5v10h6.2c3.1 0 5.3-2.1 5.3-5s-2.2-5-5.3-5z"/></svg>';
+    $$('link[rel~="icon"], link[rel="shortcut icon"]').forEach((l) => l.remove());
+    document.head.append(h('link', { rel: 'icon', type: 'image/svg+xml', href: 'data:image/svg+xml,' + encodeURIComponent(svg) }));
+  }
+
+  if (CONFIG.backToTop) {
+    const up = h('button', { id: 'ptp-top', type: 'button', title: 'Back To Top', 'aria-label': 'Back To Top' });
+    up.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 14l6-6 6 6"/></svg>';
+    up.addEventListener('click', () => window.scrollTo({ top: 0, behavior: 'smooth' }));
+    document.body.append(up);
+    const onScroll = () => up.classList.toggle('is-shown', window.scrollY > 600);
+    window.addEventListener('scroll', onScroll, { passive: true });
+    onScroll();
+  }
+
+  // Side cards start level with the first poster or panel next to them, not with the pager above it
+  function alignSidebar() {
+    for (const thin of $$('.thin')) {
+      const side = $(':scope > .sidebar', thin);
+      const main = $(':scope > .main-column', thin);
+      if (!side || !main || $('#torrent-table', main)) continue;
+      side.style.marginTop = '';
+      const first = [...main.children].find((c) => c.offsetHeight > 0 && !c.matches('.pagination, .linkbox, script, style, br'));
+      if (!first) continue;
+      const diff = first.getBoundingClientRect().top - side.getBoundingClientRect().top;
+      if (diff > 2 && diff < 240) side.style.marginTop = diff + 'px';
+    }
+  }
+  // Animated avatars and signature images: one still frame drawn on a canvas; hovering shows the real image again
+  const FREEZE_SEL = [
+    CONFIG.freezeAvatars && '.forum-post__avatar img:not(.forum-post__avatar__partyhat)',
+    CONFIG.freezeSignatures && ':is(.signature, .forum-post__signature, .sig, .user_title) img',
+  ].filter(Boolean).join(', ');
+  if (FREEZE_SEL) {
+    const moving = (img) => /\.(gif|webp|apng)(\?|#|$)/i.test(img.currentSrc || img.src || '');
+    const freeze = (img) => {
+      if (img.dataset.ptpFrozen) return;
+      if (!moving(img)) { img.dataset.ptpFrozen = 'still'; return; }
+      const draw = () => {
+        if (img.dataset.ptpFrozen) return;
+        const w = img.offsetWidth || img.naturalWidth, ht = img.offsetHeight || img.naturalHeight;
+        if (!w || !ht || !img.naturalWidth) { img.dataset.ptpFrozen = 'skip'; return; }
+        const dpr = Math.min(2, window.devicePixelRatio || 1);
+        const cv = document.createElement('canvas');
+        cv.width = Math.round(w * dpr); cv.height = Math.round(ht * dpr);
+        const cs = getComputedStyle(img);
+        cv.className = 'ptp-freeze';
+        cv.style.cssText = `display:${cs.display === 'block' ? 'block' : 'inline-block'};width:${w}px;max-width:100%;height:auto;aspect-ratio:${w}/${ht};margin:${cs.margin};border-radius:${cs.borderRadius};vertical-align:${cs.verticalAlign};`;
+        try { cv.getContext('2d').drawImage(img, 0, 0, cv.width, cv.height); } catch (e) { img.dataset.ptpFrozen = 'skip'; return; }
+        cv.title = img.title || img.alt || '';
+        img.before(cv);
+        img.dataset.ptpFrozen = '1';
+      };
+      if (img.complete && img.naturalWidth) draw();
+      else {
+        img.addEventListener('load', draw, { once: true });
+        img.addEventListener('error', () => { img.dataset.ptpFrozen = 'skip'; }, { once: true });
+        setTimeout(() => { if (!img.dataset.ptpFrozen) img.dataset.ptpFrozen = 'skip'; }, 8000);   // Never leave one hidden
+      }
+    };
+    const scan = () => $$(FREEZE_SEL).forEach(freeze);
+    scan();
+    onPageChange(scan);
+  }
+
+  if (CONFIG.alignSidebar) {
+    alignSidebar();
+    window.addEventListener('load', alignSidebar);
+    onResize(alignSidebar);
+  }
+
+  // Tables wider than the page (on phones and small windows) scroll sideways inside a frame instead of
+  // pushing the whole page wider. Only tables that actually overflow get the frame.
+  function fitTables() {
+    for (const t of $$('.thin table.table, .thin table.torrent_table, .thin table.mediainfo, #request_table')) {
+      if (t.parentElement.classList.contains('ptp-xscroll') || !t.offsetParent) continue;
+      const box = t.parentElement;
+      if (t.scrollWidth > box.clientWidth + 2) {
+        const frame = h('div.ptp-xscroll');
+        t.before(frame);
+        frame.append(t);
+      }
+    }
+  }
+  fitTables();
+  window.addEventListener('load', fitTables);
+  onResize(fitTables);
+  onPageChange(fitTables);
+
+  /* ==========================================================================
+     5. Footer credits (every page)
+     ========================================================================== */
+  const CREDITS = [
+    // [script, forum thread, author, author profile]; shown in alphabetical order
+    ['PTP Sideways', 'forums.php?action=viewthread&threadid=47425', 'Prism16', 'user.php?id=121309'],
+    ['PTP Improved Tags', 'forums.php?action=viewthread&threadid=44070', 'jmxd', 'user.php?id=89094'],
+    ['PTP Subtitle Tags', 'forums.php?action=viewthread&threadid=39088&postid=1887953#post1887953', 'SB100', 'user.php?id=123855'],
+    ['Combined iMDB', 'forums.php?action=viewthread&threadid=44361', 'Audionut', 'user.php?id=86843'],
+    ['IMDB GraphQL API', 'forums.php?action=viewthread&threadid=44185', 'hyperstupid', 'user.php?id=127915'],
+    ['Time Column', 'forums.php?action=viewthread&threadid=38189', 'mcnellis', 'user.php?id=22759'],
+    ['Cast Photos', 'forums.php?action=viewthread&threadid=33013', 'Chameleon', 'user.php?id=63066'],
+    ['IMDb Technical Info', 'forums.php?action=viewthread&threadid=39622', 'astonmartin34', 'user.php?id=111982'],
+    ['Coming Soon', 'forums.php?action=viewthread&threadid=39968', 'bluecarpet', 'user.php?id=117626'],
+  ].sort((a, b) => a[0].localeCompare(b[0], 'en', { sensitivity: 'base' }));
+  if (CONFIG.footerCredits && !$('#ptp-noir-footer')) {
+    const footer = h('div', { id: 'ptp-noir-footer' });
+    const key = 'ptp-noir-open:footer-credits';
+    try { if (localStorage.getItem(key) === '1') footer.classList.add('is-open'); } catch (e) {}
+    const toggle = h('button.ptp-f-toggle', { type: 'button', title: 'Show Or Hide Credits' }, 'Credits');
+    toggle.addEventListener('click', () => {
+      const open = footer.classList.toggle('is-open');
+      try { localStorage.setItem(key, open ? '1' : '0'); } catch (e) {}
+    });
+    const items = CREDITS.map(([script, thread, author, authorLink], i) => [
+      i ? h('span.ptp-f-dot', {}, '·') : null,
+      h('span.ptp-f-item', {},
+        h('a', { href: '/' + thread, title: `${script} On The PTP Forums` }, script),
+        author ? [' by ', authorLink ? h('a', { href: '/' + authorLink, title: `${author}'s Profile` }, author) : author] : null),
+    ]);
+    footer.append(
+      h('span.ptp-f-me', {}, 'Noir · ', h('b', {}, 'ASSASSIN21')),
+      h('span.ptp-f-sep', {}, '|'),
+      toggle,
+      h('div.ptp-f-list', {}, h('div', {}, items, h('div.ptp-f-data', {}, 'Film Data From IMDb & TMDB'))));
+    const siteFooter = $('#footer');
+    if (siteFooter) siteFooter.before(footer); else document.body.append(footer);
+  }
+
+  /* ==========================================================================
+     6. Home page: new movies, calendar, digital and physical releases
+        (from PTP - Coming Soon; shared by bluecarpet)
+     ========================================================================== */
+  const isHome = path === '/' || path === '/index.php';
+  if (CONFIG.upcoming.enabled && isHome && $('.main-column') && !$('#ptp-upcoming')) buildUpcoming();
+
+  function gmRequest(url, { method = 'GET', data = null, headers = {} } = {}) {
+    return new Promise((resolve, reject) => GM_xmlhttpRequest({
+      method, url, data, headers, timeout: 20000,
+      onload: (r) => (r.status >= 200 && r.status < 300 ? resolve(r) : reject(new Error(`HTTP ${r.status}`))),
+      onerror: () => reject(new Error('Couldn’t Connect.')), ontimeout: () => reject(new Error('The Site Took Too Long.')),
+    }));
+  }
+
+  // A tiny cache in Tampermonkey storage: { value, at }
+  function cached(key, hours, load) {
+    try {
+      const hit = JSON.parse(GM_getValue(key, 'null'));
+      if (hit && Date.now() - hit.at < hours * 3600000) return Promise.resolve(hit.value);
+    } catch (e) {}
+    return load().then((value) => { GM_setValue(key, JSON.stringify({ at: Date.now(), value })); return value; });
+  }
+
+  function buildUpcoming() {
+    const U = CONFIG.upcoming;
+    const VIEWS = { list: 'New Movie List', calendar: 'New Movie Calendar', digital: 'New Digital Releases', physical: 'New Physical Releases' };
+    const tabs = U.tabs.filter((t) => VIEWS[t]);
+    if (!tabs.length) return;
+
+    const ymd = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+    const addDays = (d, n) => { const x = new Date(d); x.setDate(x.getDate() + n); return x; };
+    const weekStart = (d) => { const x = new Date(d.getFullYear(), d.getMonth(), d.getDate()); x.setDate(x.getDate() - ((x.getDay() + 6) % 7)); return x; };
+    const fmt = (d, opts) => d.toLocaleDateString('en-US', opts);
+    const store = (k, v) => { try { if (v === undefined) return localStorage.getItem('ptp-noir-upcoming:' + k); localStorage.setItem('ptp-noir-upcoming:' + k, v); } catch (e) {} return null; };
+
+    const state = {
+      view: tabs.includes(store('view')) ? store('view') : (tabs.includes(U.defaultTab) ? U.defaultTab : tabs[0]),
+      week: weekStart(new Date()),
+      month: new Date(new Date().getFullYear(), new Date().getMonth(), 1),
+      token: 0,
+      autoAdvanced: false,
+    };
+
+    // Panel
+    const p = panel('ptp-upcoming', '');
+    const tabLinks = tabs.map((id) => h('a.ptp-up-tab', { href: '#', dataset: { view: id }, onclick: (e) => { e.preventDefault(); show(id); } }, VIEWS[id]));
+    $('.panel__heading__title', p.head).replaceChildren(...tabLinks.flatMap((a, i) => (i ? [h('span.ptp-up-tabsep', {}, '|'), a] : [a])));
+    const startHidden = store('hidden') === '1';
+    const hide = foldButton(!startHidden);
+    if (startHidden) p.box.classList.add('is-hidden');
+    hide.addEventListener('click', () => {
+      if (hide.dataset.busy) return;
+      const open = !p.box.classList.contains('is-hidden');
+      hide.dataset.busy = '1';
+      foldPaint(hide, !open);
+      store('hidden', open ? '1' : '0');
+      if (open) slide(p.body, false, () => { p.box.classList.add('is-hidden'); delete hide.dataset.busy; });
+      else { p.box.classList.remove('is-hidden'); slide(p.body, true, () => { delete hide.dataset.busy; }); }
+    });
+    p.head.insertBefore(hide, p.right);
+
+    const prev = h('button.ptp-up-arrow', { type: 'button' });
+    const next = h('button.ptp-up-arrow', { type: 'button' });
+    const label = h('div.ptp-up-label');
+    const nav = h('div.ptp-up-nav', {}, prev, label, next);
+    const body = h('div.ptp-up-body');
+    p.body.append(nav, body);
+    prev.addEventListener('click', () => step(-1));
+    next.addEventListener('click', () => step(1));
+    $('.main-column').prepend(p.box);
+
+    function step(dir) {
+      if (state.view === 'list' || state.view === 'calendar') state.week = addDays(state.week, 7 * dir);
+      else state.month = new Date(state.month.getFullYear(), state.month.getMonth() + dir, 1);
+      render();
+    }
+
+    function show(id) {
+      state.view = id;
+      store('view', id);
+      render();
+    }
+
+    async function render() {
+      const token = ++state.token;
+      const isImdb = state.view === 'list' || state.view === 'calendar';
+      tabLinks.forEach((a) => a.classList.toggle('is-active', a.dataset.view === state.view));
+
+      // Navigation bar
+      if (isImdb) {
+        const end = addDays(state.week, 6);
+        prev.textContent = '‹ Previous Week';
+        next.textContent = 'Next Week ›';
+        label.replaceChildren(h('strong', {}, `${fmt(state.week, { month: 'long', day: 'numeric' })} – ${fmt(end, { month: 'long', day: 'numeric', year: 'numeric' })}`),
+          h('a', { href: `https://www.imdb.com/calendar/?region=${U.country}&type=MOVIE`, target: '_blank', rel: 'noopener' }, 'IMDb Calendar'));
+      } else {
+        const m = state.month;
+        const before = new Date(m.getFullYear(), m.getMonth() - 1, 1);
+        const after = new Date(m.getFullYear(), m.getMonth() + 1, 1);
+        prev.textContent = `‹ ${fmt(before, { month: 'long', year: 'numeric' })}`;
+        next.textContent = `${fmt(after, { month: 'long', year: 'numeric' })} ›`;
+        label.replaceChildren(h('strong', {}, fmt(m, { month: 'long', year: 'numeric' })),
+          h('a', { href: `https://www.dvdsreleasedates.com/${state.view === 'digital' ? 'digital-releases' : 'releases'}/${m.getFullYear()}/${m.getMonth() + 1}/`, target: '_blank', rel: 'noopener' }, 'DVDsReleaseDates'));
+      }
+
+      body.replaceChildren(h('div.ptp-note.ptp-up-loading', {}, 'Loading…'));
+      try {
+        const movies = isImdb ? await imdbWeek(state.week) : await dvdMonth(state.view, state.month);
+        if (token !== state.token) return;
+        if (!movies.length) {
+          // Nothing out yet this week: show next week instead (once)
+          if (isImdb && !state.autoAdvanced) { state.autoAdvanced = true; state.week = addDays(state.week, 7); return render(); }
+          body.replaceChildren(h('div.ptp-note.ptp-up-loading', {}, 'No Releases Found.'));
+          return;
+        }
+        body.replaceChildren(state.view === 'list' ? listView(movies) : gridView(movies));
+        checkPtp(token);
+      } catch (err) {
+        if (token !== state.token) return;
+        body.replaceChildren(h('div.ptp-note.ptp-up-loading', {}, String(err.message || err), ' ',
+          h('button', { type: 'button', onclick: render }, 'Retry')));
+      }
+    }
+
+    /* ---- Data ---- */
+    function imdbWeek(start) {
+      const from = ymd(start);
+      const to = ymd(addDays(start, 6));
+      return cached(`upcoming_imdb_${U.country}_${from}`, U.cacheHours, async () => {
+        const QUERY = `query PTPNoirComingSoon($after: ID, $first: Int!, $region: String!, $from: Date!) {
+          comingSoon(comingSoonType: MOVIE, first: $first, after: $after, regionOverride: $region,
+            disablePopularityFilter: true, releasingOnOrAfter: $from, sort: [{ sortBy: RELEASE_DATE, sortOrder: ASC }]) {
+            edges { node {
+              id titleText { text } releaseDate { day month year } plot { plotText { plainText } }
+              genres { genres { text } } primaryImage { url }
+              principalCredits { category { id } credits { name { nameText { text } } } }
+              ratingsSummary { aggregateRating voteCount }
+            } }
+            pageInfo { endCursor hasNextPage }
+          }
+        }`;
+        const out = new Map();
+        let after = null;
+        for (let page = 0; page < 12; page++) {
+          // IMDb's date filter can be a few days off, so ask from a little earlier and filter here
+          const data = await gql(QUERY, { after, first: 45, region: U.country, from: ymd(addDays(start, -3)) });
+          const cs = data.comingSoon;
+          let past = false;
+          for (const { node: n } of cs?.edges || []) {
+            const d = n?.releaseDate;
+            if (!d?.year || !d.month || !d.day) continue;
+            const date = `${d.year}-${String(d.month).padStart(2, '0')}-${String(d.day).padStart(2, '0')}`;
+            if (date > to) { past = true; continue; }
+            if (date < from || out.has(n.id)) continue;
+            out.set(n.id, {
+              imdbId: n.id, title: n.titleText?.text || n.id, date, image: n.primaryImage?.url || null,
+              plot: n.plot?.plotText?.plainText || '', genres: (n.genres?.genres || []).map((g) => g.text),
+              directors: (n.principalCredits || []).filter((c) => /^director/i.test(c.category?.id || '')).flatMap((c) => c.credits.map((x) => x.name?.nameText?.text)).filter(Boolean),
+              rating: n.ratingsSummary?.aggregateRating || null, votes: n.ratingsSummary?.voteCount || 0,
+            });
+          }
+          if (past || !cs?.pageInfo?.hasNextPage || !cs.pageInfo.endCursor || cs.pageInfo.endCursor === after) break;
+          after = cs.pageInfo.endCursor;
+        }
+        return [...out.values()].sort((a, b) => a.date.localeCompare(b.date) || (b.votes - a.votes));
+      });
+    }
+
+    function dvdMonth(kind, month) {
+      const y = month.getFullYear();
+      const m = month.getMonth() + 1;
+      return cached(`upcoming_dvd_${kind}_${y}-${m}`, U.cacheHours, async () => {
+        const base = 'https://www.dvdsreleasedates.com';
+        const r = kind === 'digital'
+          ? await gmRequest(`${base}/digital-releases/${y}/${m}/`)
+          : await gmRequest(`${base}/releases/${y}/${m}/`, { method: 'POST', data: 'toggleShow=1', headers: { 'Content-Type': 'application/x-www-form-urlencoded' } });
+        const doc = new DOMParser().parseFromString(r.responseText, 'text/html');
+        return $$('.dvdcell', doc).map((cell) => {
+          const links = $$('a', cell);
+          const title = links[1]?.textContent.trim();
+          if (!title || /\bseason\b/i.test(title)) return null; // TV seasons
+          const when = (cell.parentNode?.parentNode?.querySelector('td.reldate')?.textContent || '').match(/([A-Z][a-z]+ \d{1,2}, \d{4})/)?.[1];
+          const date = when ? new Date(when) : null;
+          const src = $('img', cell)?.getAttribute('src') || '';
+          return {
+            imdbId: (links[2]?.getAttribute('href') || '').match(/tt\d+/)?.[0] || null,
+            dvdId: (links[0]?.getAttribute('href') || '').match(/\/movies\/(\d+)\//)?.[1] || null,
+            title,
+            date: date && !isNaN(date) ? ymd(date) : null,
+            image: src ? base + src.replace('/110/', '/300/') : null,
+            rating: parseFloat(links[2]?.textContent) || null,
+            formats: kind === 'physical'
+              ? ($('.celldiscs:last-child', cell)?.textContent.trim().split(/[\s ]{2,}/).filter(Boolean).map((f) => (f === 'Blu-ray' ? 'BD' : f)) || [])
+              : [],
+          };
+        }).filter(Boolean);
+      });
+    }
+
+    /* ---- Views ---- */
+    const dateText = (v) => (v ? fmt(new Date(v + 'T00:00:00'), { month: 'short', day: 'numeric' }) : '');
+    const imdbLink = (id) => `https://www.imdb.com/title/${id}/`;
+    const posterLink = (m) => (U.posterLinks === 'letterboxd' && m.imdbId ? `https://letterboxd.com/imdb/${m.imdbId}/`
+      : m.imdbId ? imdbLink(m.imdbId) : m.dvdId ? `https://www.dvdsreleasedates.com/movies/${m.dvdId}/` : null);
+    const ratingEl = (r, votes) => (r ? h('span.ptp-up-rating', { className: `ptp-up-rating ${r >= 7 ? 'is-good' : r >= 5 ? 'is-ok' : 'is-low'}`, title: votes ? `${votes.toLocaleString()} Votes` : null }, `★ ${Number(r).toFixed(1)}`) : null);
+    const status = (m) => (m.imdbId ? h('span.ptp-up-status', { dataset: { imdb: m.imdbId } }, '…') : null);
+    const poster = (m, width) => h(posterLink(m) ? 'a.ptp-up-poster' : 'span.ptp-up-poster', { href: posterLink(m), target: '_blank', rel: 'noopener', title: m.title },
+      img(m.image && /media-amazon/.test(m.image) ? m.image : null, m.title, width, POSTER_PLACEHOLDER));
+
+    function gridView(movies) {
+      const grid = h('div.ptp-up-grid');
+      for (const m of movies) {
+        const pic = poster(m, 240);
+        if (m.image && !/media-amazon/.test(m.image)) { const i = $('img', pic); i.classList.remove('is-placeholder'); i.src = m.image; }
+        grid.append(h('div.ptp-up-item', {}, pic,
+          h('span.ptp-up-title', { title: m.title }, m.title),
+          h('span.ptp-up-meta', {}, [dateText(m.date), m.formats?.length ? m.formats.join(' · ') : null].filter(Boolean).join('  ·  ')),
+          status(m)));
+      }
+      return grid;
+    }
+
+    function listView(movies) {
+      const list = h('div.ptp-up-list');
+      for (const m of movies) {
+        const year = m.date?.slice(0, 4) || '';
+        const links = [
+          ['IMDb', imdbLink(m.imdbId)],
+          ['TMDB', `https://www.themoviedb.org/search?query=${encodeURIComponent(m.title)}%20y:${year}`],
+          ['Letterboxd', `https://letterboxd.com/imdb/${m.imdbId}/`],
+          ['Blu-ray.com', `https://www.blu-ray.com/search/?quicksearch=1&quicksearch_country=all&quicksearch_keyword=${m.imdbId}&section=theatrical`],
+          ['Trailer', `https://www.youtube.com/results?search_query=${encodeURIComponent(`"${m.title}" ${year} trailer`)}`],
+        ];
+        list.append(h('div.ptp-up-row', {},
+          poster(m, 190),
+          h('div.ptp-up-info', {},
+            h('div.ptp-up-head', {}, h('strong', {}, m.title),
+              m.directors.length ? [' by ', m.directors.map((d, i) => [i ? ', ' : '', h('a', { href: `/artist.php?artistname=${encodeURIComponent(d)}` }, d)])] : null),
+            h('div.ptp-up-meta', {}, dateText(m.date),
+              m.genres.length ? [' · ', m.genres.map((g, i) => [i ? ', ' : '', h('a', { href: `/torrents.php?taglist=${encodeURIComponent(g.toLowerCase())}` }, g)])] : null,
+              m.rating ? [' · ', ratingEl(m.rating, m.votes)] : null),
+            m.plot ? h('p.ptp-up-plot', {}, m.plot) : null),
+          h('div.ptp-up-side', {}, status(m), h('div.ptp-up-links', {}, links.map(([t, u]) => chip(t, { href: u }))))));
+      }
+      return list;
+    }
+
+    /* ---- Is it on PTP? (one request at a time, cached for a day) ---- */
+    async function checkPtp(token) {
+      let cache = {};
+      try { cache = JSON.parse(GM_getValue('upcoming_ptp', '{}')) || {}; } catch (e) {}
+      const now = Date.now();
+      for (const [id, v] of Object.entries(cache)) if (now - v.at > U.ptpCacheHours * 3600000) delete cache[id];
+
+      const set = (id, link) => $$(`.ptp-up-status[data-imdb="${id}"]`, body).forEach((el) => {
+        el.replaceChildren(link
+          ? h('a', { href: link, className: 'is-on' }, 'On PTP')
+          : h('a', { href: `/requests.php?search=${id}`, className: 'is-off', title: 'Search Requests' }, 'Not On PTP'));
+      });
+
+      const ids = [...new Set($$('.ptp-up-status', body).map((el) => el.dataset.imdb))];
+      let fresh = 0;
+      for (const id of ids) {
+        if (token !== state.token) return; // The view changed
+        if (cache[id]) { set(id, cache[id].link); continue; }
+        try {
+          const data = await (await fetch(`/torrents.php?action=autocomplete&searchstr=${id}`, { credentials: 'same-origin' })).json();
+          const link = data?.[2]?.[0] ? '/' + String(data[2][0]).replace(/^\//, '') : null;
+          cache[id] = { at: Date.now(), link };
+          if (++fresh % 8 === 0) GM_setValue('upcoming_ptp', JSON.stringify(cache));
+          set(id, link);
+        } catch (e) { /* Try again next time */ }
+        await new Promise((r) => setTimeout(r, U.ptpCheckDelayMs));
+      }
+      if (fresh) GM_setValue('upcoming_ptp', JSON.stringify(cache));
+    }
+
+    render();
+  }
+
+  /* ==========================================================================
+     Everything below is for movie pages only
+     ========================================================================== */
+  const table = $('#torrent-table');
+  if (!isMoviePage || !table || document.documentElement.dataset.ptpNoir) return;
+  document.documentElement.dataset.ptpNoir = '1';
+
+  /* ==========================================================================
+     7. Edition sections, highlighting, largest torrent, folding
+     ========================================================================== */
+  const sections = [];
+  for (const row of $$(':scope > tbody > tr', table)) {
+    const sub = $('.basic-movie-list__torrent-edition__sub', row);
+    if (sub) {
+      sections.push({ row, main: ($('.basic-movie-list__torrent-edition__main', row)?.textContent || '').trim(), sub: sub.textContent.trim(), rows: [], torrents: [] });
+    } else if (sections.length) {
+      const sec = sections[sections.length - 1];
+      sec.rows.push(row);
+      if (row.classList.contains('group_torrent_header')) sec.torrents.push(row);
+    }
+  }
+  const linkText = (row) => ($('a.torrent-info-link', row)?.textContent || '').toLowerCase();
+  const isFullDisc = (row) => /\b(m2ts|vob ifo|iso|bd(25|50|66|100)|dvd[59])\b/i.test(linkText(row));
+
+  // Remux and full Blu-ray discs in HD / UHD, with a Copy File Name button
+  if (CONFIG.highlight.enabled) {
+    const H = CONFIG.highlight;
+    const pageTitle = $('.page__title')?.textContent || '';
+    const movieName = pageTitle.match(/(.+?)\s*(?:\(|\[|\d{4})/)?.[1].trim() || 'Movie';
+    const movieYear = pageTitle.match(/\d{4}/)?.[0] || 'Year';
+
+    for (const sec of sections) {
+      if (sec.sub !== 'High Definition' && sec.sub !== 'Ultra High Definition') continue;
+      const isUHD = sec.sub === 'Ultra High Definition';
+      for (const row of sec.torrents) {
+        const link = $('a.torrent-info-link', row);
+        const text = linkText(row);
+        const isRemux = text.includes('remux');
+        const isDisc = text.includes('m2ts');
+        if (!link) continue;
+        if (!isRemux && !isDisc) { if (H.dimOthers) row.classList.add('ptp-dim'); continue; }
+
+        row.classList.add('ptp-hl', isDisc ? 'ptp-hl--disc' : 'ptp-hl--remux');
+        const fileName = H.fileNameTemplate
+          .replace('{Title}', movieName).replace('{Year}', movieYear)
+          .replace('{Resolution}', isUHD ? H.uhdRes : H.hdRes)
+          .replace('{Type}', isDisc ? H.discType : H.remuxType)
+          .replace('{Group}', row.dataset.releasegroup || 'Unknown');
+        const copy = h('a.ptp-badge.ptp-badge--copy', { title: fileName }, 'Copy');
+        copy.addEventListener('click', (e) => {
+          e.preventDefault(); e.stopPropagation();
+          (navigator.clipboard?.writeText(fileName) || Promise.reject()).then(() => {
+            copy.textContent = 'Copied'; copy.classList.add('is-done');
+          }, () => { window.prompt('Copy The File Name:', fileName); });
+          setTimeout(() => { copy.textContent = 'Copy'; copy.classList.remove('is-done'); }, 1500);
+        });
+        link.after(h('span.ptp-hl-tools', {},
+          h('span.ptp-badge.ptp-badge--type', {}, `${isUHD ? '4K' : '1080P'} ${isDisc ? 'Disc' : 'Remux'}`), copy));
+      }
+    }
+  }
+
+  // Largest torrent in each section (full discs don't count)
+  if (CONFIG.markLargest) {
+    const UNITS = { b: 1, kib: 1024, mib: 1024 ** 2, gib: 1024 ** 3, tib: 1024 ** 4, kb: 1e3, mb: 1e6, gb: 1e9, tb: 1e12 };
+    const sizeOf = (row) => {
+      for (const td of row.cells) {
+        const m = td.textContent.trim().match(/^([\d.,]+)\s*([KMGT]i?B|B)$/i);
+        if (m) return { td, bytes: parseFloat(m[1].replace(/,/g, '')) * (UNITS[m[2].toLowerCase()] || 1) };
+      }
+      return null;
+    };
+    for (const sec of sections) {
+      const candidates = sec.torrents.filter((r) => !isFullDisc(r));
+      if (candidates.length < 2) continue;
+      let best = null;
+      for (const row of candidates) {
+        const s = sizeOf(row);
+        if (s && (!best || s.bytes > best.bytes)) best = { row, ...s };
+      }
+      if (!best) continue;
+      best.row.classList.add('ptp-largest');
+      best.td.classList.add('ptp-size');
+      best.td.title = 'Largest In ' + sec.sub;
+      const anchor = $('.ptp-hl-tools', best.row) || $('a.torrent-info-link', best.row);
+      anchor?.after(h('span.ptp-badge.ptp-badge--largest', {}, 'Largest'));
+    }
+  }
+
+  // Folding sections
+  const setFolded = (sec, folded) => {
+    sec.row.classList.toggle('is-folded', folded);
+    sec.rows.forEach((r) => r.classList.toggle('ptp-folded', folded));
+  };
+  for (const sec of sections) {
+    sec.row.classList.add('ptp-section');
+    sec.row.title = 'Click To Fold Or Unfold';
+    $('td', sec.row)?.append(h('span.ptp-section__count', {}, plural(sec.torrents.length, 'Torrent') + ' Hidden'));
+    sec.row.addEventListener('click', (e) => {
+      if (!e.target.closest('a')) setFolded(sec, !sec.row.classList.contains('is-folded'));
+    });
+  }
+  const findSection = (main, sub) => sections.find((s) => s.main === main && s.sub === sub);
+  for (const sec of sections) {
+    if (CONFIG.foldSDWhen1080p && sec.sub === 'Standard Definition'
+      && findSection(sec.main, 'High Definition')?.torrents.some((r) => /\b1080[pi]\b/.test(linkText(r)))) setFolded(sec, true);
+    if (CONFIG.foldHDWhenUHDBluray && sec.sub === 'High Definition'
+      && findSection(sec.main, 'Ultra High Definition')?.torrents.some((r) => /blu-?ray/.test(linkText(r)))) setFolded(sec, true);
+  }
+
+  // Reveal All / Close All
+  const torrentPairs = () => $$('tr.group_torrent_header', table)
+    .map((header) => ({ header, link: $('a.torrent-info-link', header), details: header.nextElementSibling }))
+    .filter((p) => p.link && p.details?.classList.contains('torrent_info_row'));
+  const button = (label, title, fn) => h('button', { type: 'button', title, onclick: (e) => { e.preventDefault(); e.stopPropagation(); fn(); } }, label);
+  const bar = h('span', { id: 'ptp-rca-bar' },
+    button('Reveal All', 'Expand Every Visible Torrent', () => torrentPairs().forEach(({ header, link, details }) => {
+      if (header.offsetParent && details.classList.contains('hidden')) link.click();
+    })),
+    button('Close All', 'Collapse Every Torrent', () => torrentPairs().forEach(({ details }) => details.classList.add('hidden'))));
+  const headCell = $('thead th', table);
+  if (headCell) headCell.append(bar); else table.before(bar);
+
+  /* ==========================================================================
+     8. Movie page panels from IMDb  (replaces iMDB Combined, cast photos,
+        Parents Guide and Technical Specs scripts; one request per movie)
+     ========================================================================== */
+  const ttId = ($('#imdb-title-link')?.href || $('a[href*="imdb.com/title/tt"]')?.href || '').match(/tt\d{7,9}/)?.[0];
+  const mainColumn = $('.main-column');
+  const sidebar = $('.sidebar');
+  const I = CONFIG.imdb;
+
+  // The site's cast table is turned into a photo grid straight away; photos arrive with IMDb data
+  const cast = I.castPhotos ? buildCast() : null;
+
+  // The site's ratings move into the Ratings & Parents Guide panel
+  if (I.parentsGuide) placeParentsGuide(h('div.ptp-note', {}, 'Loading Parents Guide…'));
+
+  if (ttId) {
+    if (typeof GM_registerMenuCommand === 'function') GM_registerMenuCommand('Refresh IMDb Data For This Movie', () => { GM_deleteValue(cacheKey()); location.reload(); });
+    if (cast) loadTmdbCast().then((people) => cast.addPhotos(people, 2)).catch((e) => console.info('[PTP Noir Suite] TMDB:', e.message));
+    loadImdb().then(renderImdb).catch((err) => {
+      console.warn('[PTP Noir Suite]', err);
+      if (!I.parentsGuide) return;
+      placeParentsGuide(h('div.ptp-note', {}, String(err.message || err),
+        h('button', { type: 'button', onclick: () => { GM_deleteValue(cacheKey()); location.reload(); } }, 'Retry')));
+    });
+  }
+
+  // TMDB has curated headshots; IMDb photos are the fallback (from PTP Add cast photos by Chameleon)
+  function getPage(url) {
+    return new Promise((resolve, reject) => GM_xmlhttpRequest({
+      method: 'GET', url, timeout: 15000,
+      onload: (r) => (r.status >= 200 && r.status < 300 ? resolve(r) : reject(new Error('TMDB HTTP ' + r.status))),
+      onerror: () => reject(new Error('Couldn’t Reach TMDB.')), ontimeout: () => reject(new Error('TMDB Took Too Long.')),
+    }));
+  }
+  async function loadTmdbCast() {
+    const key = 'tmdb1_' + ttId;
+    try {
+      const cached = JSON.parse(GM_getValue(key, 'null'));
+      if (cached && Date.now() - cached.at < I.cacheDays * 86400000) return cached.people;
+    } catch (e) {}
+    const r1 = await getPage(`https://www.themoviedb.org/redirect?external_source=imdb_id&external_id=${ttId}`);
+    const movieUrl = (r1.finalUrl || '').split(/[?#]/)[0];
+    if (!/themoviedb\.org\/(movie|tv)\/\d+/.test(movieUrl)) throw new Error('TMDB Doesn’t Know This Title.');
+    const r2 = await getPage(movieUrl.replace(/\/$/, '') + '/cast');
+    const doc = new DOMParser().parseFromString(r2.responseText, 'text/html');
+    const list = $('ol.people.credits', doc) || $('.credits', doc);
+    const people = $$(':scope > li', list || doc.createElement('ol')).map((li) => {
+      const name = ($('.info a', li) || $('p a', li) || $('a[href*="/person/"]:not(:has(img))', li))?.textContent.trim();
+      const pic = $('img', li);
+      const src = pic && (pic.getAttribute('src') || pic.getAttribute('data-src') || '').concat(' ', pic.getAttribute('srcset') || '');
+      const file = src?.match(/\/t\/p\/[^/]+\/([^/\s?#]+\.(?:jpe?g|png|webp))/i)?.[1];
+      return name ? { name, photo: file ? `https://media.themoviedb.org/t/p/w276_and_h350_face/${file}` : null, role: $('.character', li)?.textContent.trim() || '' } : null;
+    }).filter(Boolean);
+    GM_setValue(key, JSON.stringify({ at: Date.now(), people }));
+    return people;
+  }
+
+  function cacheKey() { return 'imdb4_' + ttId; }
+
+  function gql(query, variables) {
+    return new Promise((resolve, reject) => GM_xmlhttpRequest({
+      method: 'POST',
+      url: 'https://api.graphql.imdb.com/',
+      headers: { 'Content-Type': 'application/json', 'x-imdb-client-name': 'imdb-web-next-localized' },
+      data: JSON.stringify({ query, variables }),
+      timeout: 15000,
+      onload: (r) => {
+        try {
+          const json = JSON.parse(r.responseText);
+          if (json.data) resolve(json.data);
+          else reject(new Error(`IMDb Didn’t Return Data (HTTP ${r.status}).`));
+        } catch (e) { reject(new Error(`IMDb Sent Something Unexpected (HTTP ${r.status}).`)); }
+      },
+      onerror: () => reject(new Error('Couldn’t Reach IMDb.')),
+      ontimeout: () => reject(new Error('IMDb Took Too Long To Answer.')),
+    }));
+  }
+
+  async function loadImdb() {
+    try {
+      const cached = JSON.parse(GM_getValue(cacheKey(), 'null'));
+      if (cached && Date.now() - cached.at < I.cacheDays * 86400000) return cached.title;
+    } catch (e) {}
+
+    const { title } = await gql(`query PTPNoir($id: ID!) {
+      title(id: $id) {
+        certificate { rating }
+        certificates(first: 80) { edges { node { rating country { id } } } }
+        parentsGuide {
+          categories { category { id text } severity { text votedFor } totalSeverityVotes }
+          guideItems(first: 200) { edges { node { category { id } text { plaidHtml } isSpoiler } } }
+        }
+        technicalSpecifications {
+          soundMixes { items { text } } aspectRatios { items { aspectRatio } } colorations { items { text } }
+          cameras { items { camera } } laboratories { items { laboratory } } negativeFormats { items { negativeFormat } }
+          processes { items { process } } printedFormats { items { printedFormat } } filmLengths { items { filmLength } }
+        }
+        credits(first: 250, filter: { categories: ["actor", "actress"] }) {
+          edges { node { name { id nameText { text } primaryImage { url width height } } ... on Cast { characters { name } } } }
+        }
+        soundtrack(first: 40) { edges { node { text comments { markdown } } } }
+        alternateVersions(first: 50) { edges { node { text { plainText } } } }
+        keywords(first: 60) { edges { node { keyword { text { text } } interestScore { usersInterested } } } }
+        moreLikeThisTitles(first: 12) { edges { node { id titleText { text } releaseYear { year } primaryImage { url } ratingsSummary { aggregateRating } } } }
+        productionBudget { budget { amount currency } }
+        worldwideGross: rankedLifetimeGross(boxOfficeArea: WORLDWIDE) { total { amount currency } rank }
+        domesticGross: rankedLifetimeGross(boxOfficeArea: DOMESTIC) { total { amount currency } rank }
+        openingWeekendGross(boxOfficeArea: DOMESTIC) { gross { total { amount currency } } theaterCount weekendEndDate }
+        prestigiousAwardSummary { wins nominations award { text } }
+        awardWins: awardNominations(first: 100, filter: { wins: WINS_ONLY }) { total edges { node { award { text year event { text } } category { text } } } }
+        awardAll: awardNominations(first: 1) { total }
+      }
+    }`, { id: ttId });
+    if (!title) throw new Error('IMDb Has No Data For This Title.');
+
+    // Soundtrack credits refer to people by id ("Performed by [link=nm0000123]"); look up their names
+    const ids = [...new Set((title.soundtrack?.edges || []).flatMap((e) => (e.node.comments || []).flatMap((c) => c.markdown.match(/nm\d+/g) || [])))];
+    title.names = {};
+    if (ids.length) {
+      try {
+        const { names } = await gql('query PTPNoirNames($ids: [ID!]!) { names(ids: $ids) { id nameText { text } } }', { ids: ids.slice(0, 100) });
+        for (const n of names || []) if (n) title.names[n.id] = n.nameText?.text;
+      } catch (e) { /* Names are a nice-to-have */ }
+    }
+    GM_setValue(cacheKey(), JSON.stringify({ at: Date.now(), title }));
+    return title;
+  }
+
+  function renderImdb(title) {
+    if (I.parentsGuide) renderParentsGuide(title);
+    if (cast) cast.addPhotos((title.credits?.edges || []).map((e) => e.node).filter((n) => n?.name).map((n) => ({
+      name: n.name.nameText?.text, photo: imdbHeadshot(n.name.primaryImage), link: `https://www.imdb.com/name/${n.name.id}/`,
+      role: (n.characters || []).map((c) => c.name).join(' / '),
+    })), 1);
+
+    // Right rail, under Movie Info
+    let railAnchor = $('#imdb-cert-info') || $('#movieinfo');
+    const toRail = (box) => { if (!box || !sidebar) return; if (railAnchor) railAnchor.after(box); else sidebar.append(box); railAnchor = box; };
+    if (I.techSpecs) toRail(techSpecsPanel(title.technicalSpecifications));
+    if (I.boxOffice) toRail(boxOfficePanel(title));
+    if (I.awards) toRail(awardsPanel(title));
+    if (I.keywords) toRail(keywordsPanel(title.keywords?.edges || []));
+
+    // Main column, after the cast
+    let mainAnchor = cast?.box || $('#synopsis-and-trailer');
+    const toMain = (box) => { if (!box || !mainColumn) return; if (mainAnchor) mainAnchor.after(box); else mainColumn.append(box); mainAnchor = box; };
+    if (I.alternateVersions) toMain(alternateVersionsPanel(title.alternateVersions?.edges || []));
+    if (I.soundtrack) toMain(soundtrackPanel(title.soundtrack?.edges || [], title.names || {}));
+    if (I.moreLikeThis) toMain(moreLikeThisPanel(title.moreLikeThisTitles?.edges || []));
+  }
+
+  /* ---- Ratings & Parents Guide --------------------------------------------- */
+  function placeParentsGuide(content) {
+    let box = $('#ptp-parents-guide');
+    if (box && !box.dataset.ptpNoir) return null; // Another script owns it
+    if (!box) {
+      const ratings = $('#movie-ratings-table');
+      const p = panel('ptp-parents-guide', ratings ? 'Ratings & Parents Guide' : 'Parents Guide');
+      box = p.box;
+      box.dataset.ptpNoir = '1';
+      if (ratings) {
+        const oldPanel = ratings.closest('.panel');
+        p.body.append(h('div.ptp-rg-ratings', {}, ratings));
+        oldPanel?.remove();
+      }
+      p.body.append(h('div.ptp-pg-content'));
+      const synopsis = $('#synopsis-and-trailer');
+      if (synopsis) synopsis.before(box); else mainColumn?.append(box);
+    }
+    $('.panel__body > .pg-items', box)?.remove();
+    $('.ptp-pg-content', box).replaceChildren(content);
+    return box;
+  }
+
+  function renderParentsGuide(title) {
+    const pg = title.parentsGuide;
+    const SEV = { None: ['#8fb59a', 0], Mild: ['#c8b56a', 1], Moderate: ['#d0915c', 2], Severe: ['#c9776f', 3] };
+    const ORDER = ['NUDITY', 'VIOLENCE', 'PROFANITY', 'ALCOHOL', 'FRIGHTENING'];
+    const SHORT = { NUDITY: 'Nudity', VIOLENCE: 'Violence', PROFANITY: 'Profanity', ALCOHOL: 'Substances', FRIGHTENING: 'Frightening' };
+    const cats = (pg?.categories || []).filter((c) => c?.category?.id)
+      .sort((a, b) => ORDER.indexOf(a.category.id) - ORDER.indexOf(b.category.id));
+    if (!cats.length) { placeParentsGuide(h('div.ptp-note', {}, 'No Parents Guide On IMDb For This Title Yet.')); return; }
+
+    const items = {};
+    for (const e of pg.guideItems?.edges || []) {
+      const n = e?.node;
+      if (n?.category?.id && n.text?.plaidHtml) (items[n.category.id] = items[n.category.id] || []).push({ html: n.text.plaidHtml, spoiler: !!n.isSpoiler });
+    }
+
+    const drawer = h('ul.pg-items', { hidden: true });
+    let openCard = null;
+    let worst = null;
+    const cards = cats.map((c) => {
+      const level = c.severity?.text || null;
+      const [color, rank] = SEV[level] || [C.faint, -1];
+      if (level && (!worst || rank > SEV[worst][1])) worst = level;
+      const total = c.totalSeverityVotes || 0;
+      const pct = total ? Math.round(((c.severity?.votedFor || 0) / total) * 100) : 0;
+      const notes = (items[c.category.id] || []).sort((a, b) => a.spoiler - b.spoiler);
+
+      const card = h('div.pg-cat', {
+        title: `${c.category.text} — ${total ? `${level}: ${pct}% Of ${plural(total, 'Vote')}` : 'No Votes Yet'}`
+          + (notes.length ? `\nClick For ${plural(notes.length, 'Note')}` : ''),
+      },
+      h('div.pg-cat-head', {}, h('span.pg-cat-label', {}, SHORT[c.category.id] || c.category.text), notes.length ? h('span.pg-count', {}, notes.length) : null),
+      h('div.pg-cat-foot', {}, h('span.pg-sev', {}, level || 'N/A'), h('div.pg-bar', {}, h('i', { style: `width:${pct}%` }))));
+      card.style.setProperty('--sev', color);
+
+      if (notes.length) {
+        card.classList.add('has-notes');
+        card.addEventListener('click', () => {
+          if (openCard === card) { drawer.hidden = true; card.classList.remove('is-open'); openCard = null; return; }
+          openCard?.classList.remove('is-open');
+          openCard = card;
+          card.classList.add('is-open');
+          drawer.replaceChildren(...notes.map((n) => {
+            const li = h('li');
+            li.innerHTML = sanitize(n.html);
+            if (n.spoiler) { li.classList.add('is-spoiler'); li.title = 'Spoiler: Click To Reveal'; li.addEventListener('click', () => li.classList.toggle('is-revealed')); }
+            return li;
+          }));
+          drawer.style.setProperty('--sev', color);
+          drawer.hidden = false;
+        });
+      }
+      return card;
+    });
+
+    const box = placeParentsGuide(h('div', { style: 'display:contents' }, cards));
+    if (!box) return;
+    $('.panel__body', box).append(drawer);
+    const right = $('.ptp-panel-right', box);
+    const cert = preferredCert(title);
+    right.replaceChildren(
+      cert ? chip(cert, { title: 'Age Rating' }) : '',
+      worst ? chip('Overall: ' + worst, { style: `border-color:${SEV[worst][0]};color:${SEV[worst][0]}` }) : '',
+      chip('Full Guide', { href: `https://www.imdb.com/title/${ttId}/parentalguide/` }));
+  }
+
+  function preferredCert(title) {
+    const byCountry = {};
+    for (const e of title.certificates?.edges || []) {
+      const c = e?.node?.country?.id;
+      if (c && e.node.rating && !byCountry[c]) byCountry[c] = e.node.rating;
+    }
+    const c = I.certCountries.find((x) => byCountry[x]);
+    return c ? `${c} ${byCountry[c]}` : title.certificate?.rating || null;
+  }
+
+  /* ---- Cast photos  (from PTP Add cast photos by Chameleon) ----------------- */
+  function buildCast() {
+    const siteTable = $('td.movie-page__actor-column')?.closest('table');
+    $$('.castRow').map((r) => r.closest('.panel')).forEach((p) => p?.remove()); // The old cast photos script
+
+    const people = siteTable
+      ? $$('tr', siteTable).map((tr) => {
+          const td = $('td.movie-page__actor-column', tr);
+          return td ? { name: td.textContent.trim(), link: $('a', td)?.href || null, role: td.nextElementSibling?.textContent.trim() || '' } : null;
+        }).filter(Boolean)
+      : [];
+
+    const p = panel('ptp-cast', 'Cast');
+    if (ttId) p.right.append(chip('Full Cast On IMDb', { href: `https://www.imdb.com/title/${ttId}/fullcredits` }));
+    const more = h('button.ptp-cast-more', { type: 'button' });
+    more.addEventListener('click', () => { p.box.classList.toggle('is-expanded'); label(); });
+    p.box.append(more);
+
+    const cards = [];
+    const byKey = new Map();
+    const addCard = (person) => {
+      const photo = img(null, person.name, 300);
+      const card = h('div.ptp-person', {},
+        h(person.link ? 'a.ptp-person__photo' : 'span.ptp-person__photo', { href: person.link }, photo),
+        h(person.link ? 'a.ptp-person__name' : 'span.ptp-person__name', { href: person.link, title: person.name }, person.name),
+        h('span.ptp-person__role', { title: person.role }, person.role));
+      card.photo = photo;
+      card.sources = {};   // rank → URL; 2 = TMDB, 1 = IMDb
+      card.showBest = () => {
+        const rank = Math.max(0, ...Object.keys(card.sources).map(Number));
+        if (!rank || card.shown === rank) return;
+        card.shown = rank;
+        photo.classList.remove('is-placeholder');
+        photo.src = card.sources[rank];
+      };
+      // If a photo fails, fall back to the next source (img() already showed the placeholder)
+      photo.addEventListener('error', () => { delete card.sources[card.shown]; card.shown = 0; card.showBest(); });
+      p.body.append(card);
+      cards.push(card);
+      nameKeys(person.name).forEach((k) => byKey.has(k) || byKey.set(k, card));
+      return card;
+    };
+    people.forEach(addCard);
+
+    // Main cast: the first row(s), in billing order. Everyone else sits behind the Supporting Cast bar.
+    let mainCount = 0;
+    const label = () => {
+      const extra = cards.length - mainCount;
+      more.textContent = p.box.classList.contains('is-expanded') ? 'Hide Supporting Cast' : `Supporting Cast (${extra})`;
+    };
+    const fold = () => {
+      const cols = getComputedStyle(p.body).gridTemplateColumns.split(' ').length || 1;
+      mainCount = cols * I.castMainRows;
+      cards.forEach((c, i) => c.classList.toggle('is-extra', i >= mainCount));
+      more.classList.toggle('ptp-hidden', cards.length <= mainCount);
+      label();
+    };
+
+    if (siteTable) { siteTable.before(p.box); siteTable.classList.add('ptp-hidden'); }
+    else ($('#synopsis-and-trailer') || mainColumn?.lastElementChild)?.after(p.box);
+    if (!people.length && !ttId) { p.box.remove(); return null; }
+    if (!people.length) p.box.classList.add('ptp-hidden'); // Waits for IMDb's cast
+    requestAnimationFrame(fold);
+    onResize(fold);
+
+    return {
+      box: p.box,
+      // list: [{ name, photo, link, role }]. The best-ranked photo wins: TMDB (2) over IMDb (1).
+      addPhotos(list, rank) {
+        for (const person of list) {
+          let card = nameKeys(person.name).map((k) => byKey.get(k)).find(Boolean);
+          if (!card && !people.length && rank === 1) card = addCard(person); // The site lists no cast: use IMDb's
+          if (!card || !person.photo || card.sources[rank]) continue;
+          card.sources[rank] = person.photo;
+          card.showBest();
+        }
+        if (!cards.length) { p.box.remove(); return; }
+        p.box.classList.remove('ptp-hidden');
+        fold();
+      },
+    };
+  }
+
+  /* ---- Right rail panels ------------------------------------------------------ */
+  function techSpecsPanel(ts) {
+    if (!ts || $('#imdb-tech-info')) return null;
+    const rows = [
+      ['Sound Mix', ts.soundMixes, 'text'], ['Aspect Ratio', ts.aspectRatios, 'aspectRatio'], ['Color', ts.colorations, 'text'],
+      ['Camera', ts.cameras, 'camera'], ['Laboratory', ts.laboratories, 'laboratory'], ['Negative Format', ts.negativeFormats, 'negativeFormat'],
+      ['Cinematographic Process', ts.processes, 'process'], ['Printed Film Format', ts.printedFormats, 'printedFormat'], ['Film Length', ts.filmLengths, 'filmLength'],
+    ].map(([label, group, field]) => [label, (group?.items || []).map((i) => i[field]).filter(Boolean)]).filter(([, v]) => v.length);
+    if (!rows.length) return null;
+    const p = panel('imdb-tech-info', 'Technical Specs', { collapsible: true });
+    p.body.classList.add('ptp-kv');
+    rows.forEach(([label, vals]) => p.body.append(h('div', {}, h('strong', {}, label + ': '), vals.join(', '))));
+    return p.box;
+  }
+
+  const money = (m) => m?.amount ? new Intl.NumberFormat('en-US', { style: 'currency', currency: m.currency || 'USD', maximumFractionDigits: 0 }).format(m.amount) : null;
+
+  function boxOfficePanel(t) {
+    const rows = [
+      ['Budget', money(t.productionBudget?.budget)],
+      ['Opening Weekend (US)', money(t.openingWeekendGross?.gross?.total),
+        t.openingWeekendGross?.theaterCount ? plural(t.openingWeekendGross.theaterCount, 'Theater') : null],
+      ['Domestic Gross', money(t.domesticGross?.total), t.domesticGross?.rank ? '#' + t.domesticGross.rank.toLocaleString() : null],
+      ['Worldwide Gross', money(t.worldwideGross?.total), t.worldwideGross?.rank ? '#' + t.worldwideGross.rank.toLocaleString() : null],
+    ].filter((r) => r[1]);
+    if (!rows.length) return null;
+    const p = panel('ptp-box-office', 'Box Office', { collapsible: true });
+    p.body.classList.add('ptp-kv');
+    rows.forEach(([label, value, extra]) => p.body.append(h('div', {}, h('strong', {}, label + ': '), value, extra ? h('span.ptp-rank', {}, extra) : null)));
+    return p.box;
+  }
+
+  function awardsPanel(t) {
+    const all = t.awardAll?.total || 0;
+    const wins = t.awardWins?.total || 0;
+    const top = t.prestigiousAwardSummary;
+    if (!all && !top) return null;
+    const p = panel('ptp-awards', 'Awards', { collapsible: true });
+    p.right.append(chip('IMDb', { href: `https://www.imdb.com/title/${ttId}/awards/` }));
+    const stat = (n, label, cls) => h('div', { className: cls || '' }, h('b', {}, n.toLocaleString()), h('span', {}, label));
+    p.body.append(h('div.ptp-award-sum', {},
+      top ? stat(top.wins, `${top.award?.text || 'Oscar'} ${top.wins === 1 ? 'Win' : 'Wins'}`, 'is-oscar') : null,
+      top ? stat(top.nominations, `${top.award?.text || 'Oscar'} ${top.nominations === 1 ? 'Nom.' : 'Noms.'}`, 'is-oscar') : null,
+      stat(wins, wins === 1 ? 'Win' : 'Wins'),
+      stat(Math.max(all - wins, 0), 'Nominations')));
+
+    const list = (t.awardWins?.edges || []).map((e) => e.node)
+      .sort((a, b) => (b.award?.year || 0) - (a.award?.year || 0));
+    if (list.length) {
+      const SHOWN = 6;
+      p.body.append(h('ul', {}, list.map((n, i) => h('li', { className: i >= SHOWN ? 'is-extra' : '' },
+        h('b', {}, n.award?.event?.text || n.award?.text || 'Award'), ` ${n.award?.year || ''} · `, n.category?.text || n.award?.text || ''))));
+      if (list.length > SHOWN) {
+        const more = chip(`All ${list.length} Wins`, { className: 'ptp-chip ptp-chip--link' });
+        more.addEventListener('click', () => { const x = p.box.classList.toggle('is-expanded'); more.textContent = x ? 'Fewer' : `All ${list.length} Wins`; });
+        p.right.prepend(more);
+      }
+    }
+    return p.box;
+  }
+
+  function keywordsPanel(edges) {
+    const words = edges.map((e) => e.node).filter((n) => n?.keyword?.text?.text)
+      .sort((a, b) => (b.interestScore?.usersInterested || 0) - (a.interestScore?.usersInterested || 0));
+    if (!words.length) return null;
+    const SHOWN = 16;
+    const p = panel('ptp-keywords', 'Keywords', { collapsible: true, open: false });
+    words.forEach((n, i) => {
+      const text = n.keyword.text.text;
+      p.body.append(h('a', { href: `https://www.imdb.com/search/keyword/?keywords=${encodeURIComponent(text.toLowerCase().replace(/\s+/g, '-'))}`,
+        target: '_blank', rel: 'noopener', className: i >= SHOWN ? 'is-extra' : '' }, text));
+    });
+    if (words.length > SHOWN) {
+      const more = chip(`All ${words.length}`, { className: 'ptp-chip ptp-chip--link' });
+      more.addEventListener('click', () => { const x = p.box.classList.toggle('is-expanded'); more.textContent = x ? 'Fewer' : `All ${words.length}`; });
+      p.right.append(more);
+    }
+    return p.box;
+  }
+
+  /* ---- Main column panels ----------------------------------------------------- */
+  function alternateVersionsPanel(edges) {
+    const list = edges.map((e) => e.node?.text?.plainText?.trim()).filter(Boolean);
+    if (!list.length) return null;
+    const p = panel('ptp-alt-versions', `Alternate Versions (${list.length})`, { collapsible: true, open: false });
+    p.body.append(h('ul', {}, list.map((t) => h('li', {}, t))));
+    return p.box;
+  }
+
+  function soundtrackPanel(edges, names) {
+    const songs = edges.map((e) => e.node).filter((n) => n?.text);
+    if (!songs.length) return null;
+    const movie = ($('.page__title')?.textContent || '').split(/[([]/)[0].trim();
+    const p = panel('ptp-soundtrack', `Soundtrack (${songs.length})`, { collapsible: true, open: false });
+    p.right.append(chip('YouTube', { href: `https://www.youtube.com/results?search_query=${encodeURIComponent(movie + ' soundtrack')}` }),
+      chip('IMDb', { href: `https://www.imdb.com/title/${ttId}/soundtrack/` }));
+
+    // "Performed by [link=nm0000123]" → linked name
+    const credit = (markdown) => {
+      const out = [];
+      let last = 0;
+      for (const m of markdown.matchAll(/\[link=(nm\d+|tt\d+|ch\d+)\]/g)) {
+        out.push(markdown.slice(last, m.index).replace(/[*_]/g, ''));
+        const name = names[m[1]];
+        out.push(m[1].startsWith('nm') && name ? h('a', { href: `https://www.imdb.com/name/${m[1]}/`, target: '_blank', rel: 'noopener' }, name) : '');
+        last = m.index + m[0].length;
+      }
+      out.push(markdown.slice(last).replace(/[*_]/g, ''));
+      return out;
+    };
+    songs.forEach((s) => {
+      const q = encodeURIComponent(`${s.text} ${movie}`);
+      p.body.append(h('div.ptp-song', {},
+        h('div.ptp-song__title', {}, h('a', { href: `https://www.youtube.com/results?search_query=${q}`, target: '_blank', rel: 'noopener', title: 'Search On YouTube' }, s.text)),
+        (s.comments || []).map((c) => h('div.ptp-song__credits', {}, credit(c.markdown)))));
+    });
+    return p.box;
+  }
+
+  function moreLikeThisPanel(edges) {
+    const movies = edges.map((e) => e.node).filter((n) => n?.titleText?.text);
+    if (!movies.length) return null;
+    const p = panel('ptp-more-like-this', 'More Like This', { collapsible: true });
+    movies.forEach((m) => {
+      const rating = m.ratingsSummary?.aggregateRating;
+      p.body.append(h('a', { href: `torrents.php?imdb=${m.id}`, title: `Find ${m.titleText.text} On PTP` },
+        h('div.ptp-poster', {}, img(m.primaryImage?.url, m.titleText.text, 220, POSTER_PLACEHOLDER)),
+        h('span.ptp-mlt__title', {}, m.titleText.text),
+        h('span.ptp-mlt__meta', {}, [m.releaseYear?.year, rating ? `★ ${rating.toFixed(1)}` : null].filter(Boolean).join(' · '))));
+    });
+    return p.box;
+  }
+  }
+
+  const boot = () => {
+    try { main(); } catch (e) { console.warn('[PTP Noir Suite]', e); }
+    requestAnimationFrame(() => document.documentElement.classList.remove('ptp-boot'));
+  };
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', boot, { once: true });
+  else boot();
+})();
