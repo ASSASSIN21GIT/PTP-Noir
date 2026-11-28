@@ -1,121 +1,39 @@
-<p align="center">
-  <img src="assets/banner.svg" alt="PTP Noir" width="100%">
-</p>
+<p align="center"><img src="assets/banner.svg" alt="PTP Noir" width="100%"></p>
+
+<p align="center">A dark theme for PassThePopcorn, and a userscript that finishes the job.</p>
 
 <p align="center">
-  <b>Lights down, brass up.</b><br>
-  A dark, quiet theme for PassThePopcorn, and a companion userscript that finishes the job.
+  <a href="#install"><b>Install</b></a> &nbsp;·&nbsp; <a href="#whats-in-it"><b>What's In It</b></a> &nbsp;·&nbsp; <a href="#customize"><b>Customize</b></a>
 </p>
 
-<p align="center">
-  <a href="#install">Install</a> ·
-  <a href="#the-theme">The Theme</a> ·
-  <a href="#the-suite">The Suite</a> ·
-  <a href="#customize-noir">Customize Noir</a>
-</p>
-
----
-
-## What's Inside
-
-| File | What It Is |
-| --- | --- |
-| `PTP Noir Theme.css` | The stylesheet. Near-black panels, silver text, one brass accent, Inter throughout. Works on its own. |
-| `PTP Noir Suite.user.js` | The Tampermonkey userscript. Rebuilds search, enriches the torrent list and brings IMDb onto movie pages. Made for the theme. |
-
-Use the theme alone if you only want the look. Add the suite for everything else.
+<p align="center"><img src="assets/customize-search.png" alt="Customize Noir" width="88%"></p>
 
 ## Install
 
-**The Theme**
+**Theme:** In your PTP settings, choose an external stylesheet and paste:
 
-1. Open your PTP settings and switch the stylesheet to an external one.
-2. Paste this address, which serves the theme straight from this repo:
-   ```
-   https://cdn.jsdelivr.net/gh/ASSASSIN21GIT/PTP-Noir@main/PTP%20Noir%20Theme.css
-   ```
-3. Save. Every page picks it up straight away. New versions reach you within a day of being pushed here.
+```
+https://cdn.jsdelivr.net/gh/ASSASSIN21GIT/PTP-Noir@main/PTP%20Noir%20Theme.css
+```
 
-**The Suite**
+**Suite:** With [Tampermonkey](https://www.tampermonkey.net/) installed, open [`PTP Noir Suite.user.js`](PTP%20Noir%20Suite.user.js) and click **Raw**.
 
-1. Install [Tampermonkey](https://www.tampermonkey.net/) if you don't have it.
-2. Open [`PTP Noir Suite.user.js`](PTP%20Noir%20Suite.user.js) and click **Raw**. Tampermonkey offers to install it.
-3. Turn off any of the scripts listed under [Replaces](#replaces) so nothing shows twice.
+## What's In It
 
-Your choices live in Tampermonkey, so updating the script never resets them.
+| Area | What You Get |
+| --- | --- |
+| **Search** | One header field for movies, people, collections, requests, forums, log and users. |
+| **Torrent List** | Readable tags, a Time column, highlighted Remux and discs, subtitle languages. |
+| **Movie Pages** | Parents Guide, cast photos, specs, box office and awards, all from IMDb. |
+| **Everywhere** | Slide-to-fold boxes, a Coming Soon panel, still frames for animated avatars. |
 
-## The Theme
+## Customize
 
-One idea, applied everywhere: the page goes dark and gets out of the way, and brass marks the one thing that matters on each row, link or button.
+Open **Customize Noir** from the sliders button beside the settings gear on PTP, or from the Tampermonkey menu. Every choice comes with a picture, and your picks survive updates.
 
-- **Panels, tables and posts** sit on the page as soft, see-through layers with hairline edges, not boxes.
-- **Posters** stay slightly muted until you hover, so the page doesn't shout.
-- **Dropdowns, radios and checkboxes** are drawn by the theme, not the browser, including the select menus in Chrome.
-- **Every size, colour and corner** is a variable at the top of the file, if you'd like to tune it by hand.
+<details>
+<summary><b>Scripts this replaces</b></summary>
 
-## The Suite
+PTP Torrent Table Helpers · Blu-ray Highlighter · PTP Improved Tags · PTP Subtitle Tags · Time Column · Cast Photos · iMDB Combined Script · Parents Guide from PTP Suite · IMDb Technical Info
+</details>
 
-**Search**
-- One header field with a scope menu: Movies, People, Collections, Requests, Forums, Log and Users.
-- Search-first filters on Movies and Collections, with everything else tucked into a drawer.
-- A request search with labelled rows and toggle chips instead of checkbox walls.
-
-**Torrent List**
-- Colour-coded tags for source, HDR and Dolby Vision, audio, Remux, scene, release group and freeleech, as coloured text, coloured pills or plain.
-- A Time column, with recent uploads and the latest one marked.
-- Remux and full-disc rows highlighted, with Copy File Name.
-- The largest torrent in each section marked, and lower qualities folded when a better one exists.
-- Subtitle languages pulled out of MediaInfo and BDInfo boxes.
-
-**Movie Pages, From IMDb**
-- Ratings & Parents Guide, with severity bars and notes you can open.
-- Cast photos in billing order, with Supporting Cast behind a fold.
-- Technical Specs, Box Office, Awards, Alternate Versions, Soundtrack, Keywords and More Like This.
-
-**Everywhere**
-- One Show / Hide chevron for every box on the site, with a short slide instead of a jump.
-- New movies this week, plus digital and physical releases, in a Coming Soon panel on the home page.
-- Optional still frames for animated forum avatars and signatures. Hover over one to play it.
-- Back to top, the film-frame tab icon, and side cards that line up with the posters beside them.
-- Pages load without rearranging themselves: the parts the suite rebuilds appear once they're ready.
-
-## Customize Noir
-
-Everything above can be switched and styled from one panel, with a picture of every choice. Open it from **More → Customize Noir** on PTP, or from the Tampermonkey menu.
-
-<table>
-  <tr>
-    <td width="50%"><img src="assets/customize-appearance.png" alt="Appearance: posters, spacing, corners and text size"></td>
-    <td width="50%"><img src="assets/customize-search.png" alt="Search: header, links, movie and request search layouts"></td>
-  </tr>
-  <tr>
-    <td align="center"><sub><b>Appearance</b> · Posters, Spacing, Corners, Text Size</sub></td>
-    <td align="center"><sub><b>Search</b> · Four header layouts, three link spacings, every search form</sub></td>
-  </tr>
-  <tr>
-    <td width="50%"><img src="assets/customize-movie-pages.png" alt="Movie Pages: tag style, torrent list and IMDb panels"></td>
-    <td width="50%"><img src="assets/customize-home-extras.png" alt="Home & Extras: Coming Soon panel, extras and forums"></td>
-  </tr>
-  <tr>
-    <td align="center"><sub><b>Movie Pages</b> · Tag Style, Torrent List, IMDb Panels</sub></td>
-    <td align="center"><sub><b>Home & Extras</b> · Coming Soon, Extras, Forums</sub></td>
-  </tr>
-</table>
-
-Prefer editing by hand? The `CONFIG` block at the top of the script covers the same ground and more, like renaming or recolouring individual tags. Whatever you pick in the panel wins over it.
-
-## Replaces
-
-The suite covers what these do. Turn them off when you install it:
-
-- PTP Torrent Table Helpers and Blu-ray Highlighter
-- PTP Improved Tags
-- PTP Subtitle Tags in BDInfo and MediaInfo boxes
-- PTP - Add Time Column and Highlight Recent Torrents
-- PTP Add cast photos
-- PTP - iMDB Combined Script
-- The Parents Guide part of PTP Suite (All-in-One), and Get Technical Information from IMDb
-
----
-
-<p align="center"><sub>Made by ASSASSIN21 · Noir is a look, not a fork: PTP stays PTP underneath.</sub></p>
