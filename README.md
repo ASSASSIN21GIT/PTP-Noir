@@ -11,8 +11,7 @@
   <a href="#install">Install</a> ·
   <a href="#the-theme">The Theme</a> ·
   <a href="#the-suite">The Suite</a> ·
-  <a href="#customize-noir">Customize Noir</a> ·
-  <a href="#credits">Credits</a>
+  <a href="#customize-noir">Customize Noir</a>
 </p>
 
 ---
@@ -31,11 +30,11 @@ Use the theme alone if you only want the look. Add the suite for everything else
 **The Theme**
 
 1. Open your PTP settings and switch the stylesheet to an external one.
-2. Paste the hosted address:
+2. Paste this address, which serves the theme straight from this repo:
    ```
-   https://ptp-noir.vercel.app/PTP%20Noir%20Theme.css
+   https://cdn.jsdelivr.net/gh/ASSASSIN21GIT/PTP-Noir@main/PTP%20Noir%20Theme.css
    ```
-3. Save. Every page picks it up straight away.
+3. Save. Every page picks it up straight away. New versions reach you within a day of being pushed here.
 
 **The Suite**
 
@@ -116,24 +115,6 @@ The suite covers what these do. Turn them off when you install it:
 - PTP Add cast photos
 - PTP - iMDB Combined Script
 - The Parents Guide part of PTP Suite (All-in-One), and Get Technical Information from IMDb
-
-## Credits
-
-The suite stands on the shoulders of these scripts and their authors. Links go to their PTP threads and profiles.
-
-| Script | Author |
-| --- | --- |
-| [Cast Photos](https://passthepopcorn.me/forums.php?action=viewthread&threadid=33013) | [Chameleon](https://passthepopcorn.me/user.php?id=63066) |
-| [Combined iMDB](https://passthepopcorn.me/forums.php?action=viewthread&threadid=44361) | [Audionut](https://passthepopcorn.me/user.php?id=86843) |
-| [Coming Soon](https://passthepopcorn.me/forums.php?action=viewthread&threadid=39968) | [bluecarpet](https://passthepopcorn.me/user.php?id=117626) |
-| [IMDB GraphQL API](https://passthepopcorn.me/forums.php?action=viewthread&threadid=44185) | [hyperstupid](https://passthepopcorn.me/user.php?id=127915) |
-| [IMDb Technical Info](https://passthepopcorn.me/forums.php?action=viewthread&threadid=39622) | [astonmartin34](https://passthepopcorn.me/user.php?id=111982) |
-| [PTP Improved Tags](https://passthepopcorn.me/forums.php?action=viewthread&threadid=44070) | [jmxd](https://passthepopcorn.me/user.php?id=89094) |
-| [PTP Sideways](https://passthepopcorn.me/forums.php?action=viewthread&threadid=47425) | [Prism16](https://passthepopcorn.me/user.php?id=121309) |
-| [PTP Subtitle Tags](https://passthepopcorn.me/forums.php?action=viewthread&threadid=39088&postid=1887953#post1887953) | [SB100](https://passthepopcorn.me/user.php?id=123855) |
-| [Time Column](https://passthepopcorn.me/forums.php?action=viewthread&threadid=38189) | [mcnellis](https://passthepopcorn.me/user.php?id=22759) |
-
-IMDb data comes from IMDb's public GraphQL API. Release dates come from dvdsreleasedates.com. Neither is affiliated with this project, and neither is PassThePopcorn.
 
 ---
 
