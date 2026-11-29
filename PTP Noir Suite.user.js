@@ -2478,6 +2478,34 @@
         complete: () => { btn.disabled = false; } });
     }
     const QUAL = [['Sd', 'SD'], ['Hd', 'HD'], ['Uhd', 'UHD']];
+    // What is actually on offer in each quality: resolution plus source (WEB, Blu-ray, Remux, Disc …), read from every torrent's name
+    const QNAME = { 'Standard Definition': 'Sd', 'High Definition': 'Hd', 'Ultra High Definition': 'Uhd' };
+    const tmp = document.createElement('div');
+    function offer(m) {
+      const out = { Sd: [], Hd: [], Uhd: [] };
+      for (const g of m.GroupingQualities || []) {
+        const key = QNAME[g.QualityName] || (/ultra/i.test(g.QualityName) ? 'Uhd' : /high/i.test(g.QualityName) ? 'Hd' : /standard/i.test(g.QualityName) ? 'Sd' : null);
+        if (!key) continue;
+        for (const t of g.Torrents || []) {
+          tmp.innerHTML = t.Title || '';
+          const text = ($('a.torrent-info-link', tmp) || tmp).textContent;
+          const parts = text.split('/').map((x) => x.trim()).filter(Boolean);
+          const low = parts.map((x) => x.toLowerCase());
+          const res = parts.find((x) => /^\d{3,4}[pi]$|^(PAL|NTSC)$/i.test(x)) || '';
+          const disc = low.some((x) => /^(m2ts|iso|vob ifo|bd25|bd50|bd66|bd100|dvd5|dvd9)$/.test(x));
+          const remux = low.some((x) => x.includes('remux'));
+          const srcRaw = parts.find((x) => /^(WEB|Blu-ray|HD-DVD|DVD|HDTV|TV|VHS|Laserdisc)$/i.test(x)) || '';
+          const src = remux ? 'Remux' : disc ? (/dvd/i.test(srcRaw) ? 'DVD Disc' : 'Disc') : srcRaw.replace(/^Blu-ray$/i, 'Blu-ray');
+          const label = [res, src].filter(Boolean).join(' ');
+          if (label && !out[key].includes(label)) out[key].push(label);
+        }
+      }
+      const order = (x) => { const r = parseInt(x, 10) || (/PAL|NTSC/i.test(x) ? 576 : 0); return r * 10 + (/remux/i.test(x) ? 3 : /disc/i.test(x) ? 4 : /blu/i.test(x) ? 2 : /web/i.test(x) ? 1 : 0); };
+      for (const k of Object.keys(out)) out[k].sort((a, b) => order(a) - order(b));
+      const q = m.TorrentSummary || {};
+      for (const [k] of QUAL) if (!out[k].length && q[k]?.length) out[k] = [...q[k]];   // Ungrouped lists only give resolutions
+      return out;
+    }
     function details(m, { synopsis = true, compact = false } = {}) {
       const url = `torrents.php?id=${m.GroupId}`;
       const dirs = (m.Directors || []).map((d, i) => [i ? ', ' : '', h('a', { href: `artist.php?id=${d.Id}` }, esc(d.Name))]);
@@ -2485,7 +2513,7 @@
         m.ImdbRating ? [h('a.ptp-mh__imdb', { href: `https://www.imdb.com/title/${m.ImdbId}/`, target: '_blank', rel: 'noopener' }, 'IMDb'), h('b', {}, m.ImdbRating)] : null,
         m.PtpRating ? [h('span.ptp-mh__dot', {}, '·'), h('a.ptp-mh__ptp', { href: `torrents.php?action=ratings&id=${m.GroupId}` }, 'PTP'), h('b', {}, `${m.PtpRating}%`)] : null,
         !compact && m.Tags?.length ? [h('span.ptp-mh__dot', {}, '·'), h('span.ptp-mh__tags', {}, m.Tags.slice(0, 4).map((t, i) => [i ? ', ' : '', h('a', { href: `torrents.php?taglist=${encodeURIComponent(t)}` }, t)]))] : null);
-      const q = m.TorrentSummary || {};
+      const q = offer(m);
       const formats = QUAL.filter(([k]) => q[k]?.length);
       const fmt = compact
         ? h('div.ptp-mh__chips', {}, formats.map(([, n]) => h('span', {}, n)))
@@ -2510,7 +2538,7 @@
     function expandParts(m) {
       const url = `torrents.php?id=${m.GroupId}`;
       const all = details(m);   // [title, by, ratings, -, synopsis, formats, buttons]
-      const q = m.TorrentSummary || {};
+      const q = offer(m);
       const stacks = QUAL.filter(([k]) => q[k]?.length).map(([k, n]) => h('div.ptp-mh__stack', {}, h('i', {}, n), q[k].map((x) => h('span', {}, x))));
       const big = (label, value, href) => h('a.ptp-mh__big', { href, ...(href.startsWith('http') ? { target: '_blank', rel: 'noopener' } : {}) }, h('small', {}, label), h('b', {}, value));
       const ratings = h('div.ptp-mh__under', {},
@@ -2527,13 +2555,16 @@
 
     const list = $('.cover-movie-list');
     let open = null, timer = 0, closeTimer = 0;
+    const veil = h('div.ptp-mh-veil');   // One dark layer behind the open card instead of dimming every card
+    document.body.append(veil);
     const close = () => {
       clearTimeout(timer);
       if (!open) return;
       const o = open; open = null;
       list.classList.remove('ptp-mh-dim');
+      veil.classList.remove('is-on');
       o.card.classList.remove('ptp-mh-hot');
-      if (o.el?.dataset.shut) { o.el.classList.remove('is-open'); o.el.style.clipPath = o.el.dataset.shut; o.el.classList.add('is-closing'); setTimeout(() => o.el.remove(), 260); }
+      if (o.el?.dataset.shut) { o.el.classList.remove('is-open'); o.el.classList.add('is-closing'); o.el.style.clipPath = o.el.dataset.shut; setTimeout(() => o.el.remove(), 240); }
       else if (o.el) { o.el.classList.add('is-out'); setTimeout(() => o.el.remove(), 160); }
     };
     const show = (card) => {
@@ -2562,7 +2593,7 @@
         el.dataset.shut = toLeft ? `inset(0 0 0 ${shut}px round ${radius}px)` : `inset(0 ${shut}px 0 0 round ${radius}px)`;
         el.dataset.open = `inset(0 0 0 0 round ${radius}px)`;
         el.style.clipPath = el.dataset.shut;
-        list.classList.add('ptp-mh-dim');
+        veil.classList.add('is-on');
       } else if (style === 'peek') {
         const w = 340, vw = document.documentElement.clientWidth;
         const right = r.right + 14 + w <= vw;
@@ -2582,7 +2613,13 @@
         last.after(el);
       }
       if (style === 'expand' || style === 'peek') document.body.append(el);
-      if (style === 'expand') { el.offsetWidth; el.classList.add('is-open'); el.style.clipPath = el.dataset.open; }
+      if (style === 'expand') {
+        // The synopsis gives up whole lines until everything fits above the buttons
+        const body = $('.ptp-mh__body', el), syn = $('.ptp-mh__syn', el);
+        if (body && syn) { let n = 6; syn.style.webkitLineClamp = n; while (n > 1 && body.scrollHeight > body.clientHeight + 1) syn.style.webkitLineClamp = --n; }
+        // Start on the next frame so the browser has painted the closed state; then one smooth sweep
+        requestAnimationFrame(() => requestAnimationFrame(() => { if (open?.el !== el) return; el.classList.add('is-open'); el.style.clipPath = el.dataset.open; }));
+      }
       card.classList.add('ptp-mh-hot');
       open = { card, el };
       if (el && style !== 'drawer') {
@@ -2667,11 +2704,11 @@
       .ptp-mh.is-left { flex-direction: row-reverse; }
       .ptp-mh.is-out, .ptp-mh-lift.is-out, .ptp-mh-drawer.is-out { opacity: 0; }
       .ptp-mh__body { min-width: 0; flex: 1; padding: 4px 4px 4px 0; }
-      .ptp-mh--expand .ptp-mh__body { position: absolute; bottom: 14px; display: flex; flex-direction: column; min-height: 0; padding: 0; }
+      .ptp-mh--expand .ptp-mh__body { position: absolute; bottom: 14px; display: flex; flex-direction: column; min-height: 0; padding: 0; overflow: hidden; }
       .ptp-mh--expand .ptp-mh__t { font-size: 18px; }
       .ptp-mh__genres { margin-top: 6px; color: var(--muted, #9b9a95); font-size: 12.5px; }
       .ptp-mh__genres a { color: var(--muted, #9b9a95) !important; } .ptp-mh__genres a:hover { color: var(--text) !important; }
-      .ptp-mh--expand .ptp-mh__syn { flex: 0 1 auto; min-height: 0; margin-top: 10px; color: #c9c8c3; font-size: 14px; line-height: 1.65; -webkit-line-clamp: 4; }
+      .ptp-mh--expand .ptp-mh__syn { flex: none; margin-top: 10px; color: #c9c8c3; font-size: 14px; line-height: 1.65; -webkit-line-clamp: 4; }
       .ptp-mh__stacks { display: flex; align-items: flex-start; gap: 8px; margin: auto 0 12px; padding-top: 12px; }
       .ptp-mh__stack { display: flex; flex-direction: column; gap: 4px; min-width: 64px; }
       .ptp-mh__stack i { margin: 0 0 1px 2px; color: var(--faint, #62615d); font-style: normal; font-weight: 700; font-size: 10px; letter-spacing: .12em; }
@@ -2683,15 +2720,17 @@
       .ptp-mh__big small { display: block; color: var(--faint, #62615d); font: 700 10px/1.2 var(--font, sans-serif); letter-spacing: .12em; text-transform: uppercase; }
       .ptp-mh__big b { font: 600 22px/1.15 var(--font, sans-serif); }
       .ptp-mh__big:hover b { color: var(--accent, #c8a96a); }
-      .ptp-mh--expand { display: block; padding: 0; overflow: hidden; box-sizing: border-box; border: 0 !important; box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--accent, #c8a96a) 40%, transparent), 0 30px 70px rgba(0, 0, 0, .75); align-items: flex-start; animation: none; transition: clip-path .3s cubic-bezier(.2, .7, .2, 1), opacity .2s; }
-      .ptp-mh--expand .ptp-mh__body { opacity: 0; transform: translateX(-8px); transition: opacity .2s .1s, transform .3s .08s cubic-bezier(.2, .7, .2, 1); }
-      .ptp-mh--expand.is-left .ptp-mh__body { transform: translateX(8px); }
-      .ptp-mh--expand.is-open .ptp-mh__body { opacity: 1; transform: none; }
-      .ptp-mh--expand.is-closing { opacity: 0; transition-delay: 0s, .1s; }
-      .ptp-mh--expand.is-closing .ptp-mh__body { transition: opacity .1s; }
-      @media (prefers-reduced-motion: reduce) { .ptp-mh--expand, .ptp-mh--expand .ptp-mh__body { transition: none; } }
-      .cover-movie-list.ptp-mh-dim > .cover-movie-list__movie:not(.ptp-mh-hot) { opacity: .45; transition: opacity .2s; }
-      .cover-movie-list > .cover-movie-list__movie { transition: opacity .2s, transform .2s cubic-bezier(.2, .7, .2, 1); }
+      .ptp-mh--expand { display: block; padding: 0; overflow: hidden; box-sizing: border-box; border: 0 !important; box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--accent, #c8a96a) 40%, transparent);
+        align-items: flex-start; animation: none; will-change: clip-path; contain: layout paint; transition: clip-path .28s cubic-bezier(.22, .61, .36, 1); }
+      .ptp-mh-veil { position: fixed; inset: 0; z-index: 899; background: rgba(0, 0, 0, .5); opacity: 0; pointer-events: none; transition: opacity .25s ease; }
+      .ptp-mh-veil.is-on { opacity: 1; }
+      .ptp-mh--expand .ptp-mh__body, .ptp-mh--expand .ptp-mh__under { opacity: 0; transform: translateX(-10px); transition: opacity .18s .1s, transform .28s .06s cubic-bezier(.22, .61, .36, 1); }
+      .ptp-mh--expand.is-left :is(.ptp-mh__body, .ptp-mh__under) { transform: translateX(10px); }
+      .ptp-mh--expand.is-open :is(.ptp-mh__body, .ptp-mh__under) { opacity: 1; transform: none; }
+      .ptp-mh--expand.is-closing :is(.ptp-mh__body, .ptp-mh__under) { opacity: 0; transition: opacity .1s; }
+      .ptp-mh--expand.is-closing { transition: clip-path .22s cubic-bezier(.4, 0, .6, 1); }
+      @media (prefers-reduced-motion: reduce) { .ptp-mh--expand, .ptp-mh--expand :is(.ptp-mh__body, .ptp-mh__under), .ptp-mh-veil { transition: none !important; } }
+      .cover-movie-list[data-mh="lift"] > .cover-movie-list__movie { transition: transform .2s cubic-bezier(.2, .7, .2, 1); }
       /* D · Noir Peek */
       .ptp-mh--peek { display: block; padding: 16px; border-color: var(--mh-b); }
       .ptp-mh--peek::before { content: ""; position: absolute; top: 56px; width: 12px; height: 12px; background: #121212; border: 1px solid var(--mh-b); transform: rotate(45deg); }
