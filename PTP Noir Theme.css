@@ -1103,7 +1103,7 @@ tbody:first-of-type > .basic-movie-list__details-row > td { border-top: 0; }
   margin: 0;
   background: var(--overlay);
   border: 1px solid var(--hairline);
-  border-radius: var(--radius);
+  border-radius: 0;   /* Square cards, so the poster has no rounded corners anywhere */
   overflow: hidden;
   transition: transform var(--ease), border-color var(--ease);
 }
@@ -1571,6 +1571,7 @@ body#user .sidebar .panel__body .list { padding-left: 0; list-style: none; }
   transition: filter 0.35s ease, transform var(--ease);
 }
 :is(.last5-movies__link, .cover-movie-list__movie__cover-link, .sidebar-cover-image, .box_albumart img):hover { filter: none; }
+.cover-movie-list__movie__cover-link { border-radius: 0; }   /* Square posters in the cover grid, so the opened card's corners match */
 
 /* Torrent tables share the panel look */
 .torrent_table { background: var(--overlay); border-color: var(--hairline); }
