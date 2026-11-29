@@ -6,8 +6,6 @@
   <a href="#install"><b>Install</b></a> &nbsp;·&nbsp; <a href="#whats-in-it"><b>What's In It</b></a> &nbsp;·&nbsp; <a href="#customize"><b>Customize</b></a>
 </p>
 
-<p align="center"><img src="assets/customize-search.png" alt="Customize Noir" width="88%"></p>
-
 ## Install
 
 **Theme:** In your PTP settings, choose an external stylesheet and paste:
