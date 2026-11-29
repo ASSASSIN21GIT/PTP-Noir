@@ -3115,19 +3115,29 @@
     // Projection: your balance plus a month's points, twelve times
     const balance = num(($('#nav_bonus')?.textContent.match(/[\d,]+/) || ['0'])[0]);
     const perMonth = num(val(/month/i));
-    const W = 640, H = 220, L = 52, R = 20, B = 28, Tp = 16;
+    // Drawn at the card's real width and a fixed height, so it never grows taller than the page on wide screens
     const pts = Array.from({ length: 13 }, (_, i) => balance + perMonth * i);
-    const lo = balance * 0.98, hi = Math.max(pts[12] * 1.04, lo + 1);
-    const X = (i) => L + (i * (W - L - R)) / 12, Y = (v) => H - B - ((v - lo) / (hi - lo)) * (H - B - Tp);
-    const short = (v) => (v >= 1e6 ? fmt(v / 1e6, v >= 1e7 ? 0 : 1) + 'M' : v >= 1e3 ? fmt(v / 1e3, 0) + 'k' : fmt(v, 0));
+    const gain = Math.max(pts[12] - balance, 1);
+    const lo = Math.max(0, balance - gain * 0.15), hi = pts[12] + gain * 0.15;
+    const span = (hi - lo) / 4;
+    const unit = hi >= 1e6 ? [1e6, 'M'] : hi >= 1e3 ? [1e3, 'k'] : [1, ''];
+    const dec = Math.min(3, Math.max(0, Math.ceil(-Math.log10(span / unit[0])) + 1));
+    const short = (v) => fmt(v / unit[0], dec) + unit[1];
     const now = new Date();
     const mon = (i) => (i === 0 ? 'Now' : new Date(now.getFullYear(), now.getMonth() + i, 1).toLocaleString('en-US', { month: 'short' }));
-    const line = pts.map((v, i) => `${i ? 'L' : 'M'}${X(i).toFixed(1)} ${Y(v).toFixed(1)}`).join(' ');
-    const grid = [0, 1, 2, 3, 4].map((k) => { const v = lo + ((hi - lo) * k) / 4; return `<line x1="${L}" x2="${W - R}" y1="${Y(v).toFixed(1)}" y2="${Y(v).toFixed(1)}" stroke="rgba(255,255,255,.06)"/><text x="${L - 6}" y="${(Y(v) + 4).toFixed(1)}" fill="#62615d" font-size="10" text-anchor="end">${short(v)}</text>`; }).join('');
-    const xl = pts.map((_, i) => (i % 2 ? '' : `<text x="${X(i).toFixed(1)}" y="${H - 8}" fill="#62615d" font-size="10" text-anchor="middle">${mon(i)}</text>`)).join('');
-    const chart = h('div.ptp-rates__svg', { innerHTML: `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Projected balance over twelve months"><defs><linearGradient id="ptp-rates-g" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#c8a96a" stop-opacity=".35"/><stop offset="1" stop-color="#c8a96a" stop-opacity="0"/></linearGradient></defs>${grid}<path d="${line} L${X(12).toFixed(1)} ${H - B} L${X(0).toFixed(1)} ${H - B} Z" fill="url(#ptp-rates-g)"/><path d="${line}" fill="none" stroke="#c8a96a" stroke-width="2.2"/><circle cx="${X(12).toFixed(1)}" cy="${Y(pts[12]).toFixed(1)}" r="4" fill="#c8a96a"/>${xl}</svg>` });
+    const chart = h('div.ptp-rates__svg');
+    const draw = () => {
+      const W = Math.max(320, Math.round(chart.clientWidth || 600)), H = 190, L = 58, R = 14, B = 24, Tp = 10;
+      const X = (i) => L + (i * (W - L - R)) / 12, Y = (v) => H - B - ((v - lo) / (hi - lo)) * (H - B - Tp);
+      const line = pts.map((v, i) => `${i ? 'L' : 'M'}${X(i).toFixed(1)} ${Y(v).toFixed(1)}`).join(' ');
+      const grid = [0, 1, 2, 3, 4].map((k) => { const v = lo + span * k; return `<line x1="${L}" x2="${W - R}" y1="${Y(v).toFixed(1)}" y2="${Y(v).toFixed(1)}" stroke="rgba(255,255,255,.06)"/><text x="${L - 8}" y="${(Y(v) + 4).toFixed(1)}" fill="#62615d" font-size="11" text-anchor="end">${short(v)}</text>`; }).join('');
+      const every = W < 520 ? 3 : W < 800 ? 2 : 1;
+      const xl = pts.map((_, i) => (i % every ? '' : `<text x="${X(i).toFixed(1)}" y="${H - 6}" fill="#62615d" font-size="11" text-anchor="middle">${mon(i)}</text>`)).join('');
+      chart.innerHTML = `<svg width="${W}" height="${H}" viewBox="0 0 ${W} ${H}" role="img" aria-label="Projected balance over twelve months"><defs><linearGradient id="ptp-rates-g" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#c8a96a" stop-opacity=".3"/><stop offset="1" stop-color="#c8a96a" stop-opacity="0"/></linearGradient></defs>${grid}<path d="${line} L${X(12).toFixed(1)} ${H - B} L${X(0).toFixed(1)} ${H - B} Z" fill="url(#ptp-rates-g)"/><path d="${line}" fill="none" stroke="#c8a96a" stroke-width="2.2"/><circle cx="${X(12).toFixed(1)}" cy="${Y(pts[12]).toFixed(1)}" r="4" fill="#c8a96a"/>${xl}</svg>`;
+    };
+    new ResizeObserver(() => draw()).observe(chart);
     const proj = h('div.ptp-rates__card', {}, h('h3', {}, 'Your Balance Over The Next Year'),
-      h('p', {}, `If you keep seeding what you seed now: about ${short(pts[12])} points by ${new Date(now.getFullYear() + 1, now.getMonth(), 1).toLocaleString('en-US', { month: 'long', year: 'numeric' })}.`), chart);
+      h('p', {}, `If you keep seeding what you seed now: about ${fmt(pts[12], 0)} points by ${new Date(now.getFullYear() + 1, now.getMonth(), 1).toLocaleString('en-US', { month: 'long', year: 'numeric' })}.`), chart);
     // Top earners from the per-torrent rows on this page
     let top = h('div');
     if (per) {
@@ -3152,7 +3162,7 @@
     $$('br', content).forEach((b) => b.remove());
     document.head.append(h('style', { id: 'ptp-noir-rates' }, `
       h2.ptp-rates__title { text-align: left !important; }
-      .ptp-rates__bar { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin: 0 0 12px; padding: 12px 16px; border: 1px solid var(--hairline, rgba(255,255,255,.075)); border-radius: 10px; background: rgba(255,255,255,.015); }
+      .ptp-rates__bar { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin: 0 0 10px; padding: 10px 14px; border: 1px solid var(--hairline, rgba(255,255,255,.075)); border-radius: 10px; background: rgba(255,255,255,.015); }
       .ptp-rates__bar form { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; flex: 1; margin: 0; }
       .ptp-rates__bar select { margin: 0; }
       .ptp-rates__bar input[type="submit"] { height: 34px; padding: 0 16px; margin: 0; background: var(--accent, #c8a96a) !important; border-color: var(--accent, #c8a96a) !important; color: #0a0a0a !important; }
@@ -3160,17 +3170,18 @@
       .ptp-rates__k { font-size: 10.5px; font-weight: 600; letter-spacing: .14em; text-transform: uppercase; color: var(--faint, #62615d); }
       .ptp-rates__w { color: var(--muted, #9b9a95); }
       .ptp-rates__tiles { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 8px; }
-      .ptp-rates__tile { padding: 14px 16px; border: 1px solid var(--hairline, rgba(255,255,255,.075)); border-radius: 10px; background: rgba(255,255,255,.015); min-width: 0; }
+      .ptp-rates__tile { padding: 10px 14px; border: 1px solid var(--hairline, rgba(255,255,255,.075)); border-radius: 10px; background: rgba(255,255,255,.015); min-width: 0; }
       .ptp-rates__tile.is-hi { border-color: color-mix(in srgb, var(--accent, #c8a96a) 40%, transparent); background: color-mix(in srgb, var(--accent, #c8a96a) 6%, transparent); }
       .ptp-rates__tile span { display: block; font-size: 10.5px; font-weight: 600; letter-spacing: .14em; text-transform: uppercase; color: var(--faint, #62615d); }
-      .ptp-rates__tile b { display: block; margin-top: 4px; font-size: 22px; font-weight: 700; color: var(--text, #ecebe6); font-variant-numeric: tabular-nums; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+      .ptp-rates__tile b { display: block; margin-top: 2px; font-size: 20px; font-weight: 700; color: var(--text, #ecebe6); font-variant-numeric: tabular-nums; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
       .ptp-rates__tile small { color: var(--muted, #9b9a95); font-size: 11.5px; }
-      .ptp-rates__charts { display: grid; grid-template-columns: 1.4fr 1fr; gap: 12px; margin: 12px 0; }
-      .ptp-rates__card { padding: 16px; border: 1px solid var(--hairline, rgba(255,255,255,.075)); border-radius: 10px; background: rgba(255,255,255,.015); min-width: 0; }
+      .ptp-rates__charts { display: grid; grid-template-columns: 1.4fr 1fr; gap: 12px; margin: 10px 0; align-items: start; }
+      .ptp-rates__card { padding: 14px 16px; border: 1px solid var(--hairline, rgba(255,255,255,.075)); border-radius: 10px; background: rgba(255,255,255,.015); min-width: 0; }
       .ptp-rates__card h3 { margin: 0 0 2px; font-size: 13px; font-weight: 600; color: var(--text, #ecebe6); letter-spacing: 0; text-transform: none; }
       .ptp-rates__card > p { margin: 0 0 10px; color: var(--muted, #9b9a95); font-size: 12.5px; }
-      .ptp-rates__svg svg { display: block; width: 100%; height: auto; }
-      .ptp-rates__hb { display: grid; grid-template-columns: minmax(0, 1fr) 1.2fr 70px; gap: 10px; align-items: center; padding: 5px 0; font-size: 12.5px; }
+      .ptp-rates__svg { width: 100%; height: 190px; } .ptp-rates__svg svg { display: block; }
+      .ptp-rates__hb { display: grid; grid-template-columns: minmax(0, 1fr) 1.2fr 70px; gap: 10px; align-items: center; padding: 4px 0; font-size: 12.5px; }
+      .ptp-rates__card:has(.ptp-rates__hb) { max-height: 262px; overflow-y: auto; }
       .ptp-rates__hb > :first-child { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--text, #ecebe6); }
       .ptp-rates__hb i { display: block; height: 8px; border-radius: 4px; background: rgba(255,255,255,.06); position: relative; overflow: hidden; }
       .ptp-rates__hb i::after { content: ""; position: absolute; inset: 0; width: var(--w); border-radius: 4px; background: var(--accent, #c8a96a); }
