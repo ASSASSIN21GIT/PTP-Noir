@@ -136,8 +136,10 @@
     freezeSignatures: false,      // The same for animated images in signatures and user titles
     favicon: true,                // The Noir "P" film-frame icon in your browser tab
     iconSet: 'noir',              // 'noir' (one matching line set, PTP's badges redrawn too) or 'classic' (the earlier icons and PTP's own badge pictures)
+    dnuOpen: true,                // Upload page: the Do Not Upload list starts open (false starts it folded)
     threadsFromStart: true,       // Thread links in forum search results open at the first post, not your last read one
-    backToTop: true,              // A small button that appears once you scroll down
+    backToTop: true,              // Scroll buttons that appear on long pages
+    scrollButtons: 'pill',        // 'pill' (top over bottom), 'pair' (two round buttons) or 'smart' (one button that flips)
     alignSidebar: true,           // Side cards line up with the posters / panels beside them
     menuStyle: 'icons',           // Main menu: 'icons', 'capsule', 'caps', 'tiles', 'underline' or 'classic'
     linkStyle: 'account',         // Your links beside the search: 'account', 'icons', 'capsules', 'caps' or 'classic'
@@ -234,7 +236,9 @@
     cardHover: [() => CONFIG.cardHover, (v) => { if (['expand', 'lift', 'drawer', 'peek', 'ptp'].includes(v)) CONFIG.cardHover = v; }],
     iconSet: [() => CONFIG.iconSet, (v) => { if (['noir', 'classic'].includes(v)) CONFIG.iconSet = v; }],
     threadsFromStart: [() => CONFIG.threadsFromStart, (v) => { CONFIG.threadsFromStart = v; }],
+    dnuOpen: [() => CONFIG.dnuOpen, (v) => { CONFIG.dnuOpen = v; }],
     backToTop: [() => CONFIG.backToTop, (v) => { CONFIG.backToTop = v; }],
+    scrollButtons: [() => CONFIG.scrollButtons, (v) => { CONFIG.scrollButtons = v; }],
     favicon: [() => CONFIG.favicon, (v) => { CONFIG.favicon = v; }],
     alignSidebar: [() => CONFIG.alignSidebar, (v) => { CONFIG.alignSidebar = v; }],
     freezeAvatars: [() => CONFIG.freezeAvatars, (v) => { CONFIG.freezeAvatars = v; }],
@@ -679,15 +683,22 @@
     #ptp-cast.is-expanded .ptp-person.is-extra,
     #ptp-parents-guide .pg-items:not([hidden]) { animation: ptp-reveal .35s cubic-bezier(.2, .7, .2, 1) both; }
 
-    /* Back to top */
-    #ptp-top { position: fixed; right: 26px; bottom: 26px; z-index: 900; width: 42px; height: 42px; display: grid; place-items: center; cursor: pointer;
-      border: 0 !important; border-radius: var(--radius, 6px) !important; background: rgba(24, 24, 24, .88) !important; outline: 0;
-      -webkit-backdrop-filter: blur(8px); backdrop-filter: blur(8px); box-shadow: none !important;
-      color: ${C.muted} !important; padding: 0 !important; opacity: 0; visibility: hidden; transition: opacity .3s ease, visibility .3s, background-color .2s, color .2s; }
+    /* Scroll buttons: Pill (top over bottom), Pair (two round buttons) or Smart (one button that flips) */
+    #ptp-top { position: fixed; right: 26px; bottom: 26px; z-index: 900; display: flex; gap: 8px; opacity: 0; visibility: hidden; transition: opacity .3s ease, visibility .3s; }
     #ptp-top.is-shown { opacity: 1; visibility: visible; }
-    #ptp-top:hover { background: rgba(36, 36, 36, .95) !important; color: ${C.accent} !important; }
-    #ptp-top:focus-visible { outline: 2px solid ${C.accent}; outline-offset: 2px; }
+    #ptp-top button { width: 40px; height: 40px; display: grid; place-items: center; cursor: pointer; padding: 0 !important; outline: 0;
+      border: 1px solid ${C.borderStrong || '#333'} !important; border-radius: 50% !important; background: rgba(22, 22, 22, .9) !important; color: ${C.muted} !important;
+      -webkit-backdrop-filter: blur(8px); backdrop-filter: blur(8px); box-shadow: 0 10px 24px rgba(0,0,0,.45) !important; transition: color .2s, background-color .2s, opacity .2s; }
+    #ptp-top button:hover { background: rgba(36, 36, 36, .95) !important; color: ${C.accent} !important; }
+    #ptp-top button:focus-visible { outline: 2px solid ${C.accent}; outline-offset: 2px; }
+    #ptp-top button[disabled] { opacity: .35; cursor: default; }
+    #ptp-top button[hidden] { display: none; }
     #ptp-top svg { width: 18px; height: 18px; }
+    .ptp-crumbs__back .ptp-lchip__i svg { transform: rotate(90deg); }
+    #ptp-top.ptp-scroll--pill { flex-direction: column; gap: 0; border: 1px solid ${C.borderStrong || '#333'}; border-radius: 22px; overflow: hidden;
+      background: rgba(22, 22, 22, .9); -webkit-backdrop-filter: blur(8px); backdrop-filter: blur(8px); box-shadow: 0 10px 24px rgba(0,0,0,.45); }
+    #ptp-top.ptp-scroll--pill button { border: 0 !important; border-radius: 0 !important; background: transparent !important; box-shadow: none !important; height: 38px; }
+    #ptp-top.ptp-scroll--pill button + button { border-top: 1px solid ${C.border || '#222'} !important; }
     .ptp-kv > div { padding: 3px 0; font-size: 12.5px; line-height: 1.5; }
     .ptp-kv strong { color: ${C.muted}; font-weight: 500; }
     .ptp-kv .ptp-rank { color: ${C.faint}; font-size: 11px; margin-left: 4px; }
@@ -879,7 +890,7 @@
       #ptp-parents-guide .ptp-pg-content { flex-basis: 100%; }
     }
     @media (max-width: 700px) {
-      #ptp-top { right: 14px; bottom: 14px; width: 40px; height: 40px; }
+      #ptp-top { right: 14px; bottom: 14px; }
       #ptp-upcoming .ptp-up-nav { grid-template-columns: auto minmax(0, 1fr) auto; gap: 6px; padding: 8px 10px; }
       #ptp-upcoming .ptp-up-arrow { padding: 0 8px; font-size: 10.5px !important; }
       #ptp-upcoming .ptp-up-label strong { font-size: 12px; }
@@ -2208,7 +2219,8 @@
             ['link', 'Poster Links Go To', '', seg('posterLinks', [['imdb', 'IMDb'], ['letterboxd', 'Letterboxd']]), 'upcoming'],
           ]),
           rows('Extras', '', [
-            ['up', 'Back To Top Button', 'Appears once you scroll down.', toggle('backToTop')],
+            ['up', 'Scroll Buttons', 'Back to top and to bottom, on long pages.', toggle('backToTop')],
+            ['up', 'Button Style', 'Pill: top over bottom. Pair: two round buttons. Smart: one button that flips.', seg('scrollButtons', [['pill', 'Pill'], ['pair', 'Pair'], ['smart', 'Smart']]), 'backToTop'],
             ['tab', 'Noir Tab Icon', 'The film-frame P in your browser tab.', toggle('favicon')],
             ['award', 'Icons', 'Noir draws every icon and PTP badge in one line style; Classic keeps the earlier icons and PTP\'s own badges.', seg('iconSet', [['noir', 'Noir'], ['classic', 'Classic']])],
             ['align', 'Line Up Side Cards', 'Side cards start level with the posters and panels beside them.', toggle('alignSidebar')],
@@ -2217,6 +2229,9 @@
             ['pause', 'Freeze Animated Avatars', 'Profile pictures beside forum posts and comments.', toggle('freezeAvatars')],
             ['pause', 'Freeze Animated Signatures', 'Images in signatures and user titles.', toggle('freezeSignatures')],
             ['Forums', 'Open Threads At The Start', 'Forum search results open threads at the first post, not your last read one.', toggle('threadsFromStart')],
+          ]),
+          rows('Upload', '', [
+            ['shield', 'Do Not Upload List Starts Open', 'The list of releases PTP doesn\'t allow, at the top of the upload page. Off starts it folded.', toggle('dnuOpen')],
           ]),
         ]],
       };
@@ -2455,14 +2470,64 @@
   }
 
   if (CONFIG.backToTop) {
-    const up = h('button', { id: 'ptp-top', type: 'button', title: 'Back To Top', 'aria-label': 'Back To Top' });
-    up.innerHTML = CLASSIC_ICONS ? '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 14l6-6 6 6"/></svg>' : NSVG('chevron-up');
-    up.addEventListener('click', () => window.scrollTo({ top: 0, behavior: 'smooth' }));
-    document.body.append(up);
-    const onScroll = () => up.classList.toggle('is-shown', window.scrollY > 600);
+    const kind = ['pill', 'pair', 'smart'].includes(CONFIG.scrollButtons) ? CONFIG.scrollButtons : 'pill';
+    const glyph = (d) => (CLASSIC_ICONS
+      ? `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="${d === 'up' ? 'M6 14l6-6 6 6' : 'M6 10l6 6 6-6'}"/></svg>`
+      : NSVG(d === 'up' ? 'arrow-up' : 'arrow-down'));
+    const go = (d) => window.scrollTo({ top: d === 'up' ? 0 : document.documentElement.scrollHeight, behavior: 'smooth' });
+    const btn = (d) => {
+      const b = h('button', { type: 'button', title: d === 'up' ? 'Back To Top' : 'Go To Bottom', 'aria-label': d === 'up' ? 'Back To Top' : 'Go To Bottom' });
+      b.dataset.dir = d; b.innerHTML = glyph(d);
+      b.addEventListener('click', () => go(b.dataset.dir));
+      return b;
+    };
+    const wrap = h(`div.ptp-scroll--${kind}`, { id: 'ptp-top' });
+    const up = btn('up'), down = btn('down');
+    if (kind === 'pill') wrap.append(up, down);
+    else if (kind === 'pair') wrap.append(down, up);
+    else wrap.append(up);
+    document.body.append(wrap);
+    const onScroll = () => {
+      const max = document.documentElement.scrollHeight - window.innerHeight;
+      const y = window.scrollY, nearTop = y < 300, nearEnd = max - y < 300;
+      wrap.classList.toggle('is-shown', max > window.innerHeight * 0.8);
+      if (kind === 'smart') {
+        const d = y < max / 2 ? 'down' : 'up';
+        if (up.dataset.dir !== d) { up.dataset.dir = d; up.innerHTML = glyph(d); up.title = up.ariaLabel = d === 'up' ? 'Back To Top' : 'Go To Bottom'; }
+      } else if (kind === 'pill') {
+        up.disabled = nearTop; down.disabled = nearEnd;
+      } else {
+        up.hidden = nearTop; down.hidden = nearEnd;
+      }
+    };
     window.addEventListener('scroll', onScroll, { passive: true });
+    window.addEventListener('resize', onScroll, { passive: true });
     onScroll();
   }
+
+  // Breadcrumb titles ("Forums > Film Club > Thread"): one line, earlier steps smaller and muted, "/" between them.
+  // The copy PTP repeats at the bottom of threads becomes a small bar with a way back to the previous step
+  (function noirCrumbs() {
+    for (const t of $$('#content .page__title')) {
+      if (t.classList.contains('ptp-crumbs') || !t.querySelector('a') || !/>/.test(t.textContent)) continue;
+      for (const n of [...t.childNodes]) {
+        if (n.nodeType !== 3 || !n.textContent.includes('>')) continue;
+        const parts = n.textContent.split('>');
+        const frag = [];
+        parts.forEach((p, i) => { if (i) frag.push(h('span.ptp-crumbs__sep', { 'aria-hidden': 'true' }, '/')); if (p.trim()) frag.push(h('span.ptp-crumbs__cur', {}, p.trim())); });
+        n.replaceWith(...frag);
+      }
+      t.classList.add('ptp-crumbs');
+      const thin = t.parentElement;
+      const isBottom = thin && t === thin.lastElementChild && $(':scope > .page__title', thin) !== t;
+      if (isBottom) {
+        const links = $$(':scope > a', t);
+        const back = links[links.length - 1];
+        t.classList.add('ptp-crumbs--bottom');
+        if (back) t.prepend(h('a.ptp-lchip.ptp-crumbs__back', { href: back.href }, h('span.ptp-lchip__i', { innerHTML: NSVG('chevron-down') }), h('span.ptp-lchip__l', {}, 'Back To ' + back.textContent.trim())));
+      }
+    }
+  })();
 
   // Side cards start level with the first poster or panel next to them, not with the pager above it
   function alignSidebar() {
@@ -2550,6 +2615,9 @@
       .sidebar li[hidden] { display: none !important; }
       li.ptp-pf__row .ptp-pf__l { flex: 1; min-width: 0; color: var(--muted, #9b9a95); }
       li.ptp-pf__row .ptp-pf__v { color: var(--text, #ecebe6); text-align: right; overflow-wrap: anywhere; }
+      li.ptp-pf__row .ptp-pf__v :is(strong, b) { font-weight: inherit; }
+      li.ptp-pf__row .ptp-pf__a { flex: none; }
+      li.ptp-pf__row .ptp-pf__v:empty { display: none; }
       li.ptp-pf__row .ptp-pf__a { display: inline-flex; gap: 4px; }
       li.ptp-pf__row .ptp-pf__a a { margin: 0 !important; }
       @media (max-width: 720px) { .ptp-pf { flex-wrap: wrap; padding: 14px; } .ptp-pf__av { width: 64px; height: 64px; } .ptp-pf__name { font-size: 21px; } .ptp-pf__film { display: none; } }
@@ -2560,16 +2628,18 @@
     if (!P.stats) return;
     // "Label: value" rows → [label, nodes after the colon]
     const split = (li) => {
-      // Some rows wrap everything in one <span title> or <strong>: read inside it, keep its tooltip
-      let host = li;
-      while (host.children.length === 1 && host.childNodes.length === 1 && !host.firstElementChild.matches('a')) host = host.firstElementChild;
-      if (host !== li && host.title && !li.title) li.title = host.title;
-      const kids = [...host.childNodes];
-      const first = kids.find((n) => n.nodeType === 3 && n.textContent.includes(':'));
-      if (!first) return null;
-      const [lab, ...rest] = first.textContent.split(':');
-      first.textContent = rest.join(':').replace(/^\s+/, '');
-      return [title(lab.trim()), kids.slice(kids.indexOf(first))];
+      // Find the first colon outside links: everything before it is the label, wherever PTP wrapped it
+      const tw = document.createTreeWalker(li, NodeFilter.SHOW_TEXT, { acceptNode: (n) => (n.parentElement.closest('a') ? NodeFilter.FILTER_REJECT : NodeFilter.FILTER_ACCEPT) });
+      const before = []; let hit = null;
+      for (let n; (n = tw.nextNode());) { if (n.textContent.includes(':')) { hit = n; break; } before.push(n); }
+      if (!hit) return null;
+      const i = hit.textContent.indexOf(':');
+      const label = before.map((n) => n.textContent).join('') + hit.textContent.slice(0, i);
+      for (const n of before) n.textContent = '';
+      hit.textContent = hit.textContent.slice(i + 1).replace(/^\s+/, '');
+      // A wrapper that only held the label (often with a tooltip) gives its tooltip to the row
+      for (const el of [...li.querySelectorAll('span, strong, b')]) if (!el.textContent.trim() && !el.querySelector('a, img, svg')) { if (el.title && !li.title) li.title = el.title; el.remove(); }
+      return [title(label.replace(/\s+/g, ' ').trim()), [...li.childNodes]];
     };
     const title = (t) => t.replace(/(^|[\s(/-])(\p{Ll})/gu, (m, a, b) => a + b.toUpperCase());
     const rows = (p) => (p ? $$('li', p) : []).map((li) => ({ li, kv: split(li) })).filter((r) => r.kv);
@@ -2615,9 +2685,304 @@
     // Community → label, count, View chips
     for (const { li, kv } of [...R.community, ...R.personal.filter((r) => r !== cls)]) {
       li.classList.add('ptp-pf__row');
-      const links = kv[1].filter((n) => n.nodeType === 1 && n.matches('a'));
-      li.replaceChildren(h('span.ptp-pf__l', {}, kv[0]), h('span.ptp-pf__v', {}, kv[1].filter((n) => !links.includes(n))), links.length ? h('span.ptp-pf__a', {}, links) : '');
+      // Short links (View, Download…) become chips on the right; anything else (an email, a name) stays as the value
+      const links = kv[1].filter((n) => n.nodeType === 1 && n.matches('a') && /^[\s\[]*[A-Za-z ]{2,14}[\s\]]*$/.test(n.textContent));
+      const rest = kv[1].filter((n) => !links.includes(n));
+      // PTP wraps the links in [ ] and | — once the links move to their own column, those leftovers go
+      for (const n of rest) if (n.nodeType === 3) n.textContent = n.textContent.replace(/[\[\]|]/g, ' ').replace(/\s+/g, ' ');
+      li.replaceChildren(h('span.ptp-pf__l', {}, kv[0]), h('span.ptp-pf__v', {}, rest), links.length ? h('span.ptp-pf__a', {}, links) : '');
     }
+  })();
+
+  // Upload page: PTP's long "Do not upload" table becomes one card you can fold. Starts open or folded per Customize Noir
+  (function noirDnu() {
+    if (location.pathname !== '/upload.php') return;
+    const head = $('#dnu_header'), box = head?.parentElement;
+    if (!box || box.closest('details.ptp-dnu')) return;
+    const n = $$('table tr', box).filter((tr) => tr.querySelector('td')).length;
+    const card = h('details.ptp-dnu', { open: !!CONFIG.dnuOpen },
+      h('summary', {}, h('span.ptp-dnu__i', { innerHTML: NSVG('warning') }), h('b', {}, 'Do Not Upload'),
+        h('span.ptp-dnu__n', {}, `${n} ${n === 1 ? 'Entry' : 'Entries'}`), h('span.ptp-dnu__sp'), h('span.ptp-dnu__c', { innerHTML: NSVG('chevron-down') })));
+    box.before(card);
+    head.style.setProperty('display', 'none', 'important');
+    card.append(box);
+    document.head.append(h('style', { id: 'ptp-noir-dnu' }, `
+      details.ptp-dnu { max-width: var(--page-max, 2400px); margin: 16px auto; border: 1px solid color-mix(in srgb, var(--accent, #c8a96a) 30%, transparent); border-radius: 8px;
+        background: color-mix(in srgb, var(--accent, #c8a96a) 4%, rgba(0,0,0,.3)); }
+      details.ptp-dnu > summary { display: flex; align-items: center; gap: 10px; padding: 12px 16px; cursor: pointer; list-style: none; user-select: none; }
+      details.ptp-dnu > summary::-webkit-details-marker { display: none; }
+      details.ptp-dnu > summary b { font-size: 14px; font-weight: 600; color: var(--text, #ecebe6); }
+      .ptp-dnu__i, .ptp-dnu__c { display: inline-flex; color: var(--accent, #c8a96a); }
+      .ptp-dnu__i svg, .ptp-dnu__c svg { width: 18px; height: 18px; }
+      .ptp-dnu__c { color: var(--muted, #9b9a95); transition: transform .2s; }
+      details.ptp-dnu[open] .ptp-dnu__c { transform: rotate(180deg); }
+      .ptp-dnu__n { height: 22px; padding: 0 8px; display: inline-flex; align-items: center; border: 1px solid var(--border-strong, #333); border-radius: 4px; color: var(--muted, #9b9a95); font-size: 11.5px; }
+      .ptp-dnu__sp { flex: 1; }
+      details.ptp-dnu > div { padding: 0 16px 16px; max-width: none !important; margin: 0 !important; }
+      details.ptp-dnu > div > p { margin: 0 0 12px; color: var(--muted, #9b9a95); }
+      details.ptp-dnu table { width: 100%; }
+    `));
+  })();
+
+  // Staff roles shown after a name, e.g. "(Administrator)", become small brass pills, each role with its own icon
+  (function noirRoles() {
+    if (CLASSIC_ICONS) return;
+    const ROLES = [[/^producer$/i, 'sparkle'], [/^administrator$/i, 'star'], [/^senior developer$/i, 'wrench'], [/^developers?$/i, 'code'],
+      [/^(senior )?moderators?$/i, 'shield'], [/^first line support$/i, 'lifebuoy'], [/^gp review( team)?$/i, 'medal'], [/^checkers?$/i, 'check-circle']];
+    const iconOf = (name) => (ROLES.find(([re]) => re.test(name)) || [])[1];
+    const pill = (name, ic) => h('span.ptp-role', { title: name }, h('span.ptp-role__i', { innerHTML: NSVG(ic) }), name);
+    const scan = () => {
+      for (const host of $$('.forum-post__heading strong, .forum-post__heading, .ptp-cm__who')) {
+        for (const n of [...host.childNodes]) {
+          if (n.nodeType !== 3 || !n.textContent.includes('(')) continue;
+          const m = n.textContent.match(/\(([A-Za-z ]{4,24})\)/);
+          const ic = m && iconOf(m[1].trim());
+          if (!ic) continue;
+          const [a, b] = [n.textContent.slice(0, m.index), n.textContent.slice(m.index + m[0].length)];
+          n.replaceWith(a, pill(m[1].trim(), ic), b);
+        }
+      }
+      for (const r of $$('.ptp-cm__rank:not(.ptp-role)')) {
+        const name = r.textContent.replace(/[()]/g, '').trim(), ic = iconOf(name);
+        if (ic) r.replaceWith(pill(name, ic));
+      }
+    };
+    document.head.append(h('style', { id: 'ptp-noir-roles' }, `
+      .ptp-role { display: inline-flex; align-items: center; gap: 4px; height: 20px; margin: 0 2px 0 4px; padding: 0 7px; vertical-align: middle;
+        border: 1px solid color-mix(in srgb, var(--accent, #c8a96a) 40%, transparent); border-radius: 5px; background: color-mix(in srgb, var(--accent, #c8a96a) 7%, transparent);
+        color: var(--accent, #c8a96a); font-size: 11px; font-weight: 600; letter-spacing: 0; text-transform: none; white-space: nowrap; line-height: 1; }
+      .ptp-role__i { display: inline-flex; } .ptp-role__i svg { width: 12px; height: 12px; }
+    `));
+    scan();
+    onPageChange(scan);
+  })();
+
+  // Side lists: tag lists become chips with their counts, other top-ten lists become numbered rows with the count on the right.
+  // On Bookmarks, the Stats card shows its numbers as tiles and its actions as a two-column chip menu
+  (function noirSideLists() {
+    const SHORT = { 'imdb watchlist import': 'Import Watchlist', 'remove seen movies': 'Remove Seen', 'remove snatched movies': 'Remove Snatched', 'remove uploaded movies': 'Remove Uploaded', 'export as csv': 'Export CSV' };
+    const scan = () => {
+      for (const ol of $$('.sidebar ol.list--max-count99:not(.ptp-sl)')) {
+        ol.classList.add('ptp-sl', ol.querySelector('a.js-tag-link') ? 'ptp-sl--chips' : 'ptp-sl--rank');
+        for (const li of $$(':scope > li', ol)) {
+          const a = $(':scope > a', li);
+          const m = li.textContent.match(/\(([\d,]+)\)\s*$/);
+          if (a && m) li.replaceChildren(a, h('span.ptp-sl__n', {}, m[1]));
+        }
+      }
+      if (location.pathname !== '/bookmarks.php') return;
+      for (const ul of $$('.sidebar .panel__body > ul.list:not(.ptp-sl-stats)')) {
+        const lis = $$(':scope > li', ul);
+        const stats = lis.filter((li) => /^[^:]{2,24}:\s*[\d,.]+\s*$/.test(li.textContent.trim()));
+        if (stats.length < 2) continue;
+        ul.classList.add('ptp-sl-stats');
+        const tiles = h('div.ptp-sl-tiles', {}, stats.map((li) => { const [k, v] = li.textContent.split(':'); li.remove(); return h('div.ptp-sl-tile', {}, h('span', {}, k.trim()), h('b', {}, v.trim())); }));
+        const menu = h('div.ptp-sl-menu');
+        for (const li of $$(':scope > li', ul)) {
+          const a = $(':scope > a', li);
+          if (a) { const l = $('.ptp-lchip__l', a); const full = (l || a).textContent.trim(); const s = SHORT[full.toLowerCase()]; if (s && l) { l.textContent = s; a.title = full; } menu.append(a); }
+          li.remove();
+        }
+        ul.replaceWith(tiles, menu);
+      }
+    };
+    document.head.append(h('style', { id: 'ptp-noir-sidelists' }, `
+      ol.ptp-sl--chips { display: flex; flex-wrap: wrap; gap: 6px; padding: 0 !important; list-style: none; }
+      ol.ptp-sl--chips > li { display: inline-flex !important; align-items: center; gap: 6px; height: 24px; padding: 0 8px !important; border: 1px solid var(--border-strong, #333); border-radius: 6px; background: var(--raised, #181818); font-size: 12px; }
+      ol.ptp-sl--chips > li::marker { content: none; }
+      ol.ptp-sl--chips > li a { color: var(--text, #ecebe6); }
+      ol.ptp-sl--chips > li:hover { border-color: color-mix(in srgb, var(--accent, #c8a96a) 45%, transparent); }
+      .ptp-sl__n { color: var(--faint, #62615d); font-variant-numeric: tabular-nums; }
+      ol.ptp-sl--rank { padding: 0 !important; list-style: none; counter-reset: ptp-sl; }
+      ol.ptp-sl--rank > li { display: grid !important; grid-template-columns: 22px minmax(0, 1fr) auto; align-items: center; padding: 5px 0 !important; border-top: 1px solid var(--hairline, rgba(255,255,255,.075)); counter-increment: ptp-sl; }
+      ol.ptp-sl--rank > li:first-child { border-top: 0; }
+      ol.ptp-sl--rank > li::before { content: counter(ptp-sl); color: var(--faint, #62615d); font-size: 12px; }
+      ol.ptp-sl--rank > li a { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+      ol.ptp-sl--rank .ptp-sl__n { color: var(--muted, #9b9a95); }
+      .ptp-sl-tiles { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+      .ptp-sl-tile { padding: 10px 12px; border: 1px solid var(--hairline, rgba(255,255,255,.075)); border-radius: 6px; }
+      .ptp-sl-tile span { display: block; font-size: 10.5px; font-weight: 600; letter-spacing: .14em; text-transform: uppercase; color: var(--faint, #62615d); }
+      .ptp-sl-tile b { display: block; font-size: 18px; font-weight: 600; color: var(--text, #ecebe6); }
+      .ptp-sl-menu { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; margin-top: 8px; }
+      .ptp-sl-menu > a.ptp-lchip { width: 100%; margin: 0 !important; justify-content: flex-start; overflow: hidden; }
+    `));
+    scan();
+    onPageChange(scan);
+  })();
+
+  // Bonus Points: your balance first, the shops as cards, sending points as a side card
+  (function noirBonus() {
+    if (location.pathname !== '/bonus.php' || /[?&]store=/.test(location.search)) return;
+    const boxes = $$('#bp_send');
+    const send = boxes.find((b) => b.matches('.panel')), shopBox = boxes.find((b) => b.querySelector('table'));
+    if (!send || !shopBox || $('.ptp-bonus')) return;
+    const ICON = { invites: 'person', upload: 'tray-up', points: 'rotate-ccw', title: 'tag', hats: 'sparkle', freeleech: 'gift', freeleech2: 'gift', features: 'lock', profilefilm: 'film', requests: 'megaphone' };
+    const cards = $$('tbody tr', shopBox).map((tr) => {
+      const a = $('a', tr); if (!a) return null;
+      const store = (a.getAttribute('href').match(/store=([\w-]+)/) || [])[1] || '';
+      const desc = (tr.cells[1]?.textContent || '').trim().replace(/^use your (points|upload) to /i, '').replace(/^./, (c) => c.toUpperCase());
+      a.textContent = a.textContent.trim().replace(/^purchase\s+/i, '');
+      a.classList.add('ptp-shop__a');
+      return h('div.ptp-shop', {}, h('span.ptp-shop__i', { innerHTML: NSVG(ICON[store] || 'gift') }), h('div', {}, a, h('p', {}, desc ? desc + '.' : ''), h('span.ptp-shop__go', {}, 'Open Shop')));
+    }).filter(Boolean);
+    const bal = ($('#nav_bonus')?.textContent.match(/[\d,]+/) || [''])[0];
+    const main = h('div.ptp-bonus__main', {}, bal ? h('div.ptp-bonus__bal', {}, h('span', {}, 'Your Points'), h('b', {}, bal)) : '', h('div.ptp-shops', {}, cards));
+    const wrap = h('div.ptp-bonus', {}, main, h('div.ptp-bonus__side'));
+    send.before(wrap);
+    wrap.lastChild.append(send);
+    shopBox.style.setProperty('display', 'none', 'important');
+    // Placeholders and a proper checkbox label in the send form
+    const ph = { target: 'Username Or Profile Link', amount: 'Amount', message: 'Message (Optional)' };
+    for (const [n, t] of Object.entries(ph)) { const f = $(`[name="${n}"]`, send); if (f && !f.placeholder) f.placeholder = t; }
+    const anon = $('input[name="anonymous"]', send), lab = anon?.previousElementSibling;
+    if (anon && lab?.matches('.form__checkbox-label')) { anon.id ||= 'ptp-bp-anon'; lab.replaceWith(h('label.ptp-bonus__anon', { htmlFor: anon.id }, anon, 'Send Anonymously')); }
+    document.head.append(h('style', { id: 'ptp-noir-bonus' }, `
+      .ptp-bonus { display: grid; grid-template-columns: minmax(0, 1fr) 360px; gap: 16px; align-items: start; }
+      .ptp-bonus__side > .panel { margin: 0; }
+      .ptp-bonus__side .grid, .ptp-bonus__side .grid__item { width: 100% !important; float: none; margin: 0; padding: 0; }
+      .ptp-bonus__side form { display: grid; gap: 10px; }
+      .ptp-bonus__side :is(input[type="text"], textarea) { width: 100% !important; }
+      .ptp-bonus__side .generic-form__footer { margin: 0; padding: 0; border: 0; }
+      .ptp-bonus__side input[type="submit"] { width: 100%; }
+      .ptp-bonus__anon { display: inline-flex; align-items: center; gap: 8px; color: var(--muted, #9b9a95); }
+      .ptp-bonus__bal { display: inline-grid; gap: 2px; margin: 0 0 12px; padding: 14px 18px; border: 1px solid var(--hairline, rgba(255,255,255,.075)); border-radius: 8px; background: rgba(255,255,255,.015); }
+      .ptp-bonus__bal span { font-size: 10.5px; font-weight: 600; letter-spacing: .14em; text-transform: uppercase; color: var(--faint, #62615d); }
+      .ptp-bonus__bal b { font-size: 24px; font-weight: 650; color: var(--text, #ecebe6); font-variant-numeric: tabular-nums; }
+      .ptp-shops { display: grid; grid-template-columns: repeat(auto-fill, minmax(250px, 1fr)); gap: 10px; }
+      .ptp-shop { position: relative; display: flex; gap: 12px; padding: 14px; border: 1px solid var(--hairline, rgba(255,255,255,.075)); border-radius: 8px; background: rgba(255,255,255,.015); transition: border-color .15s, background-color .15s; }
+      .ptp-shop:hover { border-color: color-mix(in srgb, var(--accent, #c8a96a) 40%, transparent); background: color-mix(in srgb, var(--accent, #c8a96a) 5%, transparent); }
+      .ptp-shop__i { flex: none; display: grid; place-content: center; width: 40px; height: 40px; border-radius: 10px; background: color-mix(in srgb, var(--accent, #c8a96a) 12%, transparent); color: var(--accent, #c8a96a); }
+      .ptp-shop__i svg { width: 20px; height: 20px; }
+      a.ptp-shop__a { display: block; font-size: 14px; font-weight: 600; color: var(--text, #ecebe6) !important; }
+      a.ptp-shop__a::after { content: ""; position: absolute; inset: 0; border-radius: 8px; }
+      .ptp-shop p { margin: 2px 0 10px; color: var(--muted, #9b9a95); font-size: 12.5px; }
+      .ptp-shop__go { display: inline-flex; align-items: center; height: 22px; padding: 0 8px; border: 1px solid var(--border-strong, #333); border-radius: 6px; background: var(--raised, #181818); color: var(--muted, #9b9a95); font-size: 11.5px; }
+      .ptp-shop:hover .ptp-shop__go { color: var(--accent, #c8a96a) !important; border-color: color-mix(in srgb, var(--accent, #c8a96a) 45%, transparent); }
+      @media (max-width: 1000px) { .ptp-bonus { grid-template-columns: 1fr; } }
+    `));
+  })();
+
+  // Notifications: each row gets its movie poster and title, with the release, the DL / Bookmark / Clear chips and the tags centred beside it.
+  // Posters come from the cover list PTP already puts on the page; nothing extra is loaded except the images
+  (function noirNotify() {
+    if (location.pathname !== '/torrents.php' || !/[?&]action=notify/.test(location.search)) return;
+    const data = {};
+    for (const sc of document.scripts) {
+      const m = sc.textContent.match(/coverViewJsonData\[\s*\d+\s*\]\s*=\s*/);
+      if (!m) continue;
+      const txt = sc.textContent.slice(m.index + m[0].length), end = txt.lastIndexOf('}');
+      try { for (const mv of JSON.parse(txt.slice(0, end + 1)).Movies || []) data[mv.GroupId] = mv; } catch { /* PTP changed the format: rows stay as they are */ }
+    }
+    const scan = () => {
+      for (const a of $$('a.release-name-movie-list__movie__release-name:not(.ptp-nf-done)')) {
+        a.classList.add('ptp-nf-done');
+        const td = a.closest('td'), gid = (a.getAttribute('href').match(/[?&]id=(\d+)/) || [])[1], mv = data[gid];
+        if (!td) continue;
+        const box = h('div.ptp-nf', {}, [...td.childNodes]);   // A grid inside the cell; the cell itself stays a table cell
+        td.append(box);
+        const poster = h('a.ptp-nf__p', { href: `torrents.php?id=${gid}` }, mv?.Cover ? h('img', { src: mv.Cover, alt: '', loading: 'lazy' }) : '');
+        const title = mv ? h('a.ptp-nf__t', { href: `torrents.php?id=${gid}` }, mv.Title, h('span', {}, ` [${mv.Year}]`)) : '';
+        box.prepend(poster, title);
+        for (const br of $$(':scope > br', box)) br.remove();
+      }
+    };
+    document.head.append(h('style', { id: 'ptp-noir-notify' }, `
+      div.ptp-nf { display: grid; grid-template-columns: 46px minmax(0, 1fr) auto; grid-template-rows: auto auto auto; column-gap: 14px; row-gap: 2px; align-items: center; align-content: center; }
+      div.ptp-nf > .ptp-nf__p { grid-column: 1; grid-row: 1 / 4; display: block; width: 46px; aspect-ratio: 2 / 3; border-radius: 4px; overflow: hidden; background: var(--raised, #181818); }
+      div.ptp-nf > .ptp-nf__p img { width: 100%; height: 100%; object-fit: cover; display: block; }
+      div.ptp-nf > .ptp-nf__t { grid-column: 2; font-size: 14px; font-weight: 600; color: var(--text, #ecebe6); }
+      div.ptp-nf > .ptp-nf__t span { color: var(--muted, #9b9a95); font-weight: 500; }
+      div.ptp-nf > a.release-name-movie-list__movie__release-name { grid-column: 2; font-family: ui-monospace, Menlo, Consolas, monospace; font-size: 12px; color: var(--muted, #9b9a95); overflow-wrap: anywhere; }
+      div.ptp-nf > .release-name-movie-list__movie__action-container { grid-column: 3; grid-row: 1 / 4; display: inline-flex; gap: 6px; margin: 0; }
+      div.ptp-nf > .release-name-movie-list__movie__action-container a { margin: 0 !important; }
+      div.ptp-nf > .release-name-movie-list__movie__ratings-and-tags { grid-column: 2; margin: 2px 0 0; font-size: 12px; }
+      tr.release-name-movie-list__details-row > td { vertical-align: middle !important; }
+    `));
+    scan();
+    onPageChange(scan);
+  })();
+
+  // Forum Search: the search on one line (field, Titles / Post Bodies, username, Search), forums as chips you tick, grouped by section
+  (function noirForumSearch() {
+    if (location.pathname !== '/forums.php' || !/[?&]action=search/.test(location.search)) return;
+    const form = $$('#content form').find((f) => f.querySelector('input[name="forums[]"]'));
+    if (!form || $('.ptp-fs', form)) return;
+    const q = $('input[name="search"]', form), user = $('input[name="user"]', form), radios = $$('input[name="type"]', form), submit = $('input[type="submit"]', form);
+    const seg = h('span.ptp-fs__seg', {}, radios.map((r) => r.closest('label') || r));
+    for (const l of $$('label', seg)) for (const n of l.childNodes) if (n.nodeType === 3) n.textContent = n.textContent.replace(/(^|\s)(\p{Ll})/gu, (m, a, b) => a + b.toUpperCase());   // Post bodies → Post Bodies
+    if (q) q.placeholder ||= 'Search Forums';
+    if (user) user.placeholder ||= 'Username';
+    const line = h('div.ptp-fs__line', {}, q, seg, user, submit);
+    const groups = h('div.ptp-fs__groups');
+    for (const t of $$('table.table--no-border td > table', form)) {
+      const name = $('strong', t);
+      const chips = h('div.ptp-fs__chips');
+      for (const cb of $$('input[name="forums[]"]', t)) {
+        const lab = cb.nextElementSibling?.matches('label') ? cb.nextElementSibling : null;
+        const chip = h('label.ptp-fs__chip', { htmlFor: cb.id }, cb, lab ? lab.textContent.trim() : '');
+        lab?.remove();
+        chips.append(chip);
+      }
+      if (name) name.classList.add('ptp-fs__name');
+      groups.append(h('div.ptp-fs__grp', {}, name || '', chips));
+    }
+    const fs = h('div.ptp-fs', {}, line, groups);
+    const first = $(':scope > .grid', form);
+    first.before(fs);
+    for (const g of $$(':scope > .grid', form)) g.style.setProperty('display', 'none', 'important');
+    document.head.append(h('style', { id: 'ptp-noir-fsearch' }, `
+      .ptp-fs { display: grid; gap: 14px; }
+      .ptp-fs__line { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
+      .ptp-fs__line > input[name="search"] { flex: 1 1 360px; width: auto !important; margin: 0; }
+      .ptp-fs__line > input[name="user"] { flex: 0 1 240px; width: auto !important; margin: 0; }
+      .ptp-fs__seg { display: inline-flex; border: 1px solid var(--border-strong, #333); border-radius: 6px; overflow: hidden; }
+      .ptp-fs__seg label { display: inline-flex; align-items: center; height: 34px; padding: 0 12px; margin: 0; cursor: pointer; color: var(--muted, #9b9a95); font-size: 12.5px; white-space: nowrap; }
+      .ptp-fs__seg label + label { border-left: 1px solid var(--border, #222); }
+      .ptp-fs__seg input { position: absolute; opacity: 0; pointer-events: none; width: 1px; height: 1px; }
+      .ptp-fs__seg label:has(:checked) { color: var(--accent, #c8a96a); background: color-mix(in srgb, var(--accent, #c8a96a) 10%, transparent); }
+      .ptp-fs__seg label:has(:focus-visible) { outline: 2px solid var(--accent, #c8a96a); outline-offset: -2px; }
+      .ptp-fs__groups { display: grid; gap: 8px; }
+      .ptp-fs__grp { display: grid; grid-template-columns: 170px minmax(0, 1fr); gap: 12px; align-items: start; }
+      .ptp-fs__name { padding-top: 5px; font-size: 10.5px; font-weight: 600; letter-spacing: .14em; text-transform: uppercase; color: var(--faint, #62615d); cursor: pointer; }
+      .ptp-fs__name:hover { color: var(--text, #ecebe6); }
+      .ptp-fs__chips { display: flex; flex-wrap: wrap; gap: 6px; }
+      .ptp-fs__chip { display: inline-flex; align-items: center; height: 26px; padding: 0 10px; margin: 0; border: 1px solid var(--border-strong, #333); border-radius: 6px; background: var(--raised, #181818); color: var(--muted, #9b9a95); font-size: 12px; cursor: pointer; user-select: none; }
+      .ptp-fs__chip:hover { color: var(--text, #ecebe6); }
+      .ptp-fs__chip input { position: absolute; opacity: 0; pointer-events: none; width: 1px; height: 1px; }
+      .ptp-fs__chip:has(:checked) { color: var(--accent, #c8a96a); border-color: color-mix(in srgb, var(--accent, #c8a96a) 45%, transparent); background: color-mix(in srgb, var(--accent, #c8a96a) 10%, transparent); }
+      .ptp-fs__chip:has(:focus-visible) { outline: 2px solid var(--accent, #c8a96a); outline-offset: 1px; }
+      form:has(.ptp-fs) .search-form__footer { margin-top: 14px; }
+      form:has(.ptp-fs) .search-form__footer input[type="submit"] { display: none; }
+      @media (max-width: 720px) { .ptp-fs__grp { grid-template-columns: 1fr; gap: 6px; } }
+    `));
+  })();
+
+  // Inbox search: Message / Subject / User as one switch, the field, Unread First and a Search button on one line
+  (function noirInboxSearch() {
+    if (location.pathname !== '/inbox.php') return;
+    const form = $$('#content form').find((f) => f.querySelector('input[name="searchtype"]'));
+    if (!form || form.classList.contains('ptp-ibs')) return;
+    const radios = $$('input[name="searchtype"]', form);
+    const seg = h('span.ptp-ibs__seg', {}, radios.map((r) => { const lab = $(`label[for="${r.id}"]`, form); const l = h('label', { htmlFor: r.id }, r, lab ? lab.textContent.trim() : r.value); lab?.remove(); return l; }));
+    const q = $('input[name="search"]', form);
+    if (q) q.placeholder = 'Search Inbox';
+    const unread = $$(':scope > span', form).find((s) => /unread/i.test(s.textContent))?.querySelector('a');
+    if (unread) { unread.textContent = 'Unread First'; unread.classList.add('ptp-lchip', 'ptp-ibs__unread'); }
+    const go = h('button.ptp-ibs__go', { type: 'submit' }, 'Search');
+    form.replaceChildren(seg, q || '', unread || '', go);
+    form.classList.add('ptp-ibs');
+    document.head.append(h('style', { id: 'ptp-noir-inbox-search' }, `
+      form.ptp-ibs { display: flex !important; flex-wrap: wrap; align-items: center; gap: 10px; }
+      form.ptp-ibs > input[name="search"] { flex: 1 1 320px; width: auto !important; margin: 0; }
+      .ptp-ibs__seg { display: inline-flex; border: 1px solid var(--border-strong, #333); border-radius: 6px; overflow: hidden; }
+      .ptp-ibs__seg label { display: inline-flex; align-items: center; height: 34px; padding: 0 12px; margin: 0; cursor: pointer; color: var(--muted, #9b9a95); font-size: 12.5px; }
+      .ptp-ibs__seg label + label { border-left: 1px solid var(--border, #222); }
+      .ptp-ibs__seg input { position: absolute; opacity: 0; pointer-events: none; width: 1px; height: 1px; }
+      .ptp-ibs__seg label:has(:checked) { color: var(--accent, #c8a96a); background: color-mix(in srgb, var(--accent, #c8a96a) 10%, transparent); }
+      .ptp-ibs__seg label:has(:focus-visible) { outline: 2px solid var(--accent, #c8a96a); outline-offset: -2px; }
+      a.ptp-ibs__unread { height: 34px !important; margin: 0 !important; }
+      .ptp-ibs__go { height: 34px; padding: 0 16px; border: 1px solid var(--accent, #c8a96a); border-radius: 6px; background: var(--accent, #c8a96a); color: #0a0a0a; font-weight: 600; cursor: pointer; }
+    `));
   })();
 
   // PTP's small badge pictures (by usernames and on torrent rows) become Noir line icons; their tooltips stay
@@ -2649,11 +3014,11 @@
     };
     const scan = () => $$('img[src*="static/common/symbols/"], img[src*="static/common/check"], img[src*="static/common/cross"], img[src*="/images/snatched.png"], img[src*="/images/seeders.png"], img[src*="/images/leechers.png"]').forEach(swap);
     document.head.append(h('style', { id: 'ptp-noir-badges' }, `
-      .ptp-badge { display: inline-flex; align-items: center; gap: 2px; margin: 0 2px; color: var(--muted, #9b9a95); vertical-align: -2px; line-height: 1; }
+      .ptp-badge { display: inline-flex; align-items: center; gap: 2px; margin: 0 1px 0 4px; color: var(--muted, #9b9a95); vertical-align: -2px; line-height: 1; }
       .ptp-badge svg { width: 14px; height: 14px; }
-      .ptp-badge--rank { height: 17px; padding: 0 4px; border: 1px solid color-mix(in srgb, var(--accent, #c8a96a) 40%, transparent); border-radius: 4px; color: var(--accent, #c8a96a); vertical-align: -3px; }
+      .ptp-badge--rank { height: 17px; padding: 0 4px; border: 1px solid color-mix(in srgb, var(--accent, #c8a96a) 40%, transparent); border-radius: 4px; color: var(--accent, #c8a96a); vertical-align: -1.5px; }
       .ptp-badge--rank svg { width: 12px; height: 12px; }
-      .ptp-badge--rank b { font-size: 10.5px; font-weight: 700; }
+      .ptp-badge--rank b { font-size: 10.5px; font-weight: 700; text-box: trim-both cap alphabetic; }
       .ptp-badge--donor { color: var(--red, #c9776f); }
       .ptp-badge--brass { color: var(--accent, #c8a96a); }
       .ptp-badge--silver, .ptp-badge--floppy-silver { color: #c9c8c3; }
@@ -2725,7 +3090,7 @@
       up: P('chevron-up'),
     };
     const RULES = [
-      [/^(new |create|add new)/, 'plus'], [/^my /, 'user'], [/voted|filled/, 'check'], [/subscri/, 'bell'], [/search/, 'search'], [/^edit|rename/, 'pen'],
+      [/^(remove|delete)\b/, 'trash'], [/^export|csv$/, 'dl'], [/^(new |create|add new)/, 'plus'], [/^my /, 'user'], [/voted|filled/, 'check'], [/subscri/, 'bell'], [/search/, 'search'], [/^edit|rename/, 'pen'],
       [/history|log$/, 'clock'], [/bookmark/, 'mark'], [/profile film|film/, 'film'], [/request/, 'req'], [/^add|upload|format$/, 'add'],
       [/encode/, 'tool'], [/refresh|update/, 'refresh'], [/^report|^rp$/, 'flag'], [/quote/, 'quote'],
       [/delete|remove|trash/, 'trash'], [/rules/, 'book'], [/catch up|mark .*read/, 'check'], [/^dl$|download/, 'dl'],
@@ -2784,7 +3149,7 @@
         if (seen.has(a)) continue;   // Plain links already checked are skipped on later passes, so big pages stay quick
         if (a.closest(SKIP)) { seen.add(a); continue; }
         if (a.classList.contains('ptp-lchip')) { if (/[\[\]]/.test(a.textContent) || !a.querySelector('.ptp-lchip__l')) todo.push(a); continue; }
-        if (a.classList.contains('linkbox__link') || a.parentElement?.matches('.basic-movie-list__torrent__action') || /^\[[+\-]\]\s*\S/.test(a.textContent.trim()) || bracketed(a)) todo.push(a);
+        if (a.classList.contains('linkbox__link') || a.parentElement?.matches('.basic-movie-list__torrent__action, .ptp-pf__a') || /^\[[+\-]\]\s*\S/.test(a.textContent.trim()) || bracketed(a)) todo.push(a);
         else seen.add(a);
       }
       todo.forEach(chip);
@@ -2816,7 +3181,8 @@
       .ptp-lchip__i { display: inline-flex; }
       .ptp-lchip__i svg { width: 14px; height: 14px; }
       a.ptp-lchip--sm .ptp-lchip__i svg { width: 12px; height: 12px; }
-      .linkbox .linkbox { display: contents; }
+      .linkbox > .linkbox { display: contents !important; }   /* Top 10 nests one link row inside another */
+      :not(.ptp-lchip, br) + a.ptp-lchip--sm { margin-left: 8px; }   /* Breathing room after text, e.g. the time before Quote */
       .linkbox:has(> a.ptp-lchip) { display: flex; flex-wrap: wrap; align-items: center; }
       .linkbox:has(> a.ptp-lchip) > strong { margin-right: 10px; color: var(--faint, #62615d); font-size: 10.5px; font-weight: 600; letter-spacing: .14em; text-transform: uppercase; }
       .basic-movie-list__torrent__action { display: inline-flex; align-items: center; margin-right: 6px; }
@@ -2985,7 +3351,7 @@
     function trailer(id) {
       const f = h('iframe', { src: `https://www.youtube-nocookie.com/embed/${encodeURIComponent(id)}?autoplay=1&rel=0`, allow: 'autoplay; encrypted-media; picture-in-picture; fullscreen', allowFullscreen: true });
       f.referrerPolicy = 'strict-origin-when-cross-origin';
-      const dlg = h('dialog#ptp-mh-trailer', {}, h('button.ptp-mh-x', { type: 'button', 'aria-label': 'Close', onclick: () => dlg.close() }, ico('x')), f);
+      const dlg = h('dialog', { id: 'ptp-mh-trailer' }, h('button.ptp-mh-x', { type: 'button', 'aria-label': 'Close', onclick: () => dlg.close() }, ico('x')), f);
       dlg.addEventListener('close', () => dlg.remove());
       dlg.addEventListener('click', (e) => { if (e.target === dlg) dlg.close(); });
       document.body.append(dlg); dlg.showModal();
