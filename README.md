@@ -1,4 +1,4 @@
-<p align="center"><img src="assets/noir-icon.png" alt="PTP Noir" width="128"></p>
+<p align="center"><img src="assets/Noir-Favicon-512.png" alt="PTP Noir" width="128"></p>
 
 <p align="center">A dark theme for PassThePopcorn, and a userscript that finishes the job.</p>
 
