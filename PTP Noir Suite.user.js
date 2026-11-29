@@ -695,6 +695,14 @@
     #ptp-top button[hidden] { display: none; }
     #ptp-top svg { width: 18px; height: 18px; }
     .ptp-crumbs__back .ptp-lchip__i svg { transform: rotate(90deg); }
+    .page__title.ptp-crumbs { display: flex; flex-wrap: wrap; align-items: baseline; column-gap: 10px; font-size: 22px; line-height: 1.3; }
+    .page__title.ptp-crumbs > a:not(.ptp-lchip) { font-size: 16px; font-weight: 500; color: ${C.muted}; }
+    .page__title.ptp-crumbs > a:not(.ptp-lchip):hover { color: ${C.accent}; }
+    .ptp-crumbs__sep { font-size: 16px; font-weight: 400; color: ${C.faint || '#62615d'}; }
+    .ptp-crumbs__cur { color: ${C.text || '#ecebe6'}; }
+    .page__title.ptp-crumbs--bottom { align-items: center; margin: 16px 0 0; padding: 10px 14px; border: 1px solid rgba(255,255,255,.075); border-radius: 8px; background: rgba(255,255,255,.015); font-size: 14px; font-weight: 600; }
+    .page__title.ptp-crumbs--bottom > a:not(.ptp-lchip), .ptp-crumbs--bottom .ptp-crumbs__sep { font-size: 13px; }
+    .page__title.ptp-crumbs--bottom > .ptp-crumbs__back { margin: 0 6px 0 0; }
     #ptp-top.ptp-scroll--pill { flex-direction: column; gap: 0; border: 1px solid ${C.borderStrong || '#333'}; border-radius: 22px; overflow: hidden;
       background: rgba(22, 22, 22, .9); -webkit-backdrop-filter: blur(8px); backdrop-filter: blur(8px); box-shadow: 0 10px 24px rgba(0,0,0,.45); }
     #ptp-top.ptp-scroll--pill button { border: 0 !important; border-radius: 0 !important; background: transparent !important; box-shadow: none !important; height: 38px; }
@@ -2901,7 +2909,7 @@
     if (location.pathname !== '/bonus.php' || !/[?&]store=/.test(location.search)) return;
     const cap = (t) => t.replace(/(^|\s)(\p{Ll})/gu, (m, a, b) => a + b.toUpperCase());
     for (const t of $$('#content table')) {
-      if (t.closest('.ptp-packs__all') || t.dataset.ptpPacks) continue;
+      if (t.dataset.ptpPacks) continue;
       const rows = $$('tbody tr', t).filter((tr) => tr.cells.length >= 3 && /purchase/i.test(tr.cells[tr.cells.length - 1].textContent) && $('a', tr.cells[tr.cells.length - 1]));
       if (rows.length < 2) continue;
       t.dataset.ptpPacks = '1';
@@ -2915,17 +2923,18 @@
         const pts = /point/i.test(cost) ? parseInt(cost.replace(/[^\d]/g, ''), 10) : 0;
         const short = pts && balance && pts > balance;
         const m = get.match(/^([\d,.]+)\s*(.*)$/);
+        if (m && /^\d{4,}$/.test(m[1])) m[1] = Number(m[1]).toLocaleString('en-US');   // 2300000 → 2,300,000
         const buy = h('a.ptp-pack__buy', { href: $('a', tr.cells[tr.cells.length - 1]).href }, 'Buy');
         if (short) { buy.classList.add('is-off'); buy.addEventListener('click', (e) => e.preventDefault()); buy.title = 'Not Enough Points'; }
         return h('div.ptp-pack' + (short ? '.is-off' : ''), {}, h('span.ptp-pack__k', {}, 'You Get'),
           h('div.ptp-pack__get', {}, m ? [m[1], h('small', {}, m[2])] : get), h('div.ptp-pack__cost', {}, 'Costs ' + cost), buy);
       });
-      const all = h('details.ptp-packs__all', {}, h('summary', {}, 'Show As Table'));
-      t.before(h('div.ptp-packs', {}, cards), all);
-      all.append(t);
+      t.before(h('div.ptp-packs', { style: `--n:${cards.length}` }, cards));
+      t.style.setProperty('display', 'none', 'important');   // The cards replace it; the table stays in the page, unseen
     }
     document.head.append(h('style', { id: 'ptp-noir-bonus-shop' }, `
-      .ptp-packs { display: grid; grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); gap: 10px; margin: 0 0 12px; }
+      .ptp-packs { display: grid; grid-template-columns: repeat(var(--n, 4), minmax(0, 1fr)); gap: 10px; margin: 0 0 12px; }
+      @media (max-width: 1300px) { .ptp-packs { grid-template-columns: repeat(auto-fill, minmax(180px, 1fr)); } }
       .ptp-pack { display: flex; flex-direction: column; gap: 6px; padding: 16px 14px; border: 1px solid var(--hairline, rgba(255,255,255,.075)); border-radius: 10px; background: rgba(255,255,255,.015); transition: border-color .15s; }
       .ptp-pack:hover { border-color: color-mix(in srgb, var(--accent, #c8a96a) 40%, transparent); }
       .ptp-pack__k { font-size: 10.5px; font-weight: 600; letter-spacing: .14em; text-transform: uppercase; color: var(--faint, #62615d); }
@@ -2937,7 +2946,6 @@
       a.ptp-pack__buy:hover { background: var(--accent, #c8a96a); border-color: var(--accent, #c8a96a); color: #0a0a0a !important; }
       .ptp-pack.is-off { opacity: .5; } a.ptp-pack__buy.is-off { cursor: not-allowed; pointer-events: auto; }
       a.ptp-pack__buy.is-off:hover { background: none; border-color: var(--border-strong, #333); color: var(--text, #ecebe6) !important; }
-      details.ptp-packs__all > summary { cursor: pointer; color: var(--muted, #9b9a95); font-size: 12.5px; margin: 0 0 10px; }
     `));
   })();
 
@@ -3061,6 +3069,118 @@
       .ptp-ibs__seg label:has(:focus-visible) { outline: 2px solid var(--accent, #c8a96a); outline-offset: -2px; }
       a.ptp-ibs__unread { height: 34px !important; margin: 0 !important; }
       .ptp-ibs__go { height: 34px; padding: 0 16px; border: 1px solid var(--accent, #c8a96a); border-radius: 6px; background: var(--accent, #c8a96a); color: #0a0a0a; font-weight: 600; cursor: pointer; }
+    `));
+  })();
+
+  // Bonus Point Rates: one calculator bar, your rate as tiles, a one-year balance projection and the top earners as charts,
+  // and the per-torrent table with a small bar in each row. Everything is read from the numbers PTP already shows
+  (function noirRates() {
+    if (location.pathname !== '/bprate.php') return;
+    const content = $('#content');
+    if (!content || $('.ptp-rates', content)) return;
+    const num = (t) => parseFloat(String(t).replace(/[^\d.]/g, '')) || 0;
+    const fmt = (v, d = 1) => v.toLocaleString('en-US', { minimumFractionDigits: d, maximumFractionDigits: d });
+    const tables = $$('table', content);
+    const idx = (t, re) => $$('thead th', t).findIndex((th) => re.test(th.textContent.trim()));
+    const totals = tables.find((t) => idx(t, /total torrents/i) >= 0);
+    const per = tables.find((t) => idx(t, /^torrent$/i) >= 0);
+    if (!totals) return;
+    const title = $(':scope > h2, .thin > h2', content);
+    if (title) { title.textContent = 'Bonus Point Rates'; title.classList.add('ptp-rates__title'); }
+    // Calculator: selects and the button in one bar, PTP's sentence words removed
+    const form = $('form', content);
+    const bar = h('div.ptp-rates__bar');
+    if (form) {
+      const [hours, seeders] = [$('select[name="hours"]', form), $('select[name="seeders"]', form)];
+      const go = $('input[type="submit"], button', form);
+      for (const n of [...form.childNodes]) if (n.nodeType === 3) n.remove();
+      for (const sel of [hours, seeders]) if (sel) for (const o of sel.options) o.textContent = o.textContent.replace(/(^|\s)(\p{Ll})/gu, (m, a, b) => a + b.toUpperCase());
+      if (go) { if (go.tagName === 'INPUT') go.value = 'Recalculate'; else go.textContent = 'Recalculate'; }
+      form.append(h('span.ptp-rates__k', {}, 'Seeding'), hours || '', h('span.ptp-rates__w', {}, 'A Day, Using'), seeders || '', go || '');
+      form.closest('.panel')?.replaceWith(bar);
+      bar.append(form);
+    }
+    const links = $('.linkbox', content);
+    if (links) bar.append(links);
+    // Tiles from the totals row
+    const tr = $('tbody tr', totals);
+    const cells = tr ? [...tr.cells].map((c) => c.textContent.trim()) : [];
+    const heads = $$('thead th', totals).map((th) => th.textContent.trim());
+    const val = (re) => cells[heads.findIndex((x) => re.test(x))] || '0';
+    const sizeTxt = val(/size/i), sizeM = sizeTxt.match(/([\d.,]+)\s*(\w+)/);
+    const T = [['Seeding', val(/total torrents/i), 'Torrents'], ['Size', sizeM ? sizeM[1] : sizeTxt, sizeM ? sizeM[2] : ''],
+      ['Per Hour', val(/hour/i), 'Points'], ['Per Day', val(/day/i), 'Points'], ['Per Week', val(/week/i), 'Points'], ['Per Month', val(/month/i), 'Points'], ['Per Year', val(/year/i), 'Points']];
+    const tiles = h('div.ptp-rates__tiles', {}, T.map(([k, v, u]) => h('div.ptp-rates__tile' + (k === 'Per Day' ? '.is-hi' : ''), {}, h('span', {}, k), h('b', {}, v), h('small', {}, u))));
+    totals.style.setProperty('display', 'none', 'important');
+    // Projection: your balance plus a month's points, twelve times
+    const balance = num(($('#nav_bonus')?.textContent.match(/[\d,]+/) || ['0'])[0]);
+    const perMonth = num(val(/month/i));
+    const W = 640, H = 220, L = 52, R = 20, B = 28, Tp = 16;
+    const pts = Array.from({ length: 13 }, (_, i) => balance + perMonth * i);
+    const lo = balance * 0.98, hi = Math.max(pts[12] * 1.04, lo + 1);
+    const X = (i) => L + (i * (W - L - R)) / 12, Y = (v) => H - B - ((v - lo) / (hi - lo)) * (H - B - Tp);
+    const short = (v) => (v >= 1e6 ? fmt(v / 1e6, v >= 1e7 ? 0 : 1) + 'M' : v >= 1e3 ? fmt(v / 1e3, 0) + 'k' : fmt(v, 0));
+    const now = new Date();
+    const mon = (i) => (i === 0 ? 'Now' : new Date(now.getFullYear(), now.getMonth() + i, 1).toLocaleString('en-US', { month: 'short' }));
+    const line = pts.map((v, i) => `${i ? 'L' : 'M'}${X(i).toFixed(1)} ${Y(v).toFixed(1)}`).join(' ');
+    const grid = [0, 1, 2, 3, 4].map((k) => { const v = lo + ((hi - lo) * k) / 4; return `<line x1="${L}" x2="${W - R}" y1="${Y(v).toFixed(1)}" y2="${Y(v).toFixed(1)}" stroke="rgba(255,255,255,.06)"/><text x="${L - 6}" y="${(Y(v) + 4).toFixed(1)}" fill="#62615d" font-size="10" text-anchor="end">${short(v)}</text>`; }).join('');
+    const xl = pts.map((_, i) => (i % 2 ? '' : `<text x="${X(i).toFixed(1)}" y="${H - 8}" fill="#62615d" font-size="10" text-anchor="middle">${mon(i)}</text>`)).join('');
+    const chart = h('div.ptp-rates__svg', { innerHTML: `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Projected balance over twelve months"><defs><linearGradient id="ptp-rates-g" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#c8a96a" stop-opacity=".35"/><stop offset="1" stop-color="#c8a96a" stop-opacity="0"/></linearGradient></defs>${grid}<path d="${line} L${X(12).toFixed(1)} ${H - B} L${X(0).toFixed(1)} ${H - B} Z" fill="url(#ptp-rates-g)"/><path d="${line}" fill="none" stroke="#c8a96a" stroke-width="2.2"/><circle cx="${X(12).toFixed(1)}" cy="${Y(pts[12]).toFixed(1)}" r="4" fill="#c8a96a"/>${xl}</svg>` });
+    const proj = h('div.ptp-rates__card', {}, h('h3', {}, 'Your Balance Over The Next Year'),
+      h('p', {}, `If you keep seeding what you seed now: about ${short(pts[12])} points by ${new Date(now.getFullYear() + 1, now.getMonth(), 1).toLocaleString('en-US', { month: 'long', year: 'numeric' })}.`), chart);
+    // Top earners from the per-torrent rows on this page
+    let top = h('div');
+    if (per) {
+      const iName = idx(per, /^torrent$/i), iHour = idx(per, /bp\/hour/i), iDay = idx(per, /bp\/day/i);
+      const rows = $$('tbody tr', per).filter((r) => r.cells.length > Math.max(iHour, iDay));
+      const data = rows.map((r) => ({ r, name: r.cells[iName].textContent.trim().split(' - ')[0], href: $('a', r.cells[iName])?.href, hour: num(r.cells[iHour].textContent), day: num(r.cells[iDay].textContent) }));
+      const max = Math.max(...data.map((d) => d.hour), 0.0001);
+      for (const d of data) d.r.cells[iHour].prepend(h('span.ptp-rates__mini', { style: `--w:${((d.hour / max) * 100).toFixed(0)}%` }));
+      per.classList.add('ptp-rates__table');
+      const sorted = [...data].sort((a, b) => b.day - a.day);
+      const shown = sorted.slice(0, 8), rest = sorted.slice(8);
+      const restDay = rest.reduce((s, d) => s + d.day, 0);
+      const maxDay = Math.max(...shown.map((d) => d.day), restDay, 0.0001);
+      const hbar = (name, day, href) => h('div.ptp-rates__hb', {}, href ? h('a', { href }, name) : h('span', {}, name), h('i', { style: `--w:${((day / maxDay) * 100).toFixed(0)}%` }), h('b', {}, fmt(day)));
+      top = h('div.ptp-rates__card', {}, h('h3', {}, 'What Earns The Most'), h('p', {}, rows.length > 8 ? 'Points per day, top torrents on this page.' : 'Points per day from each torrent.'),
+        shown.map((d) => hbar(d.name, d.day, d.href)), rest.length ? hbar(`Others (${rest.length})`, restDay) : '');
+    }
+    const charts = h('div.ptp-rates__charts', {}, proj, top);
+    const anchor = per || totals;
+    anchor.before(h('div.ptp-rates', {}, tiles, charts));
+    if (!bar.isConnected) (title ? title.after(bar) : content.prepend(bar));
+    $$('br', content).forEach((b) => b.remove());
+    document.head.append(h('style', { id: 'ptp-noir-rates' }, `
+      h2.ptp-rates__title { text-align: left !important; }
+      .ptp-rates__bar { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin: 0 0 12px; padding: 12px 16px; border: 1px solid var(--hairline, rgba(255,255,255,.075)); border-radius: 10px; background: rgba(255,255,255,.015); }
+      .ptp-rates__bar form { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; flex: 1; margin: 0; }
+      .ptp-rates__bar select { margin: 0; }
+      .ptp-rates__bar input[type="submit"] { height: 34px; padding: 0 16px; margin: 0; background: var(--accent, #c8a96a) !important; border-color: var(--accent, #c8a96a) !important; color: #0a0a0a !important; }
+      .ptp-rates__bar > .linkbox { margin: 0; padding: 0; gap: 6px; }
+      .ptp-rates__k { font-size: 10.5px; font-weight: 600; letter-spacing: .14em; text-transform: uppercase; color: var(--faint, #62615d); }
+      .ptp-rates__w { color: var(--muted, #9b9a95); }
+      .ptp-rates__tiles { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 8px; }
+      .ptp-rates__tile { padding: 14px 16px; border: 1px solid var(--hairline, rgba(255,255,255,.075)); border-radius: 10px; background: rgba(255,255,255,.015); min-width: 0; }
+      .ptp-rates__tile.is-hi { border-color: color-mix(in srgb, var(--accent, #c8a96a) 40%, transparent); background: color-mix(in srgb, var(--accent, #c8a96a) 6%, transparent); }
+      .ptp-rates__tile span { display: block; font-size: 10.5px; font-weight: 600; letter-spacing: .14em; text-transform: uppercase; color: var(--faint, #62615d); }
+      .ptp-rates__tile b { display: block; margin-top: 4px; font-size: 22px; font-weight: 700; color: var(--text, #ecebe6); font-variant-numeric: tabular-nums; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+      .ptp-rates__tile small { color: var(--muted, #9b9a95); font-size: 11.5px; }
+      .ptp-rates__charts { display: grid; grid-template-columns: 1.4fr 1fr; gap: 12px; margin: 12px 0; }
+      .ptp-rates__card { padding: 16px; border: 1px solid var(--hairline, rgba(255,255,255,.075)); border-radius: 10px; background: rgba(255,255,255,.015); min-width: 0; }
+      .ptp-rates__card h3 { margin: 0 0 2px; font-size: 13px; font-weight: 600; color: var(--text, #ecebe6); letter-spacing: 0; text-transform: none; }
+      .ptp-rates__card > p { margin: 0 0 10px; color: var(--muted, #9b9a95); font-size: 12.5px; }
+      .ptp-rates__svg svg { display: block; width: 100%; height: auto; }
+      .ptp-rates__hb { display: grid; grid-template-columns: minmax(0, 1fr) 1.2fr 70px; gap: 10px; align-items: center; padding: 5px 0; font-size: 12.5px; }
+      .ptp-rates__hb > :first-child { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--text, #ecebe6); }
+      .ptp-rates__hb i { display: block; height: 8px; border-radius: 4px; background: rgba(255,255,255,.06); position: relative; overflow: hidden; }
+      .ptp-rates__hb i::after { content: ""; position: absolute; inset: 0; width: var(--w); border-radius: 4px; background: var(--accent, #c8a96a); }
+      .ptp-rates__hb b { text-align: right; font-weight: 500; color: var(--muted, #9b9a95); font-variant-numeric: tabular-nums; }
+      table.ptp-rates__table td:not(:first-child), table.ptp-rates__table th:not(:first-child) { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+      .ptp-rates__mini { display: inline-block; width: 56px; height: 6px; margin-right: 8px; border-radius: 3px; background: rgba(255,255,255,.06); position: relative; overflow: hidden; vertical-align: middle; }
+      .ptp-rates__mini::after { content: ""; position: absolute; inset: 0; width: var(--w); background: var(--accent, #c8a96a); border-radius: 3px; }
+      #content > p.text--center { text-align: left; color: var(--muted, #9b9a95); font-size: 12.5px; margin: 0 0 8px; }
+      @media (max-width: 1200px) { .ptp-rates__tiles { grid-template-columns: repeat(4, minmax(0, 1fr)); } .ptp-rates__charts { grid-template-columns: 1fr; } }
+      @media (max-width: 600px) { .ptp-rates__tiles { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
     `));
   })();
 
