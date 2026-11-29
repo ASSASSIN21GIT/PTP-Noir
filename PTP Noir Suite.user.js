@@ -1,11 +1,16 @@
 // ==UserScript==
 // @name         PTP Noir Suite
-// @namespace    https://passthepopcorn.me/
+// @namespace    https://github.com/ASSASSIN21GIT
 // @version      1.0
+// @author       ASSASSIN21
 // @description  Companion to the Noir theme: smarter search, a richer torrent list, IMDb extras on movie pages and a Customize Noir panel.
 // @match        https://passthepopcorn.me/*
 // @match        https://*.passthepopcorn.me/*
 // @icon         https://passthepopcorn.me/favicon.ico
+// @homepageURL  https://github.com/ASSASSIN21GIT/PTP-Noir
+// @supportURL   https://github.com/ASSASSIN21GIT/PTP-Noir/issues
+// @updateURL    https://github.com/ASSASSIN21GIT/PTP-Noir/raw/main/PTP%20Noir%20Suite.user.js
+// @downloadURL  https://github.com/ASSASSIN21GIT/PTP-Noir/raw/main/PTP%20Noir%20Suite.user.js
 // @connect      api.graphql.imdb.com
 // @connect      themoviedb.org
 // @connect      www.themoviedb.org
@@ -124,6 +129,7 @@
     freezeAvatars: false,         // Animated forum avatars show one still frame; hover to play
     freezeSignatures: false,      // The same for animated images in signatures and user titles
     favicon: true,                // The Noir "P" film-frame icon in your browser tab
+    threadsFromStart: true,       // Thread links in forum search results open at the first post, not your last read one
     backToTop: true,              // A small button that appears once you scroll down
     alignSidebar: true,           // Side cards line up with the posters / panels beside them
     menuStyle: 'icons',           // Main menu: 'icons', 'capsule', 'caps', 'tiles', 'underline' or 'classic'
@@ -218,6 +224,7 @@
     linkStyle: [() => CONFIG.linkStyle, (v) => { if (['account', 'icons', 'capsules', 'caps', 'classic'].includes(v)) CONFIG.linkStyle = v; }],
     commentStyle: [() => CONFIG.commentStyle, (v) => { if (['rail', 'badge', 'meter', 'thread'].includes(v)) CONFIG.commentStyle = v; }],
     cardHover: [() => CONFIG.cardHover, (v) => { if (['expand', 'lift', 'drawer', 'peek', 'ptp'].includes(v)) CONFIG.cardHover = v; }],
+    threadsFromStart: [() => CONFIG.threadsFromStart, (v) => { CONFIG.threadsFromStart = v; }],
     backToTop: [() => CONFIG.backToTop, (v) => { CONFIG.backToTop = v; }],
     favicon: [() => CONFIG.favicon, (v) => { CONFIG.favicon = v; }],
     alignSidebar: [() => CONFIG.alignSidebar, (v) => { CONFIG.alignSidebar = v; }],
@@ -2163,6 +2170,7 @@
           rows('Forums', 'Animated images show one still frame. Hover over one to play it.', [
             ['pause', 'Freeze Animated Avatars', 'Profile pictures beside forum posts and comments.', toggle('freezeAvatars')],
             ['pause', 'Freeze Animated Signatures', 'Images in signatures and user titles.', toggle('freezeSignatures')],
+            ['Forums', 'Open Threads At The Start', 'Forum search results open threads at the first post, not your last read one.', toggle('threadsFromStart')],
           ]),
         ]],
       };
@@ -2388,6 +2396,18 @@
     document.head.append(h('link', { rel: 'icon', type: 'image/svg+xml', href: 'data:image/svg+xml,' + encodeURIComponent(svg) }));
   }
 
+  // Forum search results link every thread with gotolastread=1, which jumps to your last read post
+  if (CONFIG.threadsFromStart && /forums\.php/.test(location.pathname) && /action=search/.test(location.search)) {
+    const strip = () => $$('a[href*="gotolastread"]').forEach((a) => {
+      const u = new URL(a.href, location.href);
+      u.searchParams.delete('gotolastread');
+      u.hash = '';
+      a.href = u.toString();
+    });
+    strip();
+    onPageChange(strip);
+  }
+
   if (CONFIG.backToTop) {
     const up = h('button', { id: 'ptp-top', type: 'button', title: 'Back To Top', 'aria-label': 'Back To Top' });
     up.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 14l6-6 6 6"/></svg>';
@@ -2447,6 +2467,105 @@
     scan();
     onPageChange(scan);
   }
+
+  // Bracketed links ([New thread] [Subscribe], [Quote], [ DL | RP | PL ] …) become outlined chips with icons
+  (function noirChips() {
+    const P = (d) => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">${d}</svg>`;
+    const ICON = {
+      plus: P('<path d="M12 5v14M5 12h14"/>'),
+      bell: P('<path d="M6 16v-5a6 6 0 0 1 12 0v5l1.5 2h-15zM10 20h4"/>'),
+      search: P('<circle cx="11" cy="11" r="6.5"/><path d="M20 20l-4.2-4.2"/>'),
+      pen: P('<path d="M15 5l4 4L9 19H5v-4z"/>'),
+      clock: P('<circle cx="12" cy="12" r="8"/><path d="M12 8v4l3 2"/>'),
+      mark: P('<path d="M6 4h12v16l-6-4-6 4z"/>'),
+      film: P('<rect x="4" y="5" width="16" height="14" rx="2"/><path d="M8 5v14M16 5v14"/>'),
+      add: P('<rect x="4" y="4" width="16" height="16" rx="3"/><path d="M12 8v8M8 12h8"/>'),
+      req: P('<path d="M4 10v4h3l6 4V6L7 10zM16.5 9.5a3.5 3.5 0 0 1 0 5"/>'),
+      tool: P('<path d="M14.5 5.5a4 4 0 0 0-5 5L4 16l4 4 5.5-5.5a4 4 0 0 0 5-5l-2.5 2.5-3-1-1-3z"/>'),
+      refresh: P('<path d="M19 12a7 7 0 1 1-2.1-5M19 4v4h-4"/>'),
+      flag: P('<path d="M6 21V4h11l-2.5 4L17 12H6"/>'),
+      quote: P('<path d="M7 17c-1.5 0-2.5-1-2.5-2.6C4.5 11 6.5 8 9 7M15.5 17c-1.5 0-2.5-1-2.5-2.6 0-3.4 2-6.4 4.5-7.4"/>'),
+      trash: P('<path d="M5 7h14M9 7V5h6v2M7 7l1 13h8l1-13"/>'),
+      book: P('<path d="M5 4h10a4 4 0 0 1 4 4v12H9a4 4 0 0 1-4-4z"/>'),
+      check: P('<path d="M5 12l4.5 4.5L19 7"/>'),
+      dl: P('<path d="M12 4v11M7 10l5 5 5-5M5 20h14"/>'),
+      link: P('<path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1"/>'),
+      eye: P('<path d="M3 12s3.5-6 9-6 9 6 9 6-3.5 6-9 6-9-6-9-6z"/><circle cx="12" cy="12" r="2.5"/>'),
+      list: P('<path d="M9 7h11M9 12h11M9 17h11M4.5 7h.01M4.5 12h.01M4.5 17h.01"/>'),
+      user: P('<circle cx="12" cy="8" r="4"/><path d="M5 20c1-4 4-6 7-6s6 2 7 6"/>'),
+      mail: P('<rect x="3.5" y="5.5" width="17" height="13" rx="2"/><path d="M4 7l8 6 8-6"/>'),
+    };
+    const RULES = [
+      [/^(new (thread|topic)|create|add new)/, 'plus'], [/subscri/, 'bell'], [/search/, 'search'], [/^edit|rename/, 'pen'],
+      [/history|log$/, 'clock'], [/bookmark/, 'mark'], [/profile film|film/, 'film'], [/request/, 'req'], [/^add|upload|format$/, 'add'],
+      [/encode/, 'tool'], [/refresh|update/, 'refresh'], [/^report|^rp$/, 'flag'], [/quote/, 'quote'],
+      [/delete|remove|trash/, 'trash'], [/rules/, 'book'], [/catch up|mark .*read/, 'check'], [/^dl$|download/, 'dl'],
+      [/^pl$|permalink|link/, 'link'], [/unread|view|show/, 'eye'], [/^top \d|list/, 'list'], [/profile|user/, 'user'],
+      [/message|inbox|pm$/, 'mail'],
+    ];
+    const iconFor = (label) => { const l = label.toLowerCase(); for (const [re, k] of RULES) if (re.test(l)) return ICON[k]; return ''; };
+    const title = (t) => t.replace(/(^|[\s(/-])(\p{Ll})/gu, (m, a, b) => a + b.toUpperCase());
+    const SKIP = '#header, #ptp-ubar, .pagination, [class*="pagination"], .forum-post__bodyguard, .bbcode, .signature, .forum-post__signature, textarea, pre, code, [id^="ptp-"], [class*="ptp-cm__"], .ptp-mh, .user-info-bar';
+    const bracketed = (a) => {
+      const t = a.textContent.trim();
+      if (/^\[[^\[\]]+\]$/.test(t)) return true;
+      const prev = a.previousSibling, next = a.nextSibling;
+      return prev?.nodeType === 3 && /[\[|]\s*$/.test(prev.textContent) && next?.nodeType === 3 && /^\s*[\]|]/.test(next.textContent);
+    };
+    const chip = (a) => {
+      const label = title(a.textContent.replace(/[\[\]]/g, '').trim());
+      if (!label || /^\d{4}$/.test(label)) return;
+      for (const side of ['previousSibling', 'nextSibling']) {
+        const n = a[side];
+        if (n?.nodeType !== 3) continue;
+        n.textContent = side === 'previousSibling' ? n.textContent.replace(/\s*[\[|]\s*$/, ' ') : n.textContent.replace(/^\s*[\]|]\s*/, ' ');
+        if (/^[\s\]|\-–·]*$/.test(n.textContent)) n.textContent = '';
+        else if (side === 'previousSibling') a.classList.add('ptp-chip--after-text');
+      }
+      a.classList.add('ptp-chip');
+      if (a.closest('tr, .forum-post__heading, .basic-movie-list__torrent__action, small, sup, h2, h3')) a.classList.add('ptp-chip--sm');
+      const ic = iconFor(label);
+      a.innerHTML = (ic ? `<span class="ptp-chip__i">${ic}</span>` : '') + `<span class="ptp-chip__l"></span>`;
+      a.lastChild.textContent = label;
+    };
+    const scan = () => {
+      const root = $('#content') || document.body;
+      const todo = [];
+      for (const a of root.querySelectorAll('a')) {
+        if (a.closest(SKIP)) continue;
+        if (a.classList.contains('ptp-chip')) { if (/[\[\]]/.test(a.textContent) || !a.querySelector('.ptp-chip__l')) todo.push(a); continue; }
+        if (a.classList.contains('linkbox__link') || a.parentElement?.matches('.basic-movie-list__torrent__action') || bracketed(a)) todo.push(a);
+      }
+      todo.forEach(chip);
+      // A row where only some links got an icon reads as uneven, so those rows go text-only
+      for (const parent of new Set(todo.map((a) => a.parentElement))) {
+        const chips = [...parent.children].filter((c) => c.matches('a.ptp-chip'));
+        if (chips.some((c) => !c.querySelector('.ptp-chip__i'))) chips.forEach((c) => c.querySelector('.ptp-chip__i')?.remove());
+      }
+      for (const s of root.querySelectorAll('.basic-movie-list__torrent__action')) for (const n of [...s.childNodes]) if (n.nodeType === 3 && /^[\s\[\]|]*$/.test(n.textContent)) n.textContent = '';
+    };
+    document.head.append(h('style', { id: 'ptp-noir-chips' }, `
+      a.ptp-chip { display: inline-flex; align-items: center; gap: 6px; height: 28px; margin: 3px 6px 3px 0; padding: 0 10px; vertical-align: middle;
+        border: 1px solid var(--border-strong, #333); border-radius: var(--radius, 6px); background: var(--raised, #181818);
+        color: var(--muted, #9b9a95) !important; font-size: 12.5px; font-weight: 500; line-height: 1; white-space: nowrap; text-decoration: none !important;
+        text-transform: none !important; letter-spacing: 0 !important;
+        transition: color .15s, border-color .15s, background-color .15s; }
+      a.ptp-chip:hover { color: var(--accent, #c8a96a) !important; border-color: color-mix(in srgb, var(--accent, #c8a96a) 45%, transparent);
+        background: color-mix(in srgb, var(--accent, #c8a96a) 10%, transparent); }
+      a.ptp-chip.linkbox__link--current { color: var(--accent, #c8a96a) !important; border-color: color-mix(in srgb, var(--accent, #c8a96a) 45%, transparent);
+        background: color-mix(in srgb, var(--accent, #c8a96a) 10%, transparent); }
+      a.ptp-chip--after-text { margin-left: 8px; }
+      a.ptp-chip--sm { height: 22px; margin: 0 4px 0 0; padding: 0 7px; gap: 5px; font-size: 11.5px; }
+      .ptp-chip__i { display: inline-flex; }
+      .ptp-chip__i svg { width: 14px; height: 14px; }
+      a.ptp-chip--sm .ptp-chip__i svg { width: 12px; height: 12px; }
+      .linkbox:has(> a.ptp-chip) { display: flex; flex-wrap: wrap; align-items: center; }
+      .linkbox:has(> a.ptp-chip) > strong { margin-right: 10px; color: var(--faint, #62615d); font-size: 10.5px; font-weight: 600; letter-spacing: .14em; text-transform: uppercase; }
+      .basic-movie-list__torrent__action { display: inline-flex; align-items: center; margin-right: 6px; }
+    `));
+    scan();
+    onPageChange(scan);
+  })();
 
   // Comments on movie pages: avatar, name, vote and actions rebuilt into one of four layouts (Customize Noir → Movie Pages → Comments)
   (function noirComments() {
