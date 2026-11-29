@@ -2895,6 +2895,13 @@
         }
         me.append(tools);
       }
+      // Invite, Bonus and Donate share one pill, split by hairlines
+      const stats = ['nav_invite', 'nav_bonus', 'nav_donate'].map((id) => document.getElementById(id)).filter(Boolean);
+      if (stats.length) {
+        const pill = h('li.ptp-statpill');
+        stats[0].before(pill);
+        pill.append(...stats);
+      }
       for (const id of ['nav_inbox', 'nav_uploaded', 'nav_bookmarks', 'nav_notifications', 'nav_posts', 'nav_subscriptions', 'nav_more', 'nav_comments', 'nav_staffinbox']) {
         const a = $(`#${id} > a`);
         if (a?.dataset.ptpLabel) { a.title = a.dataset.ptpLabel; a.setAttribute('aria-label', a.dataset.ptpLabel); }
@@ -2960,26 +2967,31 @@
       html.ptp-ul--caps #header .user-info-bar__link .ptp-nnum { letter-spacing: .04em; }
       /* C · Account Menu And Icon Buttons */
       html.ptp-ul--account .ptp-acc__moved { display: none !important; }
-      html.ptp-ul--account #header :is(#nav_userinfo, #nav_upload, #nav_invite, #nav_bonus, #nav_donate) { display: flex !important; align-items: center; margin: 0 8px 0 0 !important; padding: 0 !important; }
-      html.ptp-ul--account #nav_userinfo { margin-right: 12px !important; }
+      /* Three shapes, all 32px tall and 8px round: your name, Upload, and one pill for Invite · Bonus · Donate */
+      html.ptp-ul--account .ptp-ubar__side--l { gap: 10px !important; }
+      html.ptp-ul--account #header :is(#nav_userinfo, #nav_upload, .ptp-statpill) { box-sizing: border-box; display: flex !important; align-items: center; height: 32px !important;
+        margin: 0 !important; padding: 0 !important; border: 0 !important; border-radius: 8px; list-style: none; }
       html.ptp-ul--account #header :is(#nav_userinfo, #nav_upload, #nav_invite, #nav_bonus, #nav_donate) > a,
-      html.ptp-ul--account .ptp-acc__btn { display: inline-flex !important; align-items: center; justify-content: center; gap: 7px; line-height: 1 !important; }
+      html.ptp-ul--account .ptp-acc__btn { box-sizing: border-box; display: inline-flex !important; align-items: center; justify-content: center; gap: 7px; height: 100%; line-height: 1 !important; margin: 0 !important; }
       html.ptp-ul--account #header :is(#nav_userinfo, #nav_upload, #nav_invite, #nav_bonus, #nav_donate) .ptp-nlab { display: block; line-height: 1; }
       html.ptp-ul--account #header .ptp-nico { flex: none; }
-      html.ptp-ul--account #nav_userinfo { height: 32px; padding: 0 3px 0 4px !important; border-radius: 8px; background: #1a1a1a; }
-      html.ptp-ul--account #nav_userinfo > a { height: 32px; padding: 0 10px 0 0 !important; gap: 8px; color: var(--text) !important; font-weight: 600; }
+      html.ptp-ul--account #nav_userinfo { padding: 0 3px 0 4px !important; background: #1a1a1a; }
+      html.ptp-ul--account #nav_userinfo > a { padding: 0 10px 0 0 !important; gap: 8px; color: var(--text) !important; font-weight: 600; }
       html.ptp-ul--account #nav_userinfo > a .ptp-nico { display: grid; place-items: center; width: 24px; height: 24px; border-radius: 50%; background: #262626; color: ${brass}; }
       html.ptp-ul--account #nav_userinfo > a .ptp-nico svg { width: 14px; height: 14px; }
-      .ptp-acc__tools { display: flex; align-items: center; gap: 2px; }
-      .ptp-acc__div { width: 1px; height: 18px; margin: 0 4px 0 0; background: #2c2c2c; }
-      html .ptp-acc__btn { width: 30px; height: 26px; padding: 0 !important; border-radius: 6px; color: var(--faint) !important; transition: background-color .15s, color .15s; }
+      .ptp-acc__tools { display: flex; align-items: center; gap: 2px; height: 100%; }
+      .ptp-acc__div { width: 1px; height: 16px; margin: 0 4px 0 0; background: #2c2c2c; }
+      html .ptp-acc__btn { width: 28px; height: 26px !important; padding: 0 !important; border-radius: 6px; color: var(--faint) !important; transition: background-color .15s, color .15s; }
       html .ptp-acc__btn .ptp-nico { display: block; width: 14px; height: 14px; }
       html .ptp-acc__btn:hover { background: #262626; color: var(--text) !important; } html .ptp-acc__btn.is-out:hover { color: #e07a6a !important; }
-      html.ptp-ul--account #nav_upload > a { height: 32px; padding: 0 13px !important; border-radius: 8px; background: ${brass}; color: #0a0a0a !important; font-weight: 600; }
+      html.ptp-ul--account #nav_upload > a { padding: 0 13px !important; border-radius: 8px; background: ${brass}; color: #0a0a0a !important; font-weight: 600; }
       html.ptp-ul--account #nav_upload > a .ptp-nico { display: block; width: 14px; height: 14px; } html.ptp-ul--account #nav_upload > a:hover { background: var(--accent-hover, #dcc08a); }
-      html.ptp-ul--account :is(#nav_invite, #nav_bonus, #nav_donate) > a { height: 32px; padding: 0 11px !important; border-radius: 8px; background: #181818; color: var(--muted) !important; font-size: 12.5px; }
-      html.ptp-ul--account :is(#nav_invite, #nav_bonus, #nav_donate) > a .ptp-nico { display: block; width: 13px; height: 13px; color: var(--faint); }
-      html.ptp-ul--account :is(#nav_invite, #nav_bonus, #nav_donate) > a:hover { background: #202020; color: var(--text) !important; }
+      html.ptp-ul--account .ptp-statpill { background: #181818; overflow: hidden; }
+      html.ptp-ul--account .ptp-statpill > li { display: flex !important; height: 100%; margin: 0 !important; padding: 0 !important; list-style: none; }
+      html.ptp-ul--account .ptp-statpill > li + li { border-left: 1px solid #262626; }
+      html.ptp-ul--account .ptp-statpill > li > a { padding: 0 11px !important; border-radius: 0; color: var(--muted) !important; font-size: 12.5px; }
+      html.ptp-ul--account .ptp-statpill > li > a .ptp-nico { display: block; width: 13px; height: 13px; color: var(--faint); }
+      html.ptp-ul--account .ptp-statpill > li > a:hover { background: #202020; color: var(--text) !important; }
       html.ptp-ul--account .ptp-ubar__side--r .user-info-bar__item > a.user-info-bar__link { position: relative; width: 34px; height: 34px; padding: 0 !important; justify-content: center; border-radius: 8px; }
       html.ptp-ul--account .ptp-ubar__side--r .user-info-bar__item > a.user-info-bar__link .ptp-nlab { display: none; }
       html.ptp-ul--account .ptp-ubar__side--r .user-info-bar__item > a.user-info-bar__link .ptp-nico { display: block; width: 17px; height: 17px; }
