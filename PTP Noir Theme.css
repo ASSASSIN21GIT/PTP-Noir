@@ -812,8 +812,9 @@ div.form__input:has(> ul.list--form-column) > :not(ul) { flex-basis: 100%; }
 .form__checkbox-label, .form__radio-label { display: inline-flex; align-items: center; margin: 0 14px 6px 0; color: var(--text); font-size: 13px; }
 .form__checkbox-label--with-note, .form__radio-label--with-note { margin-bottom: 0; }
 
-.generic-form, .search-form { max-width: 920px; margin: 0 auto var(--gap); }
-.generic-form--narrow, .search-form--narrow { max-width: 760px; }
+.generic-form { max-width: 920px; margin: 0 auto var(--gap); }
+.search-form { max-width: none; margin: 0 0 var(--gap); }   /* Every page search spans the page, like the header search */
+.generic-form--narrow { max-width: 760px; }
 .generic-form--full-width { max-width: none; }
 .search-form--toggleable { margin-bottom: 0; }
 .generic-form__footer, .search-form__footer {
@@ -833,29 +834,68 @@ div.form__input:has(> ul.list--form-column) > :not(ul) { flex-basis: 100%; }
 /* Simple search panels (Collections, Top 10, Inbox): one full-width bar on top instead of a centred box */
 :is(.thin, .tabs__panel, #content) > .panel.search-form:not(.search-form--toggleable):not(:has(> .panel__heading)) { max-width: none; margin: 0 0 var(--gap); }
 :is(.thin, .tabs__panel, #content) > .panel.search-form:not(.search-form--toggleable):not(:has(> .panel__heading)) form { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 18px; }
-.panel.search-form form > .grid { display: flex; align-items: center; gap: 10px; flex: 0 1 auto; margin: 0 !important; order: 2; }
-.panel.search-form form > .grid > .grid__item { width: auto !important; flex: none; padding: 0 !important; }
-.panel.search-form form > .grid:has(input[type="text"]) { flex: 1 1 240px; order: 1; }
-.panel.search-form form > .grid:has(input[type="text"]) > .grid__item:last-child { flex: 1; }
-.panel.search-form form > .grid:has(input[type="text"]) input[type="text"] { width: 100% !important; }
-.panel.search-form form > .grid:has(select) { order: 1; }
-.panel.search-form form > .grid:has(input[type="checkbox"]):not(:has(input[name*="cat"])) { order: 1; }   /* Top 10 Freeleech sits beside Tags */
-.panel.search-form form > .search-form__footer { order: 1; margin: 0 0 0 auto; padding: 0; border: 0; }
-.panel.search-form form > .grid:has(input[name*="cat"], input[type="radio"]) { flex: 1 1 100%; order: 3; }
-.panel.search-form form > .grid:has(input[type="radio"]) { order: 4; }
-.panel.search-form form > .grid .form__label { min-width: 0; padding: 0; text-align: left; white-space: nowrap; font-size: 10.5px; font-weight: 600; letter-spacing: 0.14em; text-transform: uppercase; color: var(--faint); }
-.panel.search-form form > .grid:has(input[type="radio"], input[name*="cat"]) .form__label { width: 104px; }
+:is(.thin, .tabs__panel, #content) > .panel.search-form:not(.search-form--toggleable):not(:has(> .panel__heading)) form > .grid { display: flex; align-items: center; gap: 10px; flex: 0 1 auto; margin: 0 !important; order: 2; }
+:is(.thin, .tabs__panel, #content) > .panel.search-form:not(.search-form--toggleable):not(:has(> .panel__heading)) form > .grid > .grid__item { width: auto !important; flex: none; padding: 0 !important; }
+:is(.thin, .tabs__panel, #content) > .panel.search-form:not(.search-form--toggleable):not(:has(> .panel__heading)) form > .grid:has(input[type="text"]) { flex: 1 1 240px; order: 1; }
+:is(.thin, .tabs__panel, #content) > .panel.search-form:not(.search-form--toggleable):not(:has(> .panel__heading)) form > .grid:has(input[type="text"]) > .grid__item:last-child { flex: 1; }
+:is(.thin, .tabs__panel, #content) > .panel.search-form:not(.search-form--toggleable):not(:has(> .panel__heading)) form > .grid:has(input[type="text"]) input[type="text"] { width: 100% !important; }
+:is(.thin, .tabs__panel, #content) > .panel.search-form:not(.search-form--toggleable):not(:has(> .panel__heading)) form > .grid:has(select) { order: 1; }
+:is(.thin, .tabs__panel, #content) > .panel.search-form:not(.search-form--toggleable):not(:has(> .panel__heading)) form > .grid:has(input[type="checkbox"]):not(:has(input[name*="cat"])) { order: 1; }   /* Top 10 Freeleech sits beside Tags */
+:is(.thin, .tabs__panel, #content) > .panel.search-form:not(.search-form--toggleable):not(:has(> .panel__heading)) form > .search-form__footer { order: 1; margin: 0 0 0 auto; padding: 0; border: 0; }
+:is(.thin, .tabs__panel, #content) > .panel.search-form:not(.search-form--toggleable):not(:has(> .panel__heading)) form > .grid:has(input[name*="cat"], input[type="radio"]) { flex: 1 1 100%; order: 3; }
+:is(.thin, .tabs__panel, #content) > .panel.search-form:not(.search-form--toggleable):not(:has(> .panel__heading)) form > .grid:has(input[type="radio"]) { order: 4; }
+:is(.thin, .tabs__panel, #content) > .panel.search-form:not(.search-form--toggleable):not(:has(> .panel__heading)) form > .grid .form__label { min-width: 0; padding: 0; text-align: left; white-space: nowrap; font-size: 10.5px; font-weight: 600; letter-spacing: 0.14em; text-transform: uppercase; color: var(--faint); }
+:is(.thin, .tabs__panel, #content) > .panel.search-form:not(.search-form--toggleable):not(:has(> .panel__heading)) form > .grid:has(input[type="radio"], input[name*="cat"]) .form__label { width: 104px; }
 /* Categories: "All" and every category share one tidy grid */
-.panel.search-form form > .grid > .grid__item:has(> .form__input > input[type="checkbox"]) { flex: 1; display: grid; grid-template-columns: repeat(auto-fill, 16px 170px); align-items: center; gap: 8px 8px; }
-.panel.search-form form > .grid > .grid__item:has(> .form__input > input[type="checkbox"]) > .form__input { display: contents; }
-.panel.search-form form > .grid > .grid__item:has(> .form__input > input[type="checkbox"]) label { margin: 0; font-size: 13px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.panel.search-form form > .grid > .grid__item:has(> .form__input > input[type="checkbox"]) input { margin: 0; }
-.panel.search-form form > .grid > .grid__item:has(> input[type="radio"]) { display: flex; align-items: center; gap: 8px 18px; flex-wrap: wrap; }
-.panel.search-form form > .grid > .grid__item:has(> input[type="radio"]) input { margin: 0 -10px 0 0; }
+:is(.thin, .tabs__panel, #content) > .panel.search-form:not(.search-form--toggleable):not(:has(> .panel__heading)) form > .grid > .grid__item:has(> .form__input > input[type="checkbox"]) { flex: 1; display: grid; grid-template-columns: repeat(auto-fill, 16px 170px); align-items: center; gap: 8px 8px; }
+:is(.thin, .tabs__panel, #content) > .panel.search-form:not(.search-form--toggleable):not(:has(> .panel__heading)) form > .grid > .grid__item:has(> .form__input > input[type="checkbox"]) > .form__input { display: contents; }
+:is(.thin, .tabs__panel, #content) > .panel.search-form:not(.search-form--toggleable):not(:has(> .panel__heading)) form > .grid > .grid__item:has(> .form__input > input[type="checkbox"]) label { margin: 0; font-size: 13px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+:is(.thin, .tabs__panel, #content) > .panel.search-form:not(.search-form--toggleable):not(:has(> .panel__heading)) form > .grid > .grid__item:has(> .form__input > input[type="checkbox"]) input { margin: 0; }
+:is(.thin, .tabs__panel, #content) > .panel.search-form:not(.search-form--toggleable):not(:has(> .panel__heading)) form > .grid > .grid__item:has(> input[type="radio"]) { display: flex; align-items: center; gap: 8px 18px; flex-wrap: wrap; }
+:is(.thin, .tabs__panel, #content) > .panel.search-form:not(.search-form--toggleable):not(:has(> .panel__heading)) form > .grid > .grid__item:has(> input[type="radio"]) input { margin: 0 -10px 0 0; }
 /* Inbox: radios then the search field, on one line */
 .tabs__panel > .panel.search-form form > input[type="radio"] { margin: 0 -10px 0 0; }
 .tabs__panel > .panel.search-form form > span { flex: 1 1 260px; }
 .tabs__panel > .panel.search-form form > span input { width: 100% !important; }
+
+
+
+/* Side cards: tighter headings, padding and rows, so the side column doesn't run long and empty */
+.sidebar > .panel { margin-bottom: 10px; }
+.sidebar .panel__heading { padding: 9px 14px; }
+.sidebar .panel__body { padding: 10px 14px; }
+.sidebar .panel__body > :is(ul, ol).list { margin: 0; }
+.sidebar .panel__body > :is(ul, ol).list > li { margin: 0; padding: 3px 0; line-height: 1.5; }
+.sidebar .panel__body > :is(ul, ol).list > li:empty { display: none; }
+
+/* Breadcrumb titles, one line: earlier steps smaller and muted (the suite swaps PTP's ">" for "/") */
+.page__title.ptp-crumbs { display: flex; flex-wrap: wrap; align-items: baseline; column-gap: 10px; font-size: 22px; line-height: 1.3; }
+.page__title.ptp-crumbs > a:not(.ptp-lchip) { font-size: 16px; font-weight: 500; color: var(--muted); }
+.page__title.ptp-crumbs > a:not(.ptp-lchip):hover { color: var(--accent); }
+.ptp-crumbs__sep { font-size: 16px; font-weight: 400; color: var(--faint); }
+.ptp-crumbs__cur { color: var(--text); }
+.page__title.ptp-crumbs--bottom { align-items: center; margin: 16px 0 0; padding: 10px 14px; border: 1px solid var(--hairline); border-radius: var(--radius); background: rgba(255, 255, 255, 0.015); font-size: 14px; font-weight: 600; }
+.page__title.ptp-crumbs--bottom > a:not(.ptp-lchip), .ptp-crumbs--bottom .ptp-crumbs__sep { font-size: 13px; }
+.page__title.ptp-crumbs--bottom > .ptp-crumbs__back { margin: 0 6px 0 0; }
+
+/* Search forms with labelled rows (Missing, Forum Search, Requests…): labels in a narrow left column,
+   fields fill the rest, Any / All choices sit beside their field */
+.search-form .grid:has(> .grid__item > .form__label) { display: grid; grid-template-columns: 150px minmax(0, 1fr); align-items: center; gap: 8px 18px; margin: 0 0 10px; }
+.search-form .grid:has(> .grid__item > .form__label) > .grid__item { width: auto !important; min-width: 0; padding: 0 !important; }
+.search-form .grid > .grid__item > .form__label { display: block; padding: 0; text-align: left; white-space: nowrap; font-size: 10.5px; font-weight: 600; letter-spacing: 0.14em; text-transform: uppercase; color: var(--faint); }
+.search-form .grid > .grid__item:has(> .form__label) + .grid__item { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; }
+.search-form .grid > .grid__item:has(> .form__label) + .grid__item > input.form__input:is([type="text"], [type="search"], :not([type])) { flex: 1 1 320px; width: auto !important; margin: 0; }
+.search-form .grid > .grid__item:has(> .form__label) + .grid__item > select.form__input { width: auto; margin: 0; }
+.search-form .form__radio-label, .search-form .form__checkbox-label { display: inline-flex; align-items: center; gap: 8px; margin: 0; white-space: nowrap; }
+.search-form .grid > .grid__item > .form__input:has(> ul.list--form-column) { flex: 1; display: block; }
+.search-form ul.list--form-column { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 8px 16px; margin: 0; padding: 0; float: none; width: auto; }
+.search-form ul.list--form-column > li { margin: 0; }
+.search-form ul.list--form-column label { display: inline-flex; align-items: center; gap: 8px; }
+.search-form__footer > .grid { display: grid; grid-template-columns: 150px minmax(0, 1fr); gap: 18px; align-items: center; }
+.search-form__footer > .grid > .grid__item { width: auto !important; padding: 0 !important; }
+@media (max-width: 720px) {
+  .search-form .grid:has(> .grid__item > .form__label), .search-form__footer > .grid { grid-template-columns: 1fr; gap: 6px; }
+}
 .search-form__advanced-basic-toggler { text-align: right; margin-bottom: 10px; font-size: 13px; }
 
 /* Collapsible search ("[-] Search") */
@@ -871,7 +911,7 @@ div.form__input:has(> ul.list--form-column) > :not(ul) { flex-basis: 100%; }
 .toggleable-search-form__toggler:hover { color: var(--text); }
 .toggleable-search-form__toggler-container::before, .toggleable-search-form__toggler-container::after { content: none; }
 .toggleable-search-form__search-form { margin-bottom: 0; }
-.toggleable-search-form:has(.search-form--narrow) .toggleable-search-form__toggler-container { max-width: 760px; }
+
 /* View settings: gear icon (same line icons as the suite's search menu) and a tidy list of view choices */
 #browse_settings { content: url("data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 24 24%22 fill=%22none%22 stroke=%22%239b9a95%22 stroke-width=%221.7%22 stroke-linecap=%22round%22 stroke-linejoin=%22round%22%3E%3Cpath d=%22M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.39a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2z%22/%3E%3Ccircle cx=%2212%22 cy=%2212%22 r=%223%22/%3E%3C/svg%3E"); width: 18px; height: 18px; padding: 4px; box-sizing: content-box; border-radius: var(--radius); cursor: pointer; opacity: 1; filter: none; transition: background-color var(--ease), transform .3s ease; }
 #browse_settings:hover { content: url("data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 24 24%22 fill=%22none%22 stroke=%22%23c8a96a%22 stroke-width=%221.7%22 stroke-linecap=%22round%22 stroke-linejoin=%22round%22%3E%3Cpath d=%22M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.39a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2z%22/%3E%3Ccircle cx=%2212%22 cy=%2212%22 r=%223%22/%3E%3C/svg%3E"); background: var(--hover); transform: rotate(45deg); }
