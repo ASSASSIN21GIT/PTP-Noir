@@ -2960,13 +2960,14 @@
       html.ptp-ul--caps #header .user-info-bar__link .ptp-nnum { letter-spacing: .04em; }
       /* C · Account Menu And Icon Buttons */
       html.ptp-ul--account .ptp-acc__moved { display: none !important; }
-      html.ptp-ul--account #header :is(#nav_userinfo, #nav_upload, #nav_invite, #nav_bonus, #nav_donate) { display: flex !important; align-items: center; margin: 0 3px 0 0 !important; padding: 0 !important; }
+      html.ptp-ul--account #header :is(#nav_userinfo, #nav_upload, #nav_invite, #nav_bonus, #nav_donate) { display: flex !important; align-items: center; margin: 0 8px 0 0 !important; padding: 0 !important; }
+      html.ptp-ul--account #nav_userinfo { margin-right: 12px !important; }
       html.ptp-ul--account #header :is(#nav_userinfo, #nav_upload, #nav_invite, #nav_bonus, #nav_donate) > a,
       html.ptp-ul--account .ptp-acc__btn { display: inline-flex !important; align-items: center; justify-content: center; gap: 7px; line-height: 1 !important; }
       html.ptp-ul--account #header :is(#nav_userinfo, #nav_upload, #nav_invite, #nav_bonus, #nav_donate) .ptp-nlab { display: block; line-height: 1; }
       html.ptp-ul--account #header .ptp-nico { flex: none; }
-      html.ptp-ul--account #nav_userinfo { height: 34px; padding: 0 4px 0 5px !important; border-radius: 8px; background: #1a1a1a; }
-      html.ptp-ul--account #nav_userinfo > a { height: 34px; padding: 0 10px 0 0 !important; gap: 8px; color: var(--text) !important; font-weight: 600; }
+      html.ptp-ul--account #nav_userinfo { height: 32px; padding: 0 3px 0 4px !important; border-radius: 8px; background: #1a1a1a; }
+      html.ptp-ul--account #nav_userinfo > a { height: 32px; padding: 0 10px 0 0 !important; gap: 8px; color: var(--text) !important; font-weight: 600; }
       html.ptp-ul--account #nav_userinfo > a .ptp-nico { display: grid; place-items: center; width: 24px; height: 24px; border-radius: 50%; background: #262626; color: ${brass}; }
       html.ptp-ul--account #nav_userinfo > a .ptp-nico svg { width: 14px; height: 14px; }
       .ptp-acc__tools { display: flex; align-items: center; gap: 2px; }
@@ -2974,9 +2975,9 @@
       html .ptp-acc__btn { width: 30px; height: 26px; padding: 0 !important; border-radius: 6px; color: var(--faint) !important; transition: background-color .15s, color .15s; }
       html .ptp-acc__btn .ptp-nico { display: block; width: 14px; height: 14px; }
       html .ptp-acc__btn:hover { background: #262626; color: var(--text) !important; } html .ptp-acc__btn.is-out:hover { color: #e07a6a !important; }
-      html.ptp-ul--account #nav_upload > a { height: 34px; padding: 0 14px !important; border-radius: 8px; background: ${brass}; color: #0a0a0a !important; font-weight: 600; }
+      html.ptp-ul--account #nav_upload > a { height: 32px; padding: 0 13px !important; border-radius: 8px; background: ${brass}; color: #0a0a0a !important; font-weight: 600; }
       html.ptp-ul--account #nav_upload > a .ptp-nico { display: block; width: 14px; height: 14px; } html.ptp-ul--account #nav_upload > a:hover { background: var(--accent-hover, #dcc08a); }
-      html.ptp-ul--account :is(#nav_invite, #nav_bonus, #nav_donate) > a { height: 34px; padding: 0 12px !important; border-radius: 8px; background: #1a1a1a; color: var(--muted) !important; font-size: 13px; }
+      html.ptp-ul--account :is(#nav_invite, #nav_bonus, #nav_donate) > a { height: 32px; padding: 0 11px !important; border-radius: 8px; background: #181818; color: var(--muted) !important; font-size: 12.5px; }
       html.ptp-ul--account :is(#nav_invite, #nav_bonus, #nav_donate) > a .ptp-nico { display: block; width: 13px; height: 13px; color: var(--faint); }
       html.ptp-ul--account :is(#nav_invite, #nav_bonus, #nav_donate) > a:hover { background: #202020; color: var(--text) !important; }
       html.ptp-ul--account .ptp-ubar__side--r .user-info-bar__item > a.user-info-bar__link { position: relative; width: 34px; height: 34px; padding: 0 !important; justify-content: center; border-radius: 8px; }
