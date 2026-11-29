@@ -2487,6 +2487,11 @@
     // What is actually on offer in each quality: resolution plus source (WEB, Blu-ray, Remux, Disc …), read from every torrent's name
     const QNAME = { 'Standard Definition': 'Sd', 'High Definition': 'Hd', 'Ultra High Definition': 'Uhd' };
     const tmp = document.createElement('div');
+    function sortOffer(out) {
+      const order = (x) => { const r = parseInt(x, 10) || (/PAL|NTSC/i.test(x) ? 576 : 0); return r * 10 + (/remux/i.test(x) ? 3 : /disc/i.test(x) ? 4 : /blu/i.test(x) ? 2 : /web/i.test(x) ? 1 : 0); };
+      for (const k of Object.keys(out)) out[k].sort((a, b) => order(a) - order(b));
+      return out;
+    }
     function offer(m) {
       const out = { Sd: [], Hd: [], Uhd: [] };
       for (const g of m.GroupingQualities || []) {
@@ -2506,8 +2511,7 @@
           if (label && !out[key].includes(label)) out[key].push(label);
         }
       }
-      const order = (x) => { const r = parseInt(x, 10) || (/PAL|NTSC/i.test(x) ? 576 : 0); return r * 10 + (/remux/i.test(x) ? 3 : /disc/i.test(x) ? 4 : /blu/i.test(x) ? 2 : /web/i.test(x) ? 1 : 0); };
-      for (const k of Object.keys(out)) out[k].sort((a, b) => order(a) - order(b));
+      sortOffer(out);
       const q = m.TorrentSummary || {};
       for (const [k] of QUAL) if (!out[k].length && q[k]?.length) out[k] = [...q[k]];   // Ungrouped lists only give resolutions
       return out;
@@ -2540,12 +2544,38 @@
       ];
     }
 
+    // Every torrent of a movie, not just the ones your browse filters let through (fetched once per movie, kept for the session)
+    const FULL = new Map();
+    const labelOf = (res, src, remaster, container, codec) => {
+      const remux = /remux/i.test(remaster || '');
+      const disc = /^(m2ts|iso|vob ifo)$/i.test(container || '') || /^(bd25|bd50|bd66|bd100|dvd5|dvd9)$/i.test(codec || '');
+      const s = remux ? 'Remux' : disc ? (/dvd/i.test(src || '') ? 'DVD Disc' : 'Disc') : (src || '');
+      return [res, s].filter(Boolean).join(' ');
+    };
+    function fullOffer(m) {
+      if (FULL.has(m.GroupId)) return FULL.get(m.GroupId);
+      const job = fetch(`torrents.php?id=${m.GroupId}&json=1`, { credentials: 'include', headers: { Accept: 'application/json' } })
+        .then((r) => r.json()).then((j) => {
+          const out = { Sd: [], Hd: [], Uhd: [] };
+          for (const t of j.Torrents || []) {
+            const key = QNAME[t.Quality] || (/ultra/i.test(t.Quality) ? 'Uhd' : /high/i.test(t.Quality) ? 'Hd' : 'Sd');
+            const label = labelOf(t.Resolution, t.Source, t.RemasterTitle, t.Container, t.Codec);
+            if (label && !out[key].includes(label)) out[key].push(label);
+          }
+          return sortOffer(out);
+        }).catch(() => null);
+      FULL.set(m.GroupId, job);
+      return job;
+    }
+
     // Expand In Place: ratings under the poster; title, genres, synopsis, format stacks and buttons beside it
+    // pref = what your browse filters showed; when the full list has more, those get the brass highlight
+    const buildStacks = (q, pref) => QUAL.filter(([k]) => q[k]?.length).map(([k, n]) => h('div.ptp-mh__stack', {}, h('i', {}, n),
+      q[k].map((x) => h(`span${pref && pref[k]?.includes(x) ? '.is-pref' : ''}`, {}, x))));
     function expandParts(m) {
       const url = `torrents.php?id=${m.GroupId}`;
       const all = details(m);   // [title, by, ratings, -, synopsis, formats, buttons]
-      const q = offer(m);
-      const stacks = QUAL.filter(([k]) => q[k]?.length).map(([k, n]) => h('div.ptp-mh__stack', {}, h('i', {}, n), q[k].map((x) => h('span', {}, x))));
+      const stacks = buildStacks(offer(m));
       const big = (label, value, href) => h('a.ptp-mh__big', { href, ...(href.startsWith('http') ? { target: '_blank', rel: 'noopener' } : {}) }, h('small', {}, label), h('b', {}, value));
       const ratings = h('div.ptp-mh__under', {},
         m.ImdbRating ? big('IMDb', m.ImdbRating, `https://www.imdb.com/title/${m.ImdbId}/`) : null,
@@ -2554,7 +2584,7 @@
         all[0], all[1],
         m.Tags?.length ? h('div.ptp-mh__genres', {}, m.Tags.slice(0, 4).map((t, i) => [i ? ', ' : '', h('a', { href: `torrents.php?taglist=${encodeURIComponent(t)}` }, t)])) : null,
         m.Synopsis ? h('p.ptp-mh__syn', {}, esc(m.Synopsis)) : null,
-        stacks.length ? h('div.ptp-mh__stacks', {}, stacks) : null,
+        h('div.ptp-mh__stacks', {}, stacks),
         all[6]);
       return { ratings, body, url };
     }
@@ -2622,7 +2652,16 @@
       if (style === 'expand') {
         // The synopsis gives up whole lines until everything fits above the buttons
         const body = $('.ptp-mh__body', el), syn = $('.ptp-mh__syn', el);
-        if (body && syn) { let n = 6; syn.style.webkitLineClamp = n; while (n > 1 && body.scrollHeight > body.clientHeight + 1) syn.style.webkitLineClamp = --n; }
+        const fitSyn = () => { if (body && syn) { let n = 6; syn.style.webkitLineClamp = n; while (n > 1 && body.scrollHeight > body.clientHeight + 1) syn.style.webkitLineClamp = --n; } };
+        fitSyn();
+        // Then swap in every quality the movie has, with the ones your filters showed in brass
+        const shown = offer(m);
+        Promise.resolve(fullOffer(m)).then((full) => {
+          if (!full || open?.el !== el) return;
+          const more = Object.keys(full).some((k) => full[k].some((x) => !shown[k].includes(x)));
+          const box = $('.ptp-mh__stacks', el);
+          if (box) { box.replaceChildren(...buildStacks(full, more ? shown : null)); fitSyn(); }
+        });
         // Start on the next frame so the browser has painted the closed state; then one smooth sweep
         requestAnimationFrame(() => requestAnimationFrame(() => { if (open?.el !== el) return; el.classList.add('is-open'); el.style.clipPath = el.dataset.open; }));
       }
@@ -2718,6 +2757,8 @@
       .ptp-mh__stacks { display: flex; align-items: flex-start; gap: 8px; margin: auto 0 12px; padding-top: 12px; }
       .ptp-mh__stack { display: flex; flex-direction: column; gap: 4px; min-width: 64px; }
       .ptp-mh__stack i { margin: 0 0 1px 2px; color: var(--faint, #62615d); font-style: normal; font-weight: 700; font-size: 10px; letter-spacing: .12em; }
+      .ptp-mh__stack span.is-pref { border-color: color-mix(in srgb, var(--accent, #c8a96a) 55%, transparent); background: color-mix(in srgb, var(--accent, #c8a96a) 10%, #161616); color: var(--text); }
+      .ptp-mh__stacks:empty { display: none; }
       .ptp-mh__stack span { padding: 2px 8px; border: 1px solid var(--mh-b); border-radius: 5px; background: #161616; color: var(--muted); font-size: 12px; text-align: center; white-space: nowrap; }
       .ptp-mh--expand .ptp-mh__btns { margin-top: 0; flex-wrap: nowrap; }
       .ptp-mh--expand:not(:has(.ptp-mh__stacks)) .ptp-mh__btns { margin-top: auto; }
