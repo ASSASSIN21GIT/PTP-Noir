@@ -2505,12 +2505,18 @@
     ];
     const iconFor = (label) => { const l = label.toLowerCase(); for (const [re, k] of RULES) if (re.test(l)) return ICON[k]; return ''; };
     const title = (t) => t.replace(/(^|[\s(/-])(\p{Ll})/gu, (m, a, b) => a + b.toUpperCase());
-    const SKIP = '#header, #ptp-ubar, .pagination, [class*="pagination"], .forum-post__bodyguard, .bbcode, .signature, .forum-post__signature, textarea, pre, code, [id^="ptp-"], [class*="ptp-cm__"], .ptp-mh, .user-info-bar';
+    const SKIP = '#header, #ptp-ubar, .panel__heading, .pagination, [class*="pagination"], .forum-post__bodyguard, .bbcode, .signature, .forum-post__signature, textarea, pre, code, [id^="ptp-"], [class*="ptp-cm__"], .ptp-mh, .user-info-bar';
     const bracketed = (a) => {
       const t = a.textContent.trim();
       if (/^\[[^\[\]]+\]$/.test(t)) return true;
       const prev = a.previousSibling, next = a.nextSibling;
-      return prev?.nodeType === 3 && /[\[|]\s*$/.test(prev.textContent) && next?.nodeType === 3 && /^\s*[\]|]/.test(next.textContent);
+      if (prev?.nodeType !== 3 || next?.nodeType !== 3 || !/^\s*[\]|]/.test(next.textContent)) return false;
+      if (/\[\s*$/.test(prev.textContent)) return true;
+      // A "|" only counts inside an open bracket, as in [ DL | RP | PL ], not between plain tabs like A | B | C
+      if (!/\|\s*$/.test(prev.textContent)) return false;
+      let text = '';
+      for (let n = a.previousSibling; n; n = n.previousSibling) text = (n.nodeType === 3 ? n.textContent : '') + text;
+      return text.lastIndexOf('[') > text.lastIndexOf(']');
     };
     const chip = (a) => {
       const label = title(a.textContent.replace(/[\[\]]/g, '').trim());
