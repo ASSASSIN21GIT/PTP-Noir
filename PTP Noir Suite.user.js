@@ -36,7 +36,7 @@
     • Torrent details: a Subtitles column in MediaInfo and BDInfo boxes.
     • Movie page (from IMDb): Ratings & Parents Guide, cast photos, Technical Specs, Box Office, Awards, Keywords,
       Alternate Versions, Soundtrack and More Like This.
-    • Everywhere: one Show / Hide control with a slide, back to top, the Noir tab icon, footer credits,
+    • Everywhere: one Show / Hide control with a slide, back to top, the Noir tab icon, a small Noir footer,
       optional still frames for animated forum avatars and signatures.
 
   Replaces these scripts (turn them off so nothing shows twice):
@@ -125,7 +125,7 @@
       hideForced: false,
     },
 
-    footerCredits: true,          // "Noir · ASSASSIN21 | Credits" at the bottom of every page
+    footerCredits: true,          // "Noir · ASSASSIN21 | Film Data From IMDb & TMDB" at the bottom of every page
     freezeAvatars: false,         // Animated forum avatars show one still frame; hover to play
     freezeSignatures: false,      // The same for animated images in signatures and user titles
     favicon: true,                // The Noir "P" film-frame icon in your browser tab
@@ -690,26 +690,11 @@
     .ptp-time--latest .time, .time.ptp-time--latest { color: ${C.accent} !important; font-weight: 600; }
     .ptp-time--latest .time::before, .time.ptp-time--latest::before { content: "● "; font-size: 8px; vertical-align: 2px; }
 
-    /* Footer credits */
+    /* Footer */
     #ptp-noir-footer { clear: both; margin: 24px 0 0; padding: 14px 20px 18px; border-top: 1px solid #181818; text-align: center; color: #45443f; font-size: 11px; line-height: 1.5; }
-    #ptp-noir-footer .ptp-f-me, #ptp-noir-footer .ptp-f-toggle { font: 600 9.5px/1 var(--font, inherit); letter-spacing: .26em; text-transform: uppercase; color: #45443f; }
+    #ptp-noir-footer .ptp-f-me { font: 600 9.5px/1 var(--font, inherit); letter-spacing: .26em; text-transform: uppercase; color: #45443f; }
     #ptp-noir-footer .ptp-f-me b { color: #7d6a45; font-weight: 600; }
     #ptp-noir-footer .ptp-f-sep { margin: 0 12px; color: #2e2d2a; }
-    #ptp-noir-footer .ptp-f-toggle { height: auto !important; margin: 0 !important; padding: 0 !important; border: 0 !important; background: none !important; box-shadow: none !important;
-      color: #45443f !important; font: 600 9.5px/1 var(--font, inherit) !important; letter-spacing: .26em !important; text-transform: uppercase !important; cursor: pointer; }
-    #ptp-noir-footer .ptp-f-toggle:hover, #ptp-noir-footer.is-open .ptp-f-toggle { color: ${C.faint} !important; }
-    #ptp-noir-footer .ptp-f-toggle::after { content: "▸"; margin-left: 6px; letter-spacing: 0; }
-    #ptp-noir-footer .ptp-f-list { display: grid; grid-template-rows: 0fr; opacity: 0; line-height: 1.9; margin-top: 0;
-      transition: grid-template-rows .45s cubic-bezier(.2, .7, .2, 1), opacity .35s ease, margin-top .45s cubic-bezier(.2, .7, .2, 1); }
-    #ptp-noir-footer .ptp-f-list > div { min-height: 0; overflow: hidden; }
-    #ptp-noir-footer.is-open .ptp-f-list { grid-template-rows: 1fr; opacity: 1; margin-top: 12px; }
-    #ptp-noir-footer .ptp-f-toggle::after { display: inline-block; transition: transform .3s ease; }
-    #ptp-noir-footer.is-open .ptp-f-toggle::after { transform: rotate(90deg); }
-    #ptp-noir-footer .ptp-f-item { margin: 0 10px; white-space: nowrap; }
-    #ptp-noir-footer .ptp-f-dot { color: #2e2d2a; }
-    #ptp-noir-footer a { color: ${C.faint} !important; text-decoration: none !important; border-bottom: 1px dotted #2e2d2a; }
-    #ptp-noir-footer a:hover { color: ${C.accent} !important; border-bottom-color: #7d6a45; }
-    #ptp-noir-footer .ptp-f-data { margin-top: 8px; font-size: 10px; color: #3a3935; }
 
     /* Home page: new releases */
     #ptp-upcoming .ptp-up-tab { color: ${C.faint} !important; text-decoration: none !important; white-space: nowrap; }
@@ -894,7 +879,6 @@
       #torrent-table :is(th, td).ptp-time { display: none; }   /* Frees room so the torrent table fits a phone without scrolling */
       .ptp-hl-tools { margin-left: 6px; }
       #ptp-noir-footer { padding: 12px 12px 16px; }
-      #ptp-noir-footer .ptp-f-item { white-space: normal; }
       .ptp-panel-right { float: none; display: flex; flex-wrap: wrap; margin-top: 6px; }
     }
   `;
@@ -3495,40 +3479,13 @@
   onPageChange(fitTables);
 
   /* ==========================================================================
-     5. Footer credits (every page)
+     5. Footer (every page)
      ========================================================================== */
-  const CREDITS = [
-    // [script, forum thread, author, author profile]; shown in alphabetical order
-    ['PTP Sideways', 'forums.php?action=viewthread&threadid=47425', 'Prism16', 'user.php?id=121309'],
-    ['PTP Improved Tags', 'forums.php?action=viewthread&threadid=44070', 'jmxd', 'user.php?id=89094'],
-    ['PTP Subtitle Tags', 'forums.php?action=viewthread&threadid=39088&postid=1887953#post1887953', 'SB100', 'user.php?id=123855'],
-    ['Combined iMDB', 'forums.php?action=viewthread&threadid=44361', 'Audionut', 'user.php?id=86843'],
-    ['IMDB GraphQL API', 'forums.php?action=viewthread&threadid=44185', 'hyperstupid', 'user.php?id=127915'],
-    ['Time Column', 'forums.php?action=viewthread&threadid=38189', 'mcnellis', 'user.php?id=22759'],
-    ['Cast Photos', 'forums.php?action=viewthread&threadid=33013', 'Chameleon', 'user.php?id=63066'],
-    ['IMDb Technical Info', 'forums.php?action=viewthread&threadid=39622', 'astonmartin34', 'user.php?id=111982'],
-    ['Coming Soon', 'forums.php?action=viewthread&threadid=39968', 'bluecarpet', 'user.php?id=117626'],
-  ].sort((a, b) => a[0].localeCompare(b[0], 'en', { sensitivity: 'base' }));
   if (CONFIG.footerCredits && !$('#ptp-noir-footer')) {
-    const footer = h('div', { id: 'ptp-noir-footer' });
-    const key = 'ptp-noir-open:footer-credits';
-    try { if (localStorage.getItem(key) === '1') footer.classList.add('is-open'); } catch (e) {}
-    const toggle = h('button.ptp-f-toggle', { type: 'button', title: 'Show Or Hide Credits' }, 'Credits');
-    toggle.addEventListener('click', () => {
-      const open = footer.classList.toggle('is-open');
-      try { localStorage.setItem(key, open ? '1' : '0'); } catch (e) {}
-    });
-    const items = CREDITS.map(([script, thread, author, authorLink], i) => [
-      i ? h('span.ptp-f-dot', {}, '·') : null,
-      h('span.ptp-f-item', {},
-        h('a', { href: '/' + thread, title: `${script} On The PTP Forums` }, script),
-        author ? [' by ', authorLink ? h('a', { href: '/' + authorLink, title: `${author}'s Profile` }, author) : author] : null),
-    ]);
-    footer.append(
+    const footer = h('div', { id: 'ptp-noir-footer' },
       h('span.ptp-f-me', {}, 'Noir · ', h('b', {}, 'ASSASSIN21')),
       h('span.ptp-f-sep', {}, '|'),
-      toggle,
-      h('div.ptp-f-list', {}, h('div', {}, items, h('div.ptp-f-data', {}, 'Film Data From IMDb & TMDB'))));
+      h('span.ptp-f-me', {}, 'Film Data From IMDb & TMDB'));
     const siteFooter = $('#footer');
     if (siteFooter) siteFooter.before(footer); else document.body.append(footer);
   }
