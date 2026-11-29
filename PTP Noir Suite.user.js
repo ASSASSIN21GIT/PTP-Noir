@@ -2879,18 +2879,21 @@
     root.classList.add(`ptp-ul--${linkStyle}`);
 
     if (linkStyle === 'account') {
-      // Your name opens a little menu with Edit and Logout; the right group shows icons with Noir tooltips
+      // Edit and Log Out live inside your name pill as two small icon buttons; the right group shows icons with Noir tooltips
       const me = $('#nav_userinfo'), edit = $('#nav_useredit'), out = $('#nav_logout');
       if (me && (edit || out)) {
-        const btn = h('button.ptp-acc__chev', { type: 'button', 'aria-label': 'Account Menu', 'aria-expanded': 'false' }, svg('chev'));
-        const menu = h('div.ptp-acc__menu', { hidden: true },
-          [edit, out].filter(Boolean).map((li) => { const a = $('a', li).cloneNode(true); li.classList.add('ptp-acc__moved'); return a; }));
         me.classList.add('ptp-acc');
-        me.append(btn, menu);
-        const set = (open) => { menu.hidden = !open; btn.setAttribute('aria-expanded', String(open)); me.classList.toggle('is-open', open); };
-        btn.addEventListener('click', (e) => { e.preventDefault(); e.stopPropagation(); set(menu.hidden); });
-        document.addEventListener('click', (e) => { if (!me.contains(e.target)) set(false); });
-        document.addEventListener('keydown', (e) => { if (e.key === 'Escape') set(false); });
+        const tools = h('span.ptp-acc__tools', {}, h('span.ptp-acc__div'));
+        for (const [li, id, tip] of [[edit, 'nav_useredit', 'Edit Profile'], [out, 'nav_logout', 'Log Out']]) {
+          if (!li) continue;
+          const src = $('a', li);
+          const a = h('a.ptp-acc__btn', { href: src.getAttribute('href'), title: tip, 'aria-label': tip }, svg(id));
+          if (src.getAttribute('onclick')) a.setAttribute('onclick', src.getAttribute('onclick'));
+          if (id === 'nav_logout') a.classList.add('is-out');
+          tools.append(a);
+          li.classList.add('ptp-acc__moved');
+        }
+        me.append(tools);
       }
       for (const id of ['nav_inbox', 'nav_uploaded', 'nav_bookmarks', 'nav_notifications', 'nav_posts', 'nav_subscriptions', 'nav_more', 'nav_comments', 'nav_staffinbox']) {
         const a = $(`#${id} > a`);
@@ -2957,21 +2960,23 @@
       html.ptp-ul--caps #header .user-info-bar__link .ptp-nnum { letter-spacing: .04em; }
       /* C · Account Menu And Icon Buttons */
       html.ptp-ul--account .ptp-acc__moved { display: none !important; }
-      html.ptp-ul--account #nav_userinfo { position: relative; display: flex !important; align-items: center; margin-right: 4px !important; border: 1px solid var(--hairline, #262626); border-radius: 18px; }
-      html.ptp-ul--account #nav_userinfo > a { height: 32px; padding: 0 2px 0 3px !important; color: var(--text) !important; font-weight: 600; }
-      html.ptp-ul--account #nav_userinfo > a .ptp-nico { display: grid; place-items: center; width: 26px; height: 26px; border-radius: 50%; background: #262626; color: ${brass}; }
-      html.ptp-ul--account #nav_userinfo > a .ptp-nico svg { width: 15px; height: 15px; }
-      html .ptp-acc__chev { display: grid; place-items: center; width: 26px; height: 32px; margin: 0; padding: 0 8px 0 2px !important; border: 0 !important; background: none !important; color: var(--faint) !important;
-        box-shadow: none !important; cursor: pointer; } html .ptp-acc__chev .ptp-nico { display: block; width: 13px; height: 13px; transition: transform .2s; }
-      html .ptp-acc.is-open .ptp-acc__chev .ptp-nico { transform: rotate(180deg); } html .ptp-acc__chev:hover { color: var(--text) !important; }
-      .ptp-acc__menu { position: absolute; top: calc(100% + 6px); left: 0; z-index: 1003; min-width: 170px; padding: 6px; border: 1px solid var(--hairline, #2a2a2a); border-radius: 8px; background: #121212;
-        box-shadow: 0 18px 40px rgba(0, 0, 0, .6); animation: ptp-cn-in .18s ease both; }
-      .ptp-acc__menu[hidden] { display: none; }
-      html .ptp-acc__menu a { display: flex !important; align-items: center; gap: 10px; height: 34px; padding: 0 10px !important; border-radius: 5px; color: var(--muted) !important; font-size: 13px; text-transform: none; letter-spacing: 0; }
-      html .ptp-acc__menu a .ptp-nico { display: block; color: var(--faint); } html .ptp-acc__menu a:hover { background: rgba(255, 255, 255, .05); color: var(--text) !important; }
-      html.ptp-ul--account #nav_upload > a { height: 32px; padding: 0 13px !important; margin: 0 2px; border-radius: 7px; background: ${brass}; color: #0a0a0a !important; font-weight: 600; }
+      html.ptp-ul--account #header :is(#nav_userinfo, #nav_upload, #nav_invite, #nav_bonus, #nav_donate) { display: flex !important; align-items: center; margin: 0 3px 0 0 !important; padding: 0 !important; }
+      html.ptp-ul--account #header :is(#nav_userinfo, #nav_upload, #nav_invite, #nav_bonus, #nav_donate) > a,
+      html.ptp-ul--account .ptp-acc__btn { display: inline-flex !important; align-items: center; justify-content: center; gap: 7px; line-height: 1 !important; }
+      html.ptp-ul--account #header :is(#nav_userinfo, #nav_upload, #nav_invite, #nav_bonus, #nav_donate) .ptp-nlab { display: block; line-height: 1; }
+      html.ptp-ul--account #header .ptp-nico { flex: none; }
+      html.ptp-ul--account #nav_userinfo { height: 34px; padding: 0 4px 0 5px !important; border-radius: 8px; background: #1a1a1a; }
+      html.ptp-ul--account #nav_userinfo > a { height: 34px; padding: 0 10px 0 0 !important; gap: 8px; color: var(--text) !important; font-weight: 600; }
+      html.ptp-ul--account #nav_userinfo > a .ptp-nico { display: grid; place-items: center; width: 24px; height: 24px; border-radius: 50%; background: #262626; color: ${brass}; }
+      html.ptp-ul--account #nav_userinfo > a .ptp-nico svg { width: 14px; height: 14px; }
+      .ptp-acc__tools { display: flex; align-items: center; gap: 2px; }
+      .ptp-acc__div { width: 1px; height: 18px; margin: 0 4px 0 0; background: #2c2c2c; }
+      html .ptp-acc__btn { width: 30px; height: 26px; padding: 0 !important; border-radius: 6px; color: var(--faint) !important; transition: background-color .15s, color .15s; }
+      html .ptp-acc__btn .ptp-nico { display: block; width: 14px; height: 14px; }
+      html .ptp-acc__btn:hover { background: #262626; color: var(--text) !important; } html .ptp-acc__btn.is-out:hover { color: #e07a6a !important; }
+      html.ptp-ul--account #nav_upload > a { height: 34px; padding: 0 14px !important; border-radius: 8px; background: ${brass}; color: #0a0a0a !important; font-weight: 600; }
       html.ptp-ul--account #nav_upload > a .ptp-nico { display: block; width: 14px; height: 14px; } html.ptp-ul--account #nav_upload > a:hover { background: var(--accent-hover, #dcc08a); }
-      html.ptp-ul--account :is(#nav_invite, #nav_bonus, #nav_donate) > a { height: 30px; margin: 0 2px; padding: 0 11px !important; border-radius: 15px; background: #181818; color: var(--muted) !important; font-size: 12.5px; }
+      html.ptp-ul--account :is(#nav_invite, #nav_bonus, #nav_donate) > a { height: 34px; padding: 0 12px !important; border-radius: 8px; background: #1a1a1a; color: var(--muted) !important; font-size: 13px; }
       html.ptp-ul--account :is(#nav_invite, #nav_bonus, #nav_donate) > a .ptp-nico { display: block; width: 13px; height: 13px; color: var(--faint); }
       html.ptp-ul--account :is(#nav_invite, #nav_bonus, #nav_donate) > a:hover { background: #202020; color: var(--text) !important; }
       html.ptp-ul--account .ptp-ubar__side--r .user-info-bar__item > a.user-info-bar__link { position: relative; width: 34px; height: 34px; padding: 0 !important; justify-content: center; border-radius: 8px; }
