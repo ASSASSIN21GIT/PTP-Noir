@@ -2813,128 +2813,131 @@
     onPageChange(scan);
   })();
 
-  // Bonus Points: the balance and a one-line send form on top, the nine shops as big tiles in a 3 × 3 grid
+  // Bonus Points: one band with your balance, About / Rates and Send Points (opens a one-line form in the band),
+  // then the shops as equal-height cards grouped as Account, Ratio and Community
   (function noirBonus() {
     if (location.pathname !== '/bonus.php' || /[?&](store|action)=/.test(location.search)) return;
     const boxes = $$('#bp_send');
     const send = boxes.find((b) => b.matches('.panel')), shopBox = boxes.find((b) => b.querySelector('table'));
-    if (!send || !shopBox || $('.ptp-bonus')) return;
+    if (!send || !shopBox || $('.ptp-bal')) return;
     const ICON = { invites: 'person', upload: 'tray-up', points: 'rotate-ccw', title: 'tag', hats: 'sparkle', freeleech: 'gift', freeleech2: 'gift', features: 'lock', profilefilm: 'film', requests: 'megaphone' };
-    const tiles = $$('tbody tr', shopBox).map((tr) => {
-      const a = $('a', tr); if (!a) return null;
+    const GROUP = { invites: 'Account', title: 'Account', features: 'Account', profilefilm: 'Account', upload: 'Ratio', points: 'Ratio', freeleech: 'Community', freeleech2: 'Community', requests: 'Community', hats: 'Community' };
+    const groups = {};
+    for (const tr of $$('tbody tr', shopBox)) {
+      const a = $('a', tr); if (!a) continue;
       const store = (a.getAttribute('href').match(/store=([\w-]+)/) || [])[1] || '';
       const desc = (tr.cells[1]?.textContent || '').trim().replace(/^use your (points|upload) to /i, '').replace(/^./, (c) => c.toUpperCase());
       a.textContent = a.textContent.trim().replace(/^purchase\s+/i, '');
-      a.classList.add('ptp-tile__a');
-      return h('div.ptp-tile', {}, h('span.ptp-tile__i', { innerHTML: NSVG(ICON[store] || 'gift') }), a, h('p', {}, desc ? desc + '.' : ''), h('span.ptp-tile__go', {}, 'Open Shop'));
-    }).filter(Boolean);
-    // The send form becomes one line: who, how much, an optional message, anonymous, Send
+      a.classList.add('ptp-shop__a');
+      const card = h('div.ptp-shop', {}, h('span.ptp-shop__i', { innerHTML: NSVG(ICON[store] || 'gift') }), a, h('p', {}, desc ? desc + '.' : ''),
+        h('div.ptp-shop__ft', {}, h('span.ptp-shop__go', {}, 'Open Shop'), h('span.ptp-shop__arr', { innerHTML: NSVG('chevron-down') })));
+      (groups[GROUP[store] || 'More'] ||= []).push(card);
+    }
+    // Send form: one line, shown when you press Send Points
     const form = $('form', send);
     const f = (n) => $(`[name="${n}"]`, form);
     const target = f('target'), amount = f('amount'), msg = f('message'), anon = f('anonymous'), submit = $('input[type="submit"]', form);
-    const ph = [[target, 'Send To (Username Or Link)'], [amount, 'Amount'], [msg, 'Message (Optional)']];
-    for (const [el, t] of ph) if (el) el.placeholder = t;
+    for (const [el, t] of [[target, 'Username Or Profile Link'], [amount, 'Amount'], [msg, 'Message (Optional)']]) if (el) el.placeholder = t;
     if (anon) { anon.id ||= 'ptp-bp-anon'; for (const l of $$('.form__checkbox-label', form)) l.remove(); }
     if (submit) submit.value = 'Send';
     const line = h('div.ptp-bal__send', {}, target, amount, msg, anon ? h('label.ptp-bal__anon', { htmlFor: anon.id }, anon, 'Anonymous') : '', submit);
     for (const g of $$(':scope > .grid, :scope > .generic-form__footer', form)) g.remove();
     form.append(line);
+    form.hidden = true;
     const bal = ($('#nav_bonus')?.textContent.match(/[\d,]+/) || [''])[0];
     const links = $('#content .thin > .linkbox, #content > .linkbox');
-    const bar = h('div.ptp-bal', {}, h('div.ptp-bal__n', {}, h('span', {}, 'Your Points'), h('b', {}, bal || '—')), form, links || '');
-    send.before(bar, h('div.ptp-tiles', {}, tiles));
+    const toggle = h('button.ptp-bal__toggle', { type: 'button', 'aria-expanded': 'false', onclick: () => {
+      form.hidden = !form.hidden; toggle.setAttribute('aria-expanded', String(!form.hidden)); toggle.classList.toggle('is-on', !form.hidden); if (!form.hidden) target?.focus();
+    } }, h('span', { innerHTML: NSVG('envelope') }), 'Send Points');
+    const bar = h('div.ptp-bal', {}, h('div.ptp-bal__n', {}, h('span', {}, 'Your Points'), h('b', {}, bal || '—')), h('span.ptp-bal__sp'), links || '', toggle, form);
+    const body = ['Account', 'Ratio', 'Community', 'More'].filter((g) => groups[g]).map((g) => [h('div.ptp-shops__h', {}, h('span', {}, g), h('i')), h('div.ptp-shops', {}, groups[g])]);
+    send.before(bar, ...body.flat());
     send.style.setProperty('display', 'none', 'important');
     shopBox.style.setProperty('display', 'none', 'important');
     document.head.append(h('style', { id: 'ptp-noir-bonus' }, `
-      .ptp-bal { display: flex; flex-wrap: wrap; align-items: center; gap: 14px 22px; margin: 0 0 14px; padding: 14px 18px; border: 1px solid var(--hairline, rgba(255,255,255,.075)); border-radius: 10px; background: rgba(255,255,255,.015); }
+      .ptp-bal { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 10px; margin: 0 0 6px; padding: 18px 20px; border: 1px solid var(--hairline, rgba(255,255,255,.075)); border-radius: 10px;
+        background: linear-gradient(120deg, color-mix(in srgb, var(--accent, #c8a96a) 9%, transparent), rgba(0,0,0,.3) 55%); }
       .ptp-bal__n span { display: block; font-size: 10.5px; font-weight: 600; letter-spacing: .14em; text-transform: uppercase; color: var(--faint, #62615d); }
-      .ptp-bal__n b { display: block; font-size: 26px; font-weight: 700; line-height: 1.15; color: var(--text, #ecebe6); font-variant-numeric: tabular-nums; }
-      .ptp-bal > form { flex: 1 1 520px; margin: 0; }
-      .ptp-bal__send { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
-      .ptp-bal__send > input[name="target"] { flex: 2 1 200px; width: auto !important; margin: 0; }
-      .ptp-bal__send > input[name="amount"] { flex: 0 1 130px; width: auto !important; margin: 0; }
-      .ptp-bal__send > textarea[name="message"] { flex: 2 1 200px; width: auto !important; height: 36px !important; min-height: 36px; margin: 0; resize: none; padding-top: 8px; }
-      .ptp-bal__anon { display: inline-flex; align-items: center; gap: 8px; color: var(--muted, #9b9a95); white-space: nowrap; }
-      .ptp-bal__send > input[type="submit"] { height: 36px; padding: 0 16px; margin: 0; }
+      .ptp-bal__n b { display: block; font-size: 32px; font-weight: 700; line-height: 1.1; color: var(--text, #ecebe6); font-variant-numeric: tabular-nums; }
+      .ptp-bal__sp { flex: 1; }
       .ptp-bal > .linkbox { margin: 0; padding: 0; gap: 6px; }
-      .ptp-tiles { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
-      .ptp-tile { position: relative; display: flex; flex-direction: column; align-items: center; gap: 8px; padding: 22px 16px; text-align: center;
-        border: 1px solid var(--hairline, rgba(255,255,255,.075)); border-radius: 12px; background: rgba(255,255,255,.015); transition: border-color .15s, background-color .15s; }
-      .ptp-tile:hover { border-color: color-mix(in srgb, var(--accent, #c8a96a) 40%, transparent); background: color-mix(in srgb, var(--accent, #c8a96a) 4%, transparent); }
-      .ptp-tile__i { display: grid; place-content: center; width: 52px; height: 52px; border-radius: 14px; background: color-mix(in srgb, var(--accent, #c8a96a) 14%, transparent); color: var(--accent, #c8a96a); }
-      .ptp-tile__i svg { width: 24px; height: 24px; }
-      a.ptp-tile__a { font-size: 15px; font-weight: 600; color: var(--text, #ecebe6) !important; }
-      a.ptp-tile__a::after { content: ""; position: absolute; inset: 0; border-radius: 12px; }
-      .ptp-tile p { margin: 0; min-height: 2.6em; color: var(--muted, #9b9a95); font-size: 12.5px; }
-      .ptp-tile__go { display: inline-flex; align-items: center; height: 24px; padding: 0 9px; border: 1px solid var(--border-strong, #333); border-radius: 6px; background: var(--raised, #181818); color: var(--muted, #9b9a95); font-size: 11.5px; }
-      .ptp-tile:hover .ptp-tile__go { color: var(--accent, #c8a96a); border-color: color-mix(in srgb, var(--accent, #c8a96a) 45%, transparent); }
-      @media (max-width: 900px) { .ptp-tiles { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
-      @media (max-width: 560px) { .ptp-tiles { grid-template-columns: 1fr; } }
+      .ptp-bal__toggle { display: inline-flex; align-items: center; gap: 6px; height: 28px; padding: 0 10px; border: 1px solid color-mix(in srgb, var(--accent, #c8a96a) 45%, transparent); border-radius: 6px;
+        background: color-mix(in srgb, var(--accent, #c8a96a) 10%, transparent); color: var(--accent, #c8a96a); font-size: 12.5px; cursor: pointer; }
+      .ptp-bal__toggle span { display: inline-flex; } .ptp-bal__toggle svg { width: 14px; height: 14px; }
+      .ptp-bal__toggle.is-on { background: var(--accent, #c8a96a); color: #0a0a0a; }
+      .ptp-bal > form { flex: 1 1 100%; margin: 4px 0 0; padding-top: 14px; border-top: 1px solid var(--hairline, rgba(255,255,255,.075)); }
+      .ptp-bal > form[hidden] { display: none !important; }
+      .ptp-bal__send { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+      .ptp-bal__send > input[name="target"] { flex: 2 1 220px; width: auto !important; margin: 0; }
+      .ptp-bal__send > input[name="amount"] { flex: 0 1 140px; width: auto !important; margin: 0; }
+      .ptp-bal__send > textarea[name="message"] { flex: 2 1 220px; width: auto !important; height: 36px !important; min-height: 36px; margin: 0; resize: none; padding-top: 8px; }
+      .ptp-bal__anon { display: inline-flex; align-items: center; gap: 8px; color: var(--muted, #9b9a95); white-space: nowrap; }
+      .ptp-bal__send > input[type="submit"] { height: 36px; padding: 0 18px; margin: 0; background: var(--accent, #c8a96a) !important; border-color: var(--accent, #c8a96a) !important; color: #0a0a0a !important; }
+      .ptp-shops__h { display: flex; align-items: center; gap: 12px; margin: 20px 0 10px; }
+      .ptp-shops__h span { font-size: 10.5px; font-weight: 600; letter-spacing: .14em; text-transform: uppercase; color: var(--faint, #62615d); }
+      .ptp-shops__h i { flex: 1; height: 1px; background: var(--hairline, rgba(255,255,255,.075)); }
+      .ptp-shops { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; }
+      .ptp-shop { position: relative; display: flex; flex-direction: column; gap: 10px; min-height: 160px; padding: 16px; border: 1px solid var(--hairline, rgba(255,255,255,.075)); border-radius: 10px;
+        background: rgba(255,255,255,.015); transition: border-color .15s, background-color .15s; }
+      .ptp-shop:hover { border-color: color-mix(in srgb, var(--accent, #c8a96a) 40%, transparent); background: color-mix(in srgb, var(--accent, #c8a96a) 4%, transparent); }
+      .ptp-shop__i { display: grid; place-content: center; width: 40px; height: 40px; border-radius: 10px; background: color-mix(in srgb, var(--accent, #c8a96a) 12%, transparent); color: var(--accent, #c8a96a); }
+      .ptp-shop__i svg { width: 20px; height: 20px; }
+      a.ptp-shop__a { font-size: 15px; font-weight: 600; color: var(--text, #ecebe6) !important; }
+      a.ptp-shop__a::after { content: ""; position: absolute; inset: 0; border-radius: 10px; }
+      .ptp-shop p { flex: 1; margin: 0; color: var(--muted, #9b9a95); font-size: 12.5px; }
+      .ptp-shop__ft { display: flex; align-items: center; justify-content: space-between; }
+      .ptp-shop__go { display: inline-flex; align-items: center; height: 24px; padding: 0 9px; border: 1px solid var(--border-strong, #333); border-radius: 6px; background: var(--raised, #181818); color: var(--muted, #9b9a95); font-size: 11.5px; }
+      .ptp-shop__arr { display: inline-flex; color: var(--faint, #62615d); } .ptp-shop__arr svg { width: 16px; height: 16px; transform: rotate(-90deg); }
+      .ptp-shop:hover :is(.ptp-shop__go, .ptp-shop__arr) { color: var(--accent, #c8a96a); }
+      .ptp-shop:hover .ptp-shop__go { border-color: color-mix(in srgb, var(--accent, #c8a96a) 45%, transparent); }
+      @media (max-width: 1100px) { .ptp-shops { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+      @media (max-width: 560px) { .ptp-shops { grid-template-columns: 1fr; } .ptp-bal__sp { display: none; } }
     `));
   })();
 
-  // Bonus shops with packs (Upload, Points, Invites…): pick an amount on a slider that snaps to the packs, see the cost, buy once.
-  // Buy goes to the same address as the pack's own Purchase link; the table stays on the page, folded under "Show All Packs"
+  // Bonus shops with packs (Upload, Points, Invites…): each pack becomes a card with what you get, what it costs and a Buy button.
+  // Buy goes to the same address as the pack's own Purchase link; the table stays on the page, folded under "Show As Table"
   (function noirBonusShop() {
     if (location.pathname !== '/bonus.php' || !/[?&]store=/.test(location.search)) return;
+    const cap = (t) => t.replace(/(^|\s)(\p{Ll})/gu, (m, a, b) => a + b.toUpperCase());
     for (const t of $$('#content table')) {
-      if (t.closest('.ptp-pick') || t.dataset.ptpPick) continue;
+      if (t.closest('.ptp-packs__all') || t.dataset.ptpPacks) continue;
       const rows = $$('tbody tr', t).filter((tr) => tr.cells.length >= 3 && /purchase/i.test(tr.cells[tr.cells.length - 1].textContent) && $('a', tr.cells[tr.cells.length - 1]));
       if (rows.length < 2) continue;
-      t.dataset.ptpPick = '1';
+      t.dataset.ptpPacks = '1';
       const heads = $$('thead th, tr:first-child th', t).map((th) => th.textContent.trim());
-      const costName = heads[1] || 'Cost';
       const balance = parseInt(($('#nav_bonus')?.textContent.match(/[\d,]+/) || ['0'])[0].replace(/,/g, ''), 10) || 0;
-      const packs = rows.map((tr) => {
-        const get = tr.cells[0].textContent.trim().replace(/(^|\s)(\p{Ll})/gu, (m, a, b) => a + b.toUpperCase());
+      const cards = rows.map((tr) => {
+        const get = cap(tr.cells[0].textContent.trim());
         let cost = tr.cells[1].textContent.trim();
-        if (/^[\d,.]+$/.test(cost)) cost += ' ' + costName.replace(/(^|\s)(\p{Ll})/gu, (m, a, b) => a + b.toUpperCase());
-        cost = cost.replace(/(^|\s)(\p{Ll})/gu, (m, a, b) => a + b.toUpperCase());   // 30,000 points → 30,000 Points
+        if (/^[\d,.]+$/.test(cost)) cost += ' ' + (heads[1] || 'Points');
+        cost = cap(cost);
         const pts = /point/i.test(cost) ? parseInt(cost.replace(/[^\d]/g, ''), 10) : 0;
-        return { get, cost, href: $('a', tr.cells[tr.cells.length - 1]).href, short: get.replace(/\s*(points?|upload|invites?)\s*$/i, ''), pts };
+        const short = pts && balance && pts > balance;
+        const m = get.match(/^([\d,.]+)\s*(.*)$/);
+        const buy = h('a.ptp-pack__buy', { href: $('a', tr.cells[tr.cells.length - 1]).href }, 'Buy');
+        if (short) { buy.classList.add('is-off'); buy.addEventListener('click', (e) => e.preventDefault()); buy.title = 'Not Enough Points'; }
+        return h('div.ptp-pack' + (short ? '.is-off' : ''), {}, h('span.ptp-pack__k', {}, 'You Get'),
+          h('div.ptp-pack__get', {}, m ? [m[1], h('small', {}, m[2])] : get), h('div.ptp-pack__cost', {}, 'Costs ' + cost), buy);
       });
-      const range = h('input.ptp-pick__range', { type: 'range', min: 0, max: packs.length - 1, step: 1, value: 0, 'aria-label': 'Choose A Pack' });
-      const ticks = h('div.ptp-pick__ticks', {}, packs.map((p, i) => h('button', { type: 'button', onclick: () => { range.value = i; show(); } }, p.short)));
-      const big = h('div.ptp-pick__get'), cost = h('div.ptp-pick__cost'), note = h('div.ptp-pick__note');
-      const buy = h('a.ptp-pick__buy');
-      const show = () => {
-        const p = packs[+range.value];
-        range.style.setProperty('--pct', (100 * range.value / (packs.length - 1)) + '%');
-        big.textContent = p.get; cost.textContent = 'Costs ' + p.cost;
-        buy.href = p.href; buy.textContent = 'Buy ' + p.get;
-        const short = p.pts && balance && p.pts > balance;
-        buy.classList.toggle('is-off', !!short);
-        note.textContent = short ? `You Have ${balance.toLocaleString('en-US')} Points` : '';
-        $$('button', ticks).forEach((b, i) => b.classList.toggle('is-on', i === +range.value));
-      };
-      range.addEventListener('input', show);
-      buy.addEventListener('click', (e) => { if (buy.classList.contains('is-off')) e.preventDefault(); });
-      const all = h('details.ptp-pick__all', {}, h('summary', {}, 'Show All Packs'));
-      const card = h('div.ptp-pick', {}, h('div.ptp-pick__l', {}, h('span.ptp-pick__k', {}, 'Choose An Amount'), range, ticks), h('div.ptp-pick__sum', {}, h('span.ptp-pick__k', {}, 'You Get'), big, cost, note, buy));
-      t.before(card, all);
+      const all = h('details.ptp-packs__all', {}, h('summary', {}, 'Show As Table'));
+      t.before(h('div.ptp-packs', {}, cards), all);
       all.append(t);
-      show();
     }
     document.head.append(h('style', { id: 'ptp-noir-bonus-shop' }, `
-      .ptp-pick { display: grid; grid-template-columns: minmax(0, 1fr) 300px; gap: 20px; align-items: center; margin: 0 0 12px; padding: 20px; border: 1px solid var(--hairline, rgba(255,255,255,.075)); border-radius: 10px; background: rgba(255,255,255,.015); }
-      .ptp-pick__k { display: block; font-size: 10.5px; font-weight: 600; letter-spacing: .14em; text-transform: uppercase; color: var(--faint, #62615d); }
-      .ptp-pick__range { -webkit-appearance: none; appearance: none; width: 100%; height: 6px; margin: 22px 0 12px; border-radius: 3px; cursor: pointer;
-        background: linear-gradient(to right, var(--accent, #c8a96a) var(--pct, 0%), rgba(255,255,255,.08) var(--pct, 0%)); }
-      .ptp-pick__range::-webkit-slider-thumb { -webkit-appearance: none; width: 18px; height: 18px; border-radius: 50%; background: var(--accent, #c8a96a); box-shadow: 0 0 0 4px color-mix(in srgb, var(--accent, #c8a96a) 25%, transparent); }
-      .ptp-pick__range::-moz-range-thumb { width: 18px; height: 18px; border: 0; border-radius: 50%; background: var(--accent, #c8a96a); }
-      .ptp-pick__range:focus-visible { outline: 2px solid var(--accent, #c8a96a); outline-offset: 6px; }
-      .ptp-pick__ticks { display: flex; justify-content: space-between; gap: 4px; }
-      .ptp-pick__ticks button { padding: 2px 4px; border: 0; background: none; color: var(--faint, #62615d); font-size: 11.5px; cursor: pointer; }
-      .ptp-pick__ticks button:hover, .ptp-pick__ticks button.is-on { color: var(--accent, #c8a96a); }
-      .ptp-pick__sum { display: grid; gap: 4px; padding: 16px; border: 1px solid var(--hairline, rgba(255,255,255,.075)); border-radius: 10px; background: rgba(255,255,255,.02); }
-      .ptp-pick__get { font-size: 24px; font-weight: 700; color: var(--text, #ecebe6); }
-      .ptp-pick__cost { color: var(--muted, #9b9a95); }
-      .ptp-pick__note:empty { display: none; }
-      .ptp-pick__note { color: var(--red, #c9776f); font-size: 12px; }
-      a.ptp-pick__buy { display: flex; align-items: center; justify-content: center; height: 36px; margin-top: 8px; border-radius: 6px; background: var(--accent, #c8a96a); color: #0a0a0a !important; font-weight: 600; text-decoration: none !important; }
-      a.ptp-pick__buy.is-off { opacity: .4; cursor: not-allowed; }
-      details.ptp-pick__all > summary { cursor: pointer; color: var(--muted, #9b9a95); font-size: 12.5px; margin: 0 0 10px; }
-      @media (max-width: 800px) { .ptp-pick { grid-template-columns: 1fr; } }
+      .ptp-packs { display: grid; grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); gap: 10px; margin: 0 0 12px; }
+      .ptp-pack { display: flex; flex-direction: column; gap: 6px; padding: 16px 14px; border: 1px solid var(--hairline, rgba(255,255,255,.075)); border-radius: 10px; background: rgba(255,255,255,.015); transition: border-color .15s; }
+      .ptp-pack:hover { border-color: color-mix(in srgb, var(--accent, #c8a96a) 40%, transparent); }
+      .ptp-pack__k { font-size: 10.5px; font-weight: 600; letter-spacing: .14em; text-transform: uppercase; color: var(--faint, #62615d); }
+      .ptp-pack__get { font-size: 22px; font-weight: 700; color: var(--text, #ecebe6); font-variant-numeric: tabular-nums; }
+      .ptp-pack__get small { margin-left: 5px; font-size: 12px; font-weight: 500; color: var(--muted, #9b9a95); }
+      .ptp-pack__cost { flex: 1; color: var(--muted, #9b9a95); font-size: 12.5px; }
+      a.ptp-pack__buy { display: flex; align-items: center; justify-content: center; height: 32px; margin-top: 8px; border: 1px solid var(--border-strong, #333); border-radius: 6px;
+        color: var(--text, #ecebe6) !important; font-weight: 600; text-decoration: none !important; transition: background-color .15s, color .15s, border-color .15s; }
+      a.ptp-pack__buy:hover { background: var(--accent, #c8a96a); border-color: var(--accent, #c8a96a); color: #0a0a0a !important; }
+      .ptp-pack.is-off { opacity: .5; } a.ptp-pack__buy.is-off { cursor: not-allowed; pointer-events: auto; }
+      a.ptp-pack__buy.is-off:hover { background: none; border-color: var(--border-strong, #333); color: var(--text, #ecebe6) !important; }
+      details.ptp-packs__all > summary { cursor: pointer; color: var(--muted, #9b9a95); font-size: 12.5px; margin: 0 0 10px; }
     `));
   })();
 
