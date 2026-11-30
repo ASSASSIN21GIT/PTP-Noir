@@ -303,9 +303,11 @@
       CONFIG.commentStyle && '#comments-container > .forum-post',
       'a.panel__heading__toggler', 'a.toggle',
     ].filter(Boolean);
-    root.classList.add('ptp-boot');
+    root.classList.add('ptp-boot', 'ptp-still');
     out.push(`html.ptp-boot :is(${cloak.join(', ')}) { visibility: hidden !important; }`);
-    setTimeout(() => root.classList.remove('ptp-boot'), 1500);   // Never leave anything hidden for long if something goes wrong
+    // While the page loads, nothing animates: otherwise buttons and fields fade from the plain look into Noir's on every page
+    out.push('html.ptp-still *, html.ptp-still *::before, html.ptp-still *::after { transition: none !important; }');
+    setTimeout(() => root.classList.remove('ptp-boot', 'ptp-still'), 1500);   // Never leave anything hidden for long if something goes wrong
     // Open the font server connection early, so the theme's Inter font arrives sooner on first visits
     if (!document.querySelector('link[rel="preconnect"][href="https://fonts.gstatic.com"]')) {
       const pc = document.createElement('link');
@@ -4245,7 +4247,11 @@
     // Main menu
     $$('.main-menu__item').forEach((li) => dress($('.main-menu__link', li), li.id));
     const page = document.body.id;
-    const cur = $(`#nav_${page === 'irc' ? 'irc' : page}`) || $('.main-menu__item--active');
+    // Chat links to a wiki article, so PTP marks Wiki as the current page there; mark Chat instead
+    const chatLink = $('#nav_irc a');
+    const onChat = !!chatLink && (() => { try { const u = new URL(chatLink.href, location.href); return u.pathname === location.pathname && [...u.searchParams].every(([k, v]) => new URLSearchParams(location.search).get(k) === v); } catch { return false; } })();
+    if (onChat) root.classList.add('ptp-on-chat');
+    const cur = onChat ? $('#nav_irc') : $(`#nav_${page === 'irc' ? 'irc' : page}`) || $('.main-menu__item--active');
     cur?.classList.add('ptp-cur');
     root.classList.add(`ptp-menu--${menuStyle}`);
 
@@ -4299,6 +4305,7 @@
 
       /* Main menu ---------------------------------------------------------- */
       html .main-menu__item.ptp-cur .main-menu__link { color: var(--text) !important; }
+      html.ptp-on-chat #nav_wiki .main-menu__link { color: var(--muted) !important; box-shadow: none !important; }
       html:not(.ptp-menu--underline):not(.ptp-menu--classic) .main-menu__link { box-shadow: none !important; }
       /* A · Icons Beside Labels */
       html.ptp-menu--icons .main-menu__list { gap: 4px; align-items: center; }
@@ -5465,7 +5472,12 @@
 
   const boot = () => {
     try { main(); } catch (e) { console.warn('[PTP Noir Suite]', e); }
-    requestAnimationFrame(() => document.documentElement.classList.remove('ptp-boot'));
+    const root = document.documentElement;
+    requestAnimationFrame(() => {
+      root.classList.remove('ptp-boot');
+      // Animations come back once the finished page has been drawn
+      requestAnimationFrame(() => setTimeout(() => root.classList.remove('ptp-still'), 60));
+    });
   };
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', boot, { once: true });
   else boot();
