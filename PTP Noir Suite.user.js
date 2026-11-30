@@ -2866,6 +2866,25 @@
     box.before(card);
     head.style.setProperty('display', 'none', 'important');
     card.append(box);
+    // Two-column list: name and comment on one line, entries flowing into two columns across the full width
+    const table = $('table', box);
+    if (table) {
+      const list = h('div.ptp-dnu__list');
+      for (const tr of $$('tr', table)) {
+        if (!tr.querySelector('td') || tr.cells.length < 2) continue;
+        const name = h('b.ptp-dnu__name', {}, [...tr.cells[0].childNodes]);
+        const note = h('span.ptp-dnu__note', {}, [...tr.cells[1].childNodes]);
+        // A bare address in the comment ("torrents.php?action=…") becomes a link
+        const raw = note.textContent.trim();
+        if (/^[\w./-]+\.php\?\S+$/.test(raw) && !note.querySelector('a')) note.replaceChildren(h('a', { href: raw }, 'Open The Full List ↗'));
+        list.append(h('div.ptp-dnu__row', {}, name, note));
+      }
+      table.style.setProperty('display', 'none', 'important');
+      table.after(list);
+      // PTP's line under the title moves into the header, shortened
+      const intro = $(':scope > p', box);
+      if (intro) { intro.style.setProperty('display', 'none', 'important'); $('summary .ptp-dnu__n', card)?.after(h('span.ptp-dnu__sub', { title: intro.textContent.trim() }, 'Not allowed unless the comment says otherwise.')); }
+    }
     document.head.append(h('style', { id: 'ptp-noir-dnu' }, `
       details.ptp-dnu { max-width: var(--page-max, 2400px); margin: 16px auto; border: 1px solid color-mix(in srgb, var(--accent, #c8a96a) 30%, transparent); border-radius: 8px;
         background: color-mix(in srgb, var(--accent, #c8a96a) 4%, rgba(0,0,0,.3)); }
@@ -2880,6 +2899,12 @@
       .ptp-dnu__sp { flex: 1; }
       details.ptp-dnu > div { padding: 0 16px 16px; max-width: none !important; margin: 0 !important; }
       details.ptp-dnu > div > p { margin: 0 0 12px; color: var(--muted, #9b9a95); }
+      .ptp-dnu__sub { color: var(--faint, #62615d); font-size: 12.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+      .ptp-dnu__list { columns: 2 520px; column-gap: 28px; }
+      .ptp-dnu__row { break-inside: avoid; display: grid; grid-template-columns: minmax(140px, 220px) minmax(0, 1fr); gap: 14px; padding: 8px 0; border-top: 1px solid var(--hairline, rgba(255,255,255,.075)); font-size: 13px; line-height: 1.5; }
+      .ptp-dnu__name { font-weight: 600; color: var(--text, #ecebe6); }
+      .ptp-dnu__note { color: var(--muted, #9b9a95); overflow-wrap: anywhere; }
+      .ptp-dnu__note a { color: var(--accent, #c8a96a); }
       details.ptp-dnu table { width: 100%; }
     `));
   });
