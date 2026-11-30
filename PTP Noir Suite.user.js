@@ -11,6 +11,8 @@
 // @supportURL   https://github.com/ASSASSIN21GIT/PTP-Noir/issues
 // @updateURL    https://github.com/ASSASSIN21GIT/PTP-Noir/raw/main/PTP%20Noir%20Suite.user.js
 // @downloadURL  https://github.com/ASSASSIN21GIT/PTP-Noir/raw/main/PTP%20Noir%20Suite.user.js
+// @connect      fonts.googleapis.com
+// @connect      fonts.gstatic.com
 // @connect      api.graphql.imdb.com
 // @connect      themoviedb.org
 // @connect      www.themoviedb.org
@@ -330,6 +332,15 @@
       fav.href = 'data:image/svg+xml,' + encodeURIComponent(NOIR_FAVICON);
       (document.head || root).append(fav);
     }
+    // The theme loads Inter from Google with font-display: optional. When the font isn't there within a split second (the theme file,
+    // then Google's CSS, then the font, one after another), the browser draws that whole page in the fallback font instead, so the
+    // logo and every label come out a little smaller on some pages. The suite keeps its own copy of Inter and gives it to every page
+    // straight away, under its own name so the theme's copy can't take over
+    try {
+      const kept = typeof GM_getValue === 'function' ? GM_getValue('noirFont', null) : null;
+      if (kept && kept.css) out.unshift(kept.css + '\nhtml:root { --font: "Noir Inter", "Inter", "Segoe UI", system-ui, -apple-system, sans-serif; }');
+      if ((!kept || Date.now() - (kept.at || 0) > 30 * 864e5) && typeof GM_xmlhttpRequest === 'function') setTimeout(keepFont, 3000);
+    } catch (e) { /* storage off: the theme's own font loading still works */ }
     // Open the font server connection early, so the theme's Inter font arrives sooner on first visits
     if (!document.querySelector('link[rel="preconnect"][href="https://fonts.gstatic.com"]')) {
       const pc = document.createElement('link');
@@ -341,6 +352,25 @@
     s.textContent = out.join('\n');
     (document.head || root).append(s);
   })();
+
+  // Fetches Inter's Latin letters once (one file holds every weight) and keeps it, so pages never wait for Google's font server
+  function keepFont() {
+    const get = (url, type) => new Promise((ok, fail) => GM_xmlhttpRequest({ method: 'GET', url, responseType: type, timeout: 20000, onload: (r) => (r.status === 200 ? ok(r.response) : fail(r.status)), onerror: fail, ontimeout: fail }));
+    get('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=block', 'text').then(async (css) => {
+      // Google lists the font per alphabet; only the "latin" blocks are kept (PTP's text), and they all point at one file
+      const blocks = [...String(css).matchAll(/\/\*\s*latin\s*\*\/\s*(@font-face\s*\{[^}]*\})/g)].map((m) => m[1]);
+      const url = blocks.map((b) => (b.match(/url\((https:[^)]+\.woff2)\)/) || [])[1]).find(Boolean);
+      const range = (blocks[0] && (blocks[0].match(/unicode-range:\s*([^;]+);/) || [])[1]) || 'U+0000-00FF';
+      if (!url) return;
+      const buf = await get(url, 'arraybuffer');
+      const bytes = new Uint8Array(buf);
+      if (bytes.length < 10000 || bytes.length > 400000) return;
+      let bin = '';
+      for (let i = 0; i < bytes.length; i += 0x8000) bin += String.fromCharCode.apply(null, bytes.subarray(i, i + 0x8000));
+      const face = `@font-face { font-family: "Noir Inter"; font-style: normal; font-weight: 100 900; font-display: block; src: url(data:font/woff2;base64,${btoa(bin)}) format("woff2"); unicode-range: ${range}; }`;
+      GM_setValue('noirFont', { css: face, at: Date.now() });
+    }).catch(() => { /* try again on a later page */ });
+  }
 
   // Everything below needs the page, so it waits for the document to be read (still before most first paints)
   function main() {
