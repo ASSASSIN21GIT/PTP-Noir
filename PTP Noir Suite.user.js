@@ -136,6 +136,9 @@
     freezeSignatures: false,      // The same for animated images in signatures and user titles
     favicon: true,                // The Noir "P" film-frame icon in your browser tab
     iconSet: 'noir',              // 'noir' (one matching line set, PTP's badges redrawn too) or 'classic' (the earlier icons and PTP's own badge pictures)
+    wikiLayout: 'noir',           // Wiki and rules: 'noir' (sections, On This Page, topic cards) or 'off' (PTP's layout)
+    wikiCurrent: 'raised',
+    wikiGroups: 'rows',           // Wiki home topic groups: 'rows' (group left, links in columns), 'grid' (even cards) or 'chips'        // How the current rules section is marked: 'brass', 'dot', 'soft', 'outline', 'rail', 'solid', 'tile', 'raised' or 'numbered'
     staffLayout: 'tiles',         // Staff page: 'tiles' (form beside a Who To Ask guide), 'cards', 'directory' or 'off' (PTP's tables)
     dnuOpen: true,                // Upload page: the Do Not Upload list starts open (false starts it folded)
     threadsFromStart: true,       // Thread links in forum search results open at the first post, not your last read one
@@ -237,6 +240,9 @@
     cardHover: [() => CONFIG.cardHover, (v) => { if (['expand', 'lift', 'drawer', 'peek', 'ptp'].includes(v)) CONFIG.cardHover = v; }],
     iconSet: [() => CONFIG.iconSet, (v) => { if (['noir', 'classic'].includes(v)) CONFIG.iconSet = v; }],
     threadsFromStart: [() => CONFIG.threadsFromStart, (v) => { CONFIG.threadsFromStart = v; }],
+    wikiLayout: [() => CONFIG.wikiLayout, (v) => { if (['noir', 'off'].includes(v)) CONFIG.wikiLayout = v; }],
+    wikiGroups: [() => CONFIG.wikiGroups, (v) => { if (['rows', 'grid', 'chips'].includes(v)) CONFIG.wikiGroups = v; }],
+    wikiCurrent: [() => CONFIG.wikiCurrent, (v) => { if (['brass', 'dot', 'soft', 'outline', 'rail', 'solid', 'tile', 'raised', 'numbered'].includes(v)) CONFIG.wikiCurrent = v; }],
     staffLayout: [() => CONFIG.staffLayout, (v) => { if (['tiles', 'cards', 'directory', 'off'].includes(v)) CONFIG.staffLayout = v; }],
     dnuOpen: [() => CONFIG.dnuOpen, (v) => { CONFIG.dnuOpen = v; }],
     backToTop: [() => CONFIG.backToTop, (v) => { CONFIG.backToTop = v; }],
@@ -1939,6 +1945,34 @@
       }
     }
 
+    // Shared by the request and collection searches, so both cards look the same
+    const REQ_CSS = `
+          .ptp-req__sec { display: grid; grid-template-columns: 110px minmax(0, 1fr); align-items: start; padding: 12px 18px; border-bottom: 1px solid var(--hairline, var(--border)); }
+          .ptp-req__sec:last-child { border-bottom: 0; }
+          .ptp-req__k { margin: 11px 0 0; }
+          .ptp-req__find { display: grid; grid-template-columns: minmax(220px, 2fr) 90px repeat(3, minmax(120px, 1fr)) repeat(2, minmax(170px, 210px)); gap: 8px; }
+          .ptp-req__sec--formats { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px 28px; }
+          .ptp-req__line { display: grid; grid-template-columns: 110px minmax(0, 1fr); align-items: start; }
+          .ptp-req__line > .ptp-req__name { padding-top: 8px; }
+          html .ptp-req .ptp-chips :is(label) { height: 28px; padding: 0 10px !important; font-size: 12.5px !important; }
+          .ptp-req__opts { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; }
+          .ptp-req__gp { display: inline-flex; align-items: center; gap: 10px; }
+          .ptp-req__gpname { color: var(--muted); font-size: 13px; }
+          .ptp-req__div { width: 1px; height: 24px; background: var(--hairline, var(--border)); }
+          .ptp-req__foot { display: flex; align-items: center; gap: 10px; margin-left: auto; }
+          @media (max-width: 1700px) { .ptp-req__find { grid-template-columns: minmax(0, 2fr) 90px repeat(3, minmax(0, 1fr)); } }
+          @media (max-width: 1300px) { .ptp-req__sec--formats { grid-template-columns: minmax(0, 1fr); } }
+          @media (max-width: 1100px) { .ptp-req__find { grid-template-columns: repeat(2, minmax(0, 1fr)); } .ptp-req__find > .ptp-q { grid-column: 1 / -1; } }
+          @media (max-width: 800px) {
+            .ptp-req__sec, .ptp-req__line { grid-template-columns: minmax(0, 1fr); gap: 8px; padding-left: 12px; padding-right: 12px; }
+            .ptp-req__line { padding: 0; }
+            .ptp-req__k { margin: 0; }
+            .ptp-req__line > .ptp-req__name { padding-top: 0; }
+            .ptp-req__div { display: none; }
+            .ptp-req__foot { width: 100%; justify-content: flex-end; }
+          }
+`;
+
     /* ==== Request search ===================================================== */
     function requests(style) {
       const form = $('#request-search-form');
@@ -2009,39 +2043,21 @@
       `);
 
       if (style === 'sections') {
+        if (runtime) runtime.placeholder = 'Min–Max';
+        if (bounty) bounty.placeholder = 'At Least';
         const sec = (k, ...content) => h('div.ptp-req__sec', {}, h('span.ptp-lbl.ptp-req__k', {}, k), h('div.ptp-req__v', {}, ...content));
+        // Compact: everything you type sits on one line, the four format rows sit two by two, and the options, types and buttons share
+        // the last line, so the whole search fits on one screen
         card = h('div.ptp-req.ptp-form', {},
           h('div.ptp-head', {}, icon('search'), h('span', {}, 'Search Requests'), countText ? h('span.ptp-head__count', {}, countText) : null),
-          sec('Find', h('div.ptp-req__find', {}, h('div.ptp-q', {}, icon('search'), search), year, tags, countries, languages)),
-          sec('Limits', h('div.ptp-req__limits', {}, named('Runtime', runtime), named('Bounty', bounty))),
+          sec('Find', h('div.ptp-req__find', {}, h('div.ptp-q', {}, icon('search'), search), year, tags, countries, languages, named('Runtime', runtime), named('Bounty', bounty))),
           h('div.ptp-req__sec.ptp-req__sec--formats', {}, groups.map((g) => h('div.ptp-req__line', {}, h('span.ptp-req__name', {}, g.name), g.chips))),
-          sec('Options', h('div.ptp-req__opts', {}, gp ? h('span.ptp-req__gp', {}, h('span.ptp-req__gpname', {}, 'Golden Popcorn'), gp) : null, gp && other.children.length ? h('span.ptp-req__div') : null, other)),
-          types ? sec('Type', types) : null,
-          h('div.ptp-req__foot', {}, reset, submit));
-        css.push(`
-          .ptp-req__sec { display: grid; grid-template-columns: 130px minmax(0, 1fr); align-items: start; padding: 16px 18px; border-bottom: 1px solid var(--hairline, var(--border)); }
-          .ptp-req__k { margin: 12px 0 0; }
-          .ptp-req__find { display: grid; grid-template-columns: minmax(0, 2fr) 110px repeat(3, minmax(0, 1fr)); gap: 10px; }
-          .ptp-req__limits { display: grid; grid-template-columns: repeat(2, minmax(0, 260px)); gap: 10px; }
-          .ptp-req__sec--formats { display: grid; grid-template-columns: 1fr; gap: 6px; }
-          .ptp-req__line { display: grid; grid-template-columns: 130px minmax(0, 1fr); align-items: start; }
-          .ptp-req__line > .ptp-req__name { padding-top: 9px; }
-          .ptp-req__opts { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 18px; }
-          .ptp-req__gp { display: inline-flex; align-items: center; gap: 10px; }
-          .ptp-req__gpname { color: var(--muted); font-size: 13px; }
-          .ptp-req__div { width: 1px; height: 24px; background: var(--hairline, var(--border)); }
-          .ptp-req__foot { display: flex; justify-content: flex-end; align-items: center; gap: 10px; padding: 14px 18px; }
-          @media (max-width: 1100px) { .ptp-req__find { grid-template-columns: repeat(2, minmax(0, 1fr)); } .ptp-req__find > .ptp-q { grid-column: 1 / -1; } }
-          @media (max-width: 520px) { .ptp-req__limits { grid-template-columns: minmax(0, 1fr); } }
-          @media (max-width: 800px) {
-            .ptp-req__sec, .ptp-req__line { grid-template-columns: minmax(0, 1fr); gap: 8px; padding-left: 12px; padding-right: 12px; }
-            .ptp-req__line { padding: 0; }
-            .ptp-req__k { margin: 0; }
-            .ptp-req__line > .ptp-req__name { padding-top: 0; }
-            .ptp-req__foot { padding-left: 12px; padding-right: 12px; }
-            .ptp-req__div { display: none; }
-          }
-        `);
+          sec('Options', h('div.ptp-req__opts', {},
+            gp ? h('span.ptp-req__gp', {}, h('span.ptp-req__gpname', {}, 'Golden Popcorn'), gp) : null,
+            gp && other.children.length ? h('span.ptp-req__div') : null, other,
+            types ? h('span.ptp-req__div') : null, types,
+            h('div.ptp-req__foot', {}, reset, submit))));
+        css.push(REQ_CSS);
       } else {
         // Search first + format grid
         const f = (label, ...nodes) => (nodes.some(Boolean) ? h('div.ptp-reqg__f', {}, h('span.ptp-lbl', {}, label), ...nodes) : null);
@@ -2090,6 +2106,77 @@
       [...body.children].forEach((c) => c.classList.add('ptp-old'));
       body.append(card);
       body.closest('.panel')?.classList.add('ptp-flush');
+    }
+
+    /* ==== Collection search: the same card as the request search ============ */
+    function collections() {
+      if (location.pathname !== '/collages.php' || new URLSearchParams(location.search).get('id')) return;
+      const form = $$('#content form').find((f) => f.elements.search && f.querySelector('[name="cats[]"]'));
+      if (!form) return;
+      const body = form.closest('.panel__body') || form.parentElement;
+      const take = (n) => form.elements[n];
+      const search = take('search'), tags = take('tags'), order = take('order'), way = take('way');
+      if (search) search.placeholder = 'Collection name, description or author';
+      if (tags) tags.placeholder = 'Tags';
+      const sec = (k, ...content) => h('div.ptp-req__sec', {}, h('span.ptp-lbl.ptp-req__k', {}, k), h('div.ptp-req__v', {}, ...content));
+      // Search In: the three radios become one segmented switch, and it updates what the search box says
+      const radios = $$('input[type="radio"][name="type"]', form);
+      const seg = h('span.ptp-col__seg');
+      const hint = { names: 'Collection name', descriptions: 'Words in the description', authors: 'Author name' };
+      for (const r of radios) {
+        const lab = r.closest('label') || $(`label[for="${r.id}"]`, form);
+        const text = (lab ? lab.textContent : r.value).trim().replace(/\b\w/g, (c) => c.toUpperCase());
+        const l = h('label', {}, r, text);
+        r.addEventListener('change', () => { if (search) search.placeholder = (hint[text.toLowerCase()] || text) + '…'; });
+        lab?.remove();
+        seg.append(l);
+      }
+      const cur = radios.find((r) => r.checked); if (cur) cur.dispatchEvent(new Event('change'));
+      // Categories: All, then one chip per category
+      const all = $('#toggle_cats', form), allLab = all && $(`label[for="${all.id}"]`, form);
+      const boxes = $$('input[name="cats[]"]', form);
+      const chips = h('div.ptp-chips.ptp-col__cats');
+      if (all) { chips.append(all); chips.append(allLab || h('label', { htmlFor: all.id }, 'All')); }
+      for (const b of boxes) {
+        const l = $(`label[for="${b.id}"]`, form);
+        if (l) l.textContent = l.textContent.trim().replace(/\b\w/g, (c) => c.toUpperCase());
+        chips.append(b); if (l) chips.append(l);
+      }
+      const syncAll = () => { if (all) all.checked = boxes.every((b) => b.checked); };
+      boxes.forEach((b) => b.addEventListener('change', syncAll));
+      all?.addEventListener('change', () => { boxes.forEach((b) => { b.checked = all.checked; }); });
+      syncAll();
+      const submit = $('input[type="submit"]', form);
+      if (submit) { submit.className = 'ptp-btn ptp-btn--primary'; submit.value = 'Search Collections'; }
+      const reset = h('a.ptp-btn.ptp-btn--ghost', { href: 'collages.php' }, icon('reset'), 'Reset');
+      for (const sel of [order, way]) if (sel) [...sel.options].forEach((o) => { o.textContent = o.textContent.replace(/\b\w/g, (c) => c.toUpperCase()); });
+      const sortBy = order || way ? h('span.ptp-col__sort', {}, h('span.ptp-req__gpname', {}, 'Sort By'), order || '', way || '') : null;
+      const card = h('div.ptp-req.ptp-col.ptp-form', {},
+        h('div.ptp-head', {}, icon('search'), h('span', {}, 'Search Collections')),
+        sec('Find', h('div.ptp-col__find', {}, h('div.ptp-q', {}, icon('search'), search), tags, radios.length ? seg : null)),
+        sec('Categories', chips),
+        h('div.ptp-req__sec', {}, h('span.ptp-lbl.ptp-req__k', {}, 'Options'), h('div.ptp-req__opts', {}, sortBy, h('div.ptp-req__foot', {}, reset, submit))));
+      // Hidden inputs stay in the form; everything else moves into the card
+      const hidden = $$('input[type="hidden"]', form);
+      [...form.children].forEach((c) => { if (!hidden.includes(c)) c.classList.add('ptp-old'); });
+      form.append(card);
+      body.closest('.panel')?.classList.add('ptp-flush', 'ptp-col-panel');
+      css.push(REQ_CSS, `
+        .ptp-col-panel { max-width: none !important; }
+        html .ptp-col-panel form:has(> .ptp-col) { display: block !important; width: 100% !important; max-width: none !important; margin: 0 !important; padding: 0 !important; }
+        .ptp-col__find { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 1fr) auto; gap: 8px; align-items: center; }
+        .ptp-col__seg { display: inline-flex; height: 36px; padding: 3px; border: 1px solid var(--border-strong, #333); border-radius: var(--radius, 6px); background: var(--field, #0c0c0c); }
+        .ptp-col__seg > label { display: inline-flex; align-items: center; padding: 0 12px !important; margin: 0 !important; border-radius: 4px; color: var(--muted); font-size: 13px; cursor: pointer; white-space: nowrap; }
+        .ptp-col__seg > label > input { position: absolute; opacity: 0; pointer-events: none; }
+        .ptp-col__seg > label:has(input:checked) { background: var(--raised, #1d1d1d); color: var(--text); }
+        .ptp-col__seg > label:has(input:focus-visible) { outline: 2px solid ${brass}; outline-offset: 1px; }
+        html .ptp-col .ptp-chips :is(label) { height: 28px; padding: 0 10px !important; font-size: 12.5px !important; }
+        .ptp-col__sort { display: inline-flex; align-items: center; gap: 8px; white-space: nowrap; }
+        html .ptp-col .ptp-col__sort select { height: 34px; white-space: nowrap; flex: none; }
+        html .ptp-col .ptp-col__sort select[name="order"] { width: 230px !important; }
+        html .ptp-col .ptp-col__sort select[name="way"] { width: 140px !important; }
+        @media (max-width: 1100px) { .ptp-col__find { grid-template-columns: minmax(0, 1fr); } }
+      `);
     }
 
     /* ==== Customize Noir ===================================================== */
@@ -2244,6 +2331,11 @@
           ]),
           rows('Upload', '', [
             ['shield', 'Do Not Upload List Starts Open', 'The list of releases PTP doesn\'t allow, at the top of the upload page. Off starts it folded.', toggle('dnuOpen')],
+          ]),
+          rows('Wiki And Rules', '', [
+            ['book', 'Layout', 'Noir: rules sections on the left, On This Page and the details on the right, the wiki home as topic cards. Off keeps PTP\'s layout.', seg('wikiLayout', [['noir', 'Noir'], ['off', 'Off']])],
+            ['grid', 'Wiki Home Groups', 'Rows: each group on the left with its links in columns. Grid: even cards. Chips: links as small buttons.', seg('wikiGroups', [['rows', 'Rows'], ['grid', 'Grid'], ['chips', 'Chips']]), 'wikiLayout'],
+            ['list', 'Current Section', 'How the section you\'re reading is marked in the rules list and On This Page.', list('wikiCurrent', [['raised', 'Raised'], ['brass', 'Brass Text'], ['dot', 'Dot'], ['soft', 'Soft Brass'], ['outline', 'Outline'], ['rail', 'Rail Line'], ['solid', 'Solid Brass'], ['tile', 'Icon Tile'], ['numbered', 'Numbered']]), 'wikiLayout'],
           ]),
           rows('Staff Page', '', [
             ['users', 'Layout', 'Tiles: the contact form beside a Who To Ask guide, each team a row of small tiles. Cards: one card per team. Directory: a filter list and one table. Off keeps PTP\'s tables.', seg('staffLayout', [['tiles', 'Tiles'], ['cards', 'Cards'], ['directory', 'Directory'], ['off', 'Off']])],
@@ -2456,6 +2548,7 @@
     try { header(LOOK.header); } catch (e) { console.warn('[PTP Noir] Header search', e); }
     try { if (LOOK.advanced !== 'classic') advanced(LOOK.advanced); } catch (e) { console.warn('[PTP Noir] Advanced search', e); }
     try { if (LOOK.requests !== 'classic') requests(LOOK.requests); } catch (e) { console.warn('[PTP Noir] Request search', e); }
+    try { if (LOOK.requests !== 'classic') collections(); } catch (e) { console.warn('[PTP Noir] Collection search', e); }
     document.head.append(h('style', { id: 'ptp-noir-search' }, css.join('\n')));
   })();
 
@@ -2955,6 +3048,292 @@
         .ptp-st__frow { flex-wrap: wrap; } .ptp-st__frow #subject { flex-basis: 100%; }
       }
     `));
+  })();
+
+  // Wiki and rules. Articles: sections list on the left (rules only), the article in the middle, and "On This Page", search and the
+  // article details on the right. The wiki home becomes a search, four question steps and a card per topic group
+  (function noirWiki() {
+    if (location.pathname !== '/wiki.php' || CONFIG.wikiLayout === 'off') return;
+    const thin = $('#content .thin'), main = $('.main-column', thin || document), side = $('.sidebar', thin || document);
+    const body = main && $('.panel__body', main);
+    if (!thin || !body || $('.ptp-wk')) return;
+    const root = document.documentElement;
+    const mark = ['brass', 'dot', 'soft', 'outline', 'rail', 'solid', 'tile', 'raised', 'numbered'].includes(CONFIG.wikiCurrent) ? CONFIG.wikiCurrent : 'raised';
+    root.classList.add('ptp-wkc--' + mark);
+    const tc = (s) => s.replace(/\b\w/g, (c) => c.toUpperCase());
+    const idOf = (href) => { try { const u = new URL(href, location.href); return u.pathname === '/wiki.php' ? (u.searchParams.get('id') || '') : null; } catch { return null; } };
+    const here = new URLSearchParams(location.search).get('id') || '';
+
+    // Article details from the side card: Read / Edit / Version / Edited By / Updated / Aliases
+    const info = {};
+    for (const li of $$('ul.list > li', side || document)) {
+      for (const sub of $$(':scope > ul > li', li)) {
+        const m = sub.textContent.match(/^\s*([^:]+):\s*(.*)$/s);
+        if (m) info[m[1].trim().toLowerCase()] = { text: m[2].trim(), node: sub };
+      }
+      if (/alias/i.test($('strong', li)?.textContent || '')) info.aliases = { links: $$('a', li) };
+    }
+    const searchForm = side && $$('form', side).find((f) => f.elements.search);
+    const allLink = side && $$('a', side).find((a) => /list all articles/i.test(a.textContent));
+    const title = $('h2.page__title', thin);
+    const editedBy = info['last edited by'], updated = info['last updated'];
+    const meta = h('div.ptp-wk__meta', {},
+      info.version ? h('span', {}, 'Version ', h('b', {}, info.version.text)) : '',
+      editedBy ? h('span', {}, 'Edited By ', $('a', editedBy.node)?.cloneNode(true) || h('b', {}, editedBy.text)) : '',
+      updated ? h('span', {}, 'Updated ', h('b', {}, tc(updated.text))) : '');
+    title?.after(meta);
+
+    const isHome = /welcome to the passthepopcorn/i.test($(':scope > blockquote', body)?.textContent || '');
+    if (isHome) { home(); return; }
+
+    // Rules: PTP's "Rules Sections" box becomes the list on the left
+    const ICON = [[/golden/i, 'star'], [/upload/i, 'tray-up'], [/ratio|hit and run/i, 'percent'], [/request/i, 'megaphone'], [/invite/i, 'envelope'],
+      [/client/i, 'disc'], [/chat/i, 'chat'], [/collection/i, 'stack']];
+    const rulesBox = $$(':scope > blockquote', body).find((b) => /rules sections/i.test(b.textContent));
+    let nav = null;
+    if (rulesBox) {
+      const links = $$('li a', rulesBox);
+      nav = h('nav.ptp-wk__nav', { 'aria-label': 'Rules Sections' }, h('div.ptp-wk__lab', {}, 'Rules'),
+        links.map((a, i) => {
+          const name = tc(a.textContent.trim()), ic = (ICON.find(([re]) => re.test(name)) || [])[1] || 'book-open';
+          const on = idOf(a.getAttribute('href')) === here;
+          return h(`a.ptp-wk__it${on ? '.is-on' : ''}`, { href: a.getAttribute('href'), title: a.closest('li')?.textContent.replace(/^[^-]*-\s*/, '').trim() || '' },
+            h('i.ptp-wk__n', {}, String(i + 1)), h('span.ptp-wk__ic', { innerHTML: NSVG(ic) }), h('span', {}, name));
+        }));
+      rulesBox.style.setProperty('display', 'none', 'important');
+      for (let n = rulesBox.nextSibling; n && (n.nodeName === 'BR' || (n.nodeType === 3 && !n.textContent.trim())); n = n.nextSibling) if (n.nodeName === 'BR') n.style.setProperty('display', 'none', 'important');
+    }
+
+    // Numbered rules ("1. Title - text") become rows with the number in its own column
+    const ruleAnchors = $$(':scope > a[name]', body).filter((a) => /^\d+(\.\d+)*\.?$/.test(a.textContent.trim()));
+    if (ruleAnchors.length >= 3) {
+      for (const a of ruleAnchors) {
+        const row = h('div.ptp-wk__rule', { id: 'ptp-' + a.name }), txt = h('div.ptp-wk__rt');
+        a.before(row);
+        const nodes = [];
+        for (let n = a.nextSibling; n && !(n.nodeType === 1 && (ruleAnchors.includes(n) || /^(DIV|BLOCKQUOTE|UL|OL|TABLE)$/.test(n.nodeName))); n = n.nextSibling) nodes.push(n);
+        while (nodes.length && (nodes[nodes.length - 1].nodeName === 'BR' || (nodes[nodes.length - 1].nodeType === 3 && !nodes[nodes.length - 1].textContent.trim()))) nodes.pop().remove();
+        const first = nodes.find((n) => n.nodeType === 1 || n.textContent.trim());
+        if (first?.nodeName === 'STRONG') { nodes.splice(nodes.indexOf(first), 1); const t = h('div.ptp-wk__rh', {}, first); txt.append(t); const dash = nodes.find((n) => n.nodeType !== 3 || n.textContent.trim()); if (dash?.nodeType === 3) dash.textContent = dash.textContent.replace(/^\s*[-–—:]\s*/, ''); }
+        txt.append(h('div.ptp-wk__rp', {}, nodes));
+        row.append(h('span.ptp-wk__rn', {}, a), txt);
+      }
+      // The blank lines PTP puts between rules go; the rows have their own spacing
+      for (const row of $$('.ptp-wk__rule', body)) for (let n = row.previousSibling; n && (n.nodeName === 'BR' || (n.nodeType === 3 && !n.textContent.trim()));) { const x = n.previousSibling; n.remove(); n = x; }
+    }
+    // Centred headings read as headings
+    for (const d of $$(':scope > div[style*="text-align"]', body)) if (/center/.test(d.getAttribute('style'))) d.classList.add('ptp-wk__h');
+
+    // On This Page: every named anchor (the rules, the sections), PTP's own Index hidden since this replaces it
+    const anchors = $$('a[name]', body).filter((a) => a.name && a.name !== 'index');
+    const idxA = $$('a[name="index"]', body)[0], idxHead = idxA && (idxA.closest('.panel__body > div') || idxA.closest('div, span'));
+    if (idxHead && anchors.length) {
+      idxHead.style.setProperty('display', 'none', 'important');
+      let n = idxHead.nextSibling; while (n && n.nodeName !== 'UL') { const x = n.nextSibling; if (n.nodeName === 'BR') n.remove(); n = x; }
+      n?.style.setProperty('display', 'none', 'important');
+    }
+    let toc = null;
+    if (anchors.length >= 2) {
+      const label = (a) => {
+        const own = a.textContent.trim();
+        if (/^\d+(\.\d+)*\.?$/.test(own)) { const s = a.closest('.ptp-wk__rule')?.querySelector('.ptp-wk__rh'); return `${own.replace(/\.$/, '')}. ${(s?.textContent || '').trim()}`; }
+        return own;
+      };
+      const items = anchors.slice(0, 80).map((a) => {
+        const lvl = (a.name.match(/\./g) || []).length;
+        const link = h(`a.ptp-wk__ti${lvl ? '.is-sub' : ''}`, { href: '#' + a.name }, label(a));
+        link.addEventListener('click', (e) => { e.preventDefault(); (a.closest('.ptp-wk__rule, .ptp-wk__h') || a).scrollIntoView({ behavior: 'smooth', block: 'start' }); history.replaceState(null, '', '#' + a.name); });
+        return [a, link];
+      });
+      toc = h('div.ptp-wk__card', {}, h('div.ptp-wk__lab', {}, 'On This Page'), h('div.ptp-wk__toc', {}, items.map(([, l]) => l)));
+      const spy = () => {
+        let cur = items[0];
+        for (const it of items) if ((it[0].closest('.ptp-wk__rule, .ptp-wk__h') || it[0]).getBoundingClientRect().top < 140) cur = it;
+        items.forEach((it) => it[1].classList.toggle('is-on', it === cur));
+      };
+      addEventListener('scroll', spy, { passive: true }); spy();
+    }
+
+    // Right column: search, On This Page, details
+    const details = h('div.ptp-wk__card', {}, h('div.ptp-wk__lab', {}, 'Details'), h('dl.ptp-wk__dl', {},
+      [['Read', info.read], ['Edit', info.edit], ['Version', info.version], ['Edited By', editedBy], ['Updated', updated]].filter(([, v]) => v).map(([k, v]) =>
+        [h('dt', {}, k), h('dd', {}, k === 'Edited By' ? ($('a', v.node)?.cloneNode(true) || v.text) : k === 'Updated' ? tc(v.text) : v.text)]),
+      info.aliases?.links.length ? [h('dt', {}, 'Aliases'), h('dd', {}, info.aliases.links.map((a) => a.cloneNode(true)))] : ''));
+    const right = h('aside.ptp-wk__side', {}, searchCard(), toc || '', details);
+    const grid = h(`div.ptp-wk${nav ? '' : '.is-two'}`, {}, nav || '', main, right);
+    (side || main).before(grid);
+    side?.style.setProperty('display', 'none', 'important');
+    css();
+
+    function searchCard() {
+      if (!searchForm) return '';
+      const input = searchForm.elements.search;
+      input.placeholder = 'Search Articles';
+      searchForm.classList.add('ptp-wk__search');
+      if (!$('.ptp-wk__sic', searchForm)) searchForm.prepend(h('span.ptp-wk__sic', { innerHTML: NSVG('magnifier') }));
+      const all = allLink ? h('a.ptp-wk__all', { href: allLink.getAttribute('href') }, 'List All Articles') : '';
+      return h('div.ptp-wk__card.ptp-wk__card--search', {}, searchForm, all);
+    }
+
+    function home() {
+      // Split the article into lines at each <br>, then group them under PTP's underlined headings
+      const intro = [], steps = [], sections = [];
+      let sec = null, grp = null, line = [], seenQuestion = false;
+      const endLine = () => { const l = line.filter((n) => n.nodeType === 1 || n.textContent.trim()); line = []; if (!l.length) return; if (grp) grp.lines.push(l); else if (!sec) intro.push(l); };
+      for (const n of [...body.childNodes]) {
+        if (n.nodeName === 'BLOCKQUOTE') { endLine(); if (/welcome/i.test(n.textContent)) continue; sec = { name: n.textContent.trim(), groups: [] }; sections.push(sec); grp = null; continue; }
+        if (n.nodeName === 'SPAN' && /underline/.test(n.getAttribute('style') || '')) {
+          endLine();
+          if (/question/i.test(n.textContent) && !sec) { seenQuestion = true; continue; }
+          grp = { name: n.textContent.trim(), lines: [] }; (sec || (sec = { name: '', groups: [] }, sections.push(sec), sec)).groups.push(grp); continue;
+        }
+        if (n.nodeName === 'UL' && seenQuestion && !sec && !steps.length) { endLine(); steps.push(...$$(':scope > li', n)); continue; }
+        if (n.nodeName === 'BR') { endLine(); continue; }
+        line.push(n);
+      }
+      endLine();
+      const ICONS = [[/account/i, 'person'], [/ip|isp/i, 'globe'], [/class|privilege/i, 'medal'], [/torrent issue/i, 'warning'], [/group|scene|p2p/i, 'people'], [/community/i, 'chat-bubbles'],
+        [/video/i, 'video'], [/x264|encod/i, 'film'], [/audio/i, 'music'], [/rip spec|gather/i, 'file-info'], [/upload|creation/i, 'tray-up'], [/client/i, 'disc'], [/seedbox/i, 'stack'], [/playback/i, 'play']];
+      const iconFor = (s) => (ICONS.find(([re]) => re.test(s)) || [])[1] || 'book-open';
+      const introText = intro.flat();
+      const hero = h('div.ptp-wkh__hero', {},
+        h('h3', {}, tc($(':scope > blockquote', body)?.textContent.trim().replace(/!$/, '') || 'Welcome')),
+        introText.length ? h('p', {}, introText.map((n) => n.cloneNode(true))) : '',
+        h('div.ptp-wkh__find', {}, searchForm ? (() => { searchForm.elements.search.placeholder = 'Search Articles'; searchForm.classList.add('ptp-wk__search'); searchForm.prepend(h('span.ptp-wk__sic', { innerHTML: NSVG('magnifier') })); return searchForm; })() : '',
+          allLink ? h('a.ptp-btn.ptp-wkh__all', { href: allLink.getAttribute('href') }, 'List All Articles') : ''));
+      const stepEls = steps.length ? h('div.ptp-wkh__q', {}, h('div.ptp-wk__lab', {}, 'So You Have A Question?'),
+        h('div.ptp-wkh__steps', {}, steps.map((li, i) => h('div.ptp-wkh__step', {}, h('span.ptp-wkh__num', {}, String(i + 1)), h('div', {}, [...li.childNodes].map((n) => n.cloneNode(true))))))) : '';
+      const secEls = sections.filter((s) => s.groups.length).map((s) => h('section.ptp-wkh__sec', {},
+        h('div.ptp-wkh__sh', {}, h('h3', {}, tc(s.name)), h('span.ptp-wkh__ln')),
+        h('div.ptp-wkh__groups', {}, s.groups.map((g) => h('div.ptp-wkh__g', {},
+          h('div.ptp-wkh__gh', {}, h('span', { innerHTML: NSVG(iconFor(g.name)) }), h('b', {}, tc(g.name.replace(/\s*&\s*/g, ' & '))), h('small', {}, String(g.lines.length))),
+          h('div.ptp-wkh__links', {}, g.lines.map((l) => h('div.ptp-wkh__l', {}, l.map((n) => n.cloneNode(true))))))))));
+      const gl = ['grid', 'rows', 'chips'].includes(CONFIG.wikiGroups) ? CONFIG.wikiGroups : 'rows';
+      const view = h(`div.ptp-wkh.ptp-wkh--${gl}`, {}, hero, stepEls, secEls);
+      [...body.childNodes].forEach((n) => { if (n.nodeType === 1) n.style.setProperty('display', 'none', 'important'); else n.textContent = ''; });
+      body.append(view);
+      body.closest('.panel')?.classList.add('ptp-wkh-panel');
+      main.classList.add('ptp-wkh-main');
+      side?.style.setProperty('display', 'none', 'important');
+      css();
+    }
+
+    function css() {
+      if ($('#ptp-noir-wiki')) return;
+      const acc = 'var(--accent, #c8a96a)';
+      document.head.append(h('style', { id: 'ptp-noir-wiki' }, `
+        .ptp-wk__meta { display: flex; flex-wrap: wrap; gap: 6px 16px; margin: -4px 0 12px; color: var(--faint, #62615d); font-size: 12.5px; }
+        .ptp-wk__meta b, .ptp-wk__meta a { color: var(--muted, #9b9a95); font-weight: 500; }
+        .ptp-wk { display: grid; grid-template-columns: 230px minmax(0, 1fr) 280px; gap: 20px; align-items: start; margin-top: 14px; }
+        .ptp-wk.is-two { grid-template-columns: minmax(0, 1fr) 280px; }
+        .ptp-wk > .main-column { float: none !important; width: auto !important; max-width: none !important; margin: 0 !important; min-width: 0; }
+        .ptp-wk__nav, .ptp-wk__side { position: sticky; top: 14px; display: flex; flex-direction: column; gap: 2px; max-height: calc(100vh - 28px); overflow-y: auto; }
+        .ptp-wk__side { gap: 12px; }
+        .ptp-wk__lab { margin: 2px 10px 8px; font-size: 10.5px; letter-spacing: .14em; text-transform: uppercase; color: var(--faint, #62615d); font-weight: 600; }
+        .ptp-wk__card .ptp-wk__lab { margin: 0 0 10px; }
+        .ptp-wk__it { position: relative; display: flex; align-items: center; gap: 9px; min-height: 34px; padding: 6px 10px; border-radius: 6px; color: var(--muted, #9b9a95) !important; font-size: 13px; line-height: 1.3; text-decoration: none !important; }
+        .ptp-wk__it:hover { color: var(--text, #ecebe6) !important; background: rgba(255,255,255,.03); }
+        .ptp-wk__ic { display: inline-flex; flex: none; } .ptp-wk__ic svg { width: 15px; height: 15px; }
+        .ptp-wk__n { display: none; font-style: normal; width: 16px; flex: none; color: var(--faint, #62615d); font-size: 11px; font-variant-numeric: tabular-nums; }
+        .ptp-wk__card { padding: 14px 16px; border: 1px solid var(--hairline, rgba(255,255,255,.075)); border-radius: 10px; background: rgba(255,255,255,.015); }
+        .ptp-wk__card--search { display: flex; flex-direction: column; gap: 8px; }
+        .ptp-wk__search { position: relative; display: block; margin: 0; }
+        .ptp-wk__search input[type="text"] { width: 100% !important; height: 36px; padding-left: 34px !important; box-sizing: border-box; }
+        .ptp-wk__search input[type="submit"] { display: none !important; }
+        .ptp-wk__sic { position: absolute; left: 11px; top: 50%; transform: translateY(-50%); display: inline-flex; color: var(--faint, #62615d); pointer-events: none; } .ptp-wk__sic svg { width: 15px; height: 15px; }
+        .ptp-wk__all { font-size: 12.5px; color: var(--muted, #9b9a95) !important; }
+        .ptp-wk__toc { display: flex; flex-direction: column; }
+        .ptp-wk__ti { position: relative; display: block; padding: 5px 10px; border-radius: 6px; color: var(--muted, #9b9a95) !important; font-size: 12.5px; line-height: 1.35; text-decoration: none !important; }
+        .ptp-wk__ti.is-sub { padding-left: 22px; font-size: 12px; }
+        .ptp-wk__ti:hover { color: var(--text, #ecebe6) !important; }
+        .ptp-wk__dl { display: grid; grid-template-columns: auto 1fr; gap: 6px 14px; margin: 0; font-size: 12.5px; }
+        .ptp-wk__dl dt { color: var(--faint, #62615d); } .ptp-wk__dl dd { margin: 0; color: var(--text, #ecebe6); min-width: 0; overflow-wrap: anywhere; }
+        .ptp-wk__dl dd a + a::before { content: ", "; color: var(--faint, #62615d); }
+        /* The current section and rule */
+        html.ptp-wkc--brass :is(.ptp-wk__it, .ptp-wk__ti).is-on { color: ${acc} !important; }
+        html.ptp-wkc--dot :is(.ptp-wk__it, .ptp-wk__ti).is-on { color: var(--text, #ecebe6) !important; padding-right: 24px; }
+        html.ptp-wkc--dot :is(.ptp-wk__it, .ptp-wk__ti).is-on::after { content: ""; position: absolute; right: 10px; top: 50%; width: 6px; height: 6px; margin-top: -3px; border-radius: 50%; background: ${acc}; }
+        html.ptp-wkc--soft :is(.ptp-wk__it, .ptp-wk__ti).is-on { background: color-mix(in srgb, ${acc} 11%, transparent); color: ${acc} !important; }
+        html.ptp-wkc--outline :is(.ptp-wk__it, .ptp-wk__ti).is-on { box-shadow: inset 0 0 0 1px color-mix(in srgb, ${acc} 45%, transparent); color: var(--text, #ecebe6) !important; }
+        html.ptp-wkc--outline .ptp-wk__it.is-on .ptp-wk__ic { color: ${acc}; }
+        html.ptp-wkc--rail :is(.ptp-wk__nav, .ptp-wk__toc) { border-left: 1px solid var(--hairline, rgba(255,255,255,.075)); margin-left: 10px; }
+        html.ptp-wkc--rail .ptp-wk__nav > .ptp-wk__lab { margin-left: 0; }
+        html.ptp-wkc--rail :is(.ptp-wk__it, .ptp-wk__ti) { border-radius: 0; padding-left: 14px; }
+        html.ptp-wkc--rail :is(.ptp-wk__it, .ptp-wk__ti).is-on { color: var(--text, #ecebe6) !important; box-shadow: inset 2px 0 0 ${acc}; margin-left: -1px; }
+        html.ptp-wkc--rail .ptp-wk__it.is-on .ptp-wk__ic { color: ${acc}; }
+        html.ptp-wkc--solid :is(.ptp-wk__it, .ptp-wk__ti).is-on { background: ${acc}; color: #0a0a0a !important; font-weight: 600; }
+        html.ptp-wkc--tile .ptp-wk__ic { width: 26px; height: 26px; margin-left: -4px; border-radius: 6px; align-items: center; justify-content: center; }
+        html.ptp-wkc--tile .ptp-wk__it.is-on .ptp-wk__ic { background: color-mix(in srgb, ${acc} 16%, transparent); color: ${acc}; }
+        html.ptp-wkc--tile :is(.ptp-wk__it, .ptp-wk__ti).is-on { color: var(--text, #ecebe6) !important; }
+        html.ptp-wkc--tile .ptp-wk__ti.is-on { box-shadow: inset 2px 0 0 ${acc}; }
+        html.ptp-wkc--raised :is(.ptp-wk__it, .ptp-wk__ti).is-on { background: var(--raised, #1d1d1d); color: var(--text, #ecebe6) !important; font-weight: 600; }
+        html.ptp-wkc--raised .ptp-wk__it.is-on .ptp-wk__ic { color: ${acc}; }
+        html.ptp-wkc--numbered .ptp-wk__ic { display: none; } html.ptp-wkc--numbered .ptp-wk__n { display: inline; }
+        html.ptp-wkc--numbered .ptp-wk__nav { padding-left: 14px; }
+        html.ptp-wkc--numbered :is(.ptp-wk__it, .ptp-wk__ti).is-on { color: var(--text, #ecebe6) !important; }
+        html.ptp-wkc--numbered .ptp-wk__it.is-on .ptp-wk__n { color: ${acc}; }
+        html.ptp-wkc--numbered :is(.ptp-wk__it, .ptp-wk__ti).is-on::before { content: ""; position: absolute; left: -10px; top: 50%; width: 8px; height: 1px; background: ${acc}; }
+        html.ptp-wkc--numbered .ptp-wk__toc { padding-left: 12px; }
+        /* The article */
+        .ptp-wk .main-column > .panel > .panel__body { padding: 8px 26px 20px !important; line-height: 1.65; }
+        .ptp-wk__h { text-align: left !important; margin: 18px 0 4px; padding-bottom: 8px; border-bottom: 1px solid var(--hairline, rgba(255,255,255,.075)); }
+        .ptp-wk__h, .ptp-wk__h * { font-size: 18px !important; font-weight: 650; color: var(--text, #ecebe6) !important; text-decoration: none !important; }
+        .ptp-wk .main-column a[name] { scroll-margin-top: 16px; }
+        .ptp-wk .main-column :is(.ptp-wk__h, span[class^="bbcode-size"]:has(a[name])) + br + br { display: none; }
+        .ptp-wk__rule { display: grid; grid-template-columns: 40px minmax(0, 1fr); gap: 10px; padding: 14px 0; border-top: 1px solid var(--hairline, rgba(255,255,255,.075)); scroll-margin-top: 16px; }
+        .ptp-wk__h + br + br + .ptp-wk__rule, .ptp-wk__h + .ptp-wk__rule { border-top: 0; }
+        .ptp-wk__rn a { color: var(--faint, #62615d) !important; font-weight: 600; font-variant-numeric: tabular-nums; text-decoration: none !important; }
+        .ptp-wk__rh { margin-bottom: 3px; } .ptp-wk__rh, .ptp-wk__rh * { color: ${acc} !important; font-size: 14px; font-weight: 600; }
+        .ptp-wk__rp { color: var(--muted, #9b9a95); font-size: 13.5px; max-width: 900px; }
+        .ptp-wk__rp a { color: var(--text, #ecebe6); }
+        /* Wiki home */
+        html .thin > .ptp-wkh-main { grid-column: 1 / -1 !important; }
+        .ptp-wkh-main { float: none !important; width: auto !important; max-width: none !important; margin: 14px 0 0 !important; }
+        .ptp-wkh-panel { background: none !important; border: 0 !important; box-shadow: none !important; }
+        .ptp-wkh-panel > .panel__body { padding: 0 !important; }
+        .ptp-wkh__hero { padding: 26px 28px; border: 1px solid var(--hairline, rgba(255,255,255,.075)); border-radius: 12px; background: linear-gradient(180deg, color-mix(in srgb, ${acc} 6%, transparent), transparent); margin-bottom: 18px; }
+        .ptp-wkh__hero h3 { margin: 0 0 6px; font-size: 20px; color: var(--text, #ecebe6); }
+        .ptp-wkh__hero p { margin: 0 0 16px; max-width: 900px; color: var(--muted, #9b9a95); line-height: 1.6; }
+        .ptp-wkh__find { display: flex; gap: 8px; align-items: center; }
+        .ptp-wkh__find .ptp-wk__search { flex: 1; } .ptp-wkh__find input[type="text"] { height: 44px !important; font-size: 15px !important; padding-left: 38px !important; }
+        .ptp-wkh__find .ptp-wk__sic { left: 13px; } .ptp-wkh__find .ptp-wk__sic svg { width: 17px; height: 17px; }
+        .ptp-wkh__all { height: 44px; display: inline-flex; align-items: center; padding: 0 16px; white-space: nowrap; }
+        .ptp-wkh__q .ptp-wk__lab { margin: 0 0 10px; }
+        .ptp-wkh__steps { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; margin-bottom: 8px; }
+        .ptp-wkh__step { display: flex; gap: 12px; align-items: flex-start; padding: 12px 14px; border: 1px solid var(--hairline, rgba(255,255,255,.075)); border-radius: 10px; color: var(--muted, #9b9a95); font-size: 13px; line-height: 1.5; }
+        .ptp-wkh__step a { color: var(--text, #ecebe6); font-weight: 600; }
+        .ptp-wkh__num { flex: none; width: 28px; height: 28px; border-radius: 8px; display: grid; place-items: center; background: color-mix(in srgb, ${acc} 12%, transparent); color: ${acc}; font-weight: 700; font-size: 13px; }
+        .ptp-wkh__sh { display: flex; align-items: center; gap: 12px; margin: 24px 0 12px; } .ptp-wkh__sh h3 { margin: 0; font-size: 16px; color: var(--text, #ecebe6); white-space: nowrap; }
+        .ptp-wkh__ln { flex: 1; height: 1px; background: var(--hairline, rgba(255,255,255,.075)); }
+        /* Grid: cards in even rows, every card in a row as tall as the tallest */
+        .ptp-wkh--grid .ptp-wkh__groups { display: grid; grid-template-columns: repeat(auto-fill, minmax(340px, 1fr)); gap: 12px; }
+        .ptp-wkh--grid .ptp-wkh__g { margin: 0; }
+        /* Rows: one card per topic, a row per group: the group on the left, its links in columns on the right */
+        .ptp-wkh--rows .ptp-wkh__groups, .ptp-wkh--chips .ptp-wkh__groups { border: 1px solid var(--hairline, rgba(255,255,255,.075)); border-radius: 10px; background: rgba(255,255,255,.015); overflow: hidden; }
+        .ptp-wkh--rows .ptp-wkh__g, .ptp-wkh--chips .ptp-wkh__g { display: grid; grid-template-columns: 250px minmax(0, 1fr); margin: 0; border: 0; border-radius: 0; background: none; border-top: 1px solid var(--hairline, rgba(255,255,255,.075)); }
+        .ptp-wkh--rows .ptp-wkh__g:first-child, .ptp-wkh--chips .ptp-wkh__g:first-child { border-top: 0; }
+        .ptp-wkh--rows .ptp-wkh__gh, .ptp-wkh--chips .ptp-wkh__gh { align-items: flex-start; padding: 14px 16px; border: 0; border-right: 1px solid var(--hairline, rgba(255,255,255,.075)); }
+        .ptp-wkh--rows .ptp-wkh__gh small, .ptp-wkh--chips .ptp-wkh__gh small { margin-top: 1px; }
+        :is(.ptp-wkh--rows, .ptp-wkh--chips) .ptp-wkh__gh > span { margin-top: 2px; }
+        .ptp-wkh--rows .ptp-wkh__links { display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 2px 24px; align-content: center; padding: 10px 16px; }
+        .ptp-wkh--rows .ptp-wkh__l { padding: 4px 0; }
+        /* Chips: each link a small chip that wraps */
+        .ptp-wkh--chips .ptp-wkh__links { display: flex; flex-wrap: wrap; gap: 6px; padding: 12px 16px; }
+        .ptp-wkh--chips .ptp-wkh__l { padding: 0; }
+        .ptp-wkh--chips .ptp-wkh__l a { display: inline-flex; align-items: center; min-height: 28px; padding: 4px 10px; border: 1px solid var(--border-strong, #333); border-radius: 6px; background: var(--raised, #181818); }
+        .ptp-wkh--chips .ptp-wkh__l a:hover { border-color: ${acc}; }
+        @media (max-width: 900px) { :is(.ptp-wkh--rows, .ptp-wkh--chips) .ptp-wkh__g { grid-template-columns: minmax(0, 1fr); } :is(.ptp-wkh--rows, .ptp-wkh--chips) .ptp-wkh__gh { border-right: 0; padding-bottom: 0; } }
+        .ptp-wkh__g { break-inside: avoid; margin-bottom: 12px; border: 1px solid var(--hairline, rgba(255,255,255,.075)); border-radius: 10px; background: rgba(255,255,255,.015); overflow: hidden; }
+        .ptp-wkh__gh { display: flex; align-items: center; gap: 8px; padding: 10px 14px; border-bottom: 1px solid var(--hairline, rgba(255,255,255,.075)); }
+        .ptp-wkh__gh > span { display: inline-flex; color: ${acc}; } .ptp-wkh__gh svg { width: 15px; height: 15px; }
+        .ptp-wkh__gh b { font-size: 13.5px; color: var(--text, #ecebe6); } .ptp-wkh__gh small { margin-left: auto; color: var(--faint, #62615d); font-size: 12px; }
+        .ptp-wkh__links { padding: 6px 0; }
+        .ptp-wkh__l { padding: 5px 14px; color: var(--faint, #62615d); font-size: 12.5px; line-height: 1.45; }
+        .ptp-wkh__l a { color: var(--muted, #9b9a95); } .ptp-wkh__l a:hover { color: var(--text, #ecebe6); }
+        @media (max-width: 1300px) { .ptp-wk { grid-template-columns: 210px minmax(0, 1fr); } .ptp-wk.is-two { grid-template-columns: minmax(0, 1fr); } .ptp-wk__side { grid-column: 1 / -1; position: static; max-height: none; flex-direction: row; flex-wrap: wrap; } .ptp-wk__side > * { flex: 1 1 260px; } .ptp-wkh__steps { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+        @media (max-width: 800px) { .ptp-wk { grid-template-columns: minmax(0, 1fr); } .ptp-wk__nav { position: static; max-height: none; flex-direction: row; flex-wrap: wrap; } .ptp-wk__nav > .ptp-wk__lab { flex-basis: 100%; } .ptp-wkh__steps { grid-template-columns: minmax(0, 1fr); } .ptp-wkh__find { flex-wrap: wrap; } .ptp-wk .main-column > .panel > .panel__body { padding: 6px 14px 16px !important; } }
+      `));
+    }
   })();
 
   // Staff roles shown after a name, e.g. "(Administrator)", become small brass pills, each role with its own icon
@@ -4247,11 +4626,13 @@
     // Main menu
     $$('.main-menu__item').forEach((li) => dress($('.main-menu__link', li), li.id));
     const page = document.body.id;
-    // Chat links to a wiki article, so PTP marks Wiki as the current page there; mark Chat instead
+    // Chat links to a wiki article, so PTP marks Wiki as the current page there; mark Chat instead (and Rules on the rules articles)
     const chatLink = $('#nav_irc a');
-    const onChat = !!chatLink && (() => { try { const u = new URL(chatLink.href, location.href); return u.pathname === location.pathname && [...u.searchParams].every(([k, v]) => new URLSearchParams(location.search).get(k) === v); } catch { return false; } })();
-    if (onChat) root.classList.add('ptp-on-chat');
-    const cur = onChat ? $('#nav_irc') : $(`#nav_${page === 'irc' ? 'irc' : page}`) || $('.main-menu__item--active');
+    const onChat = !!chatLink && (() => { try { const u = new URL(chatLink.href, location.href); return !!u.search && u.pathname === location.pathname && [...u.searchParams].every(([k, v]) => new URLSearchParams(location.search).get(k) === v); } catch { return false; } })();
+    // The rules are wiki articles too; they all start with PTP's "Rules Sections" box
+    const onRules = !onChat && page === 'wiki' && /rules sections/i.test($('#content .main-column blockquote')?.textContent || '');
+    if (onChat || onRules) root.classList.add('ptp-on-chat');
+    const cur = onChat ? $('#nav_irc') : onRules ? $('#nav_rules') : $(`#nav_${page === 'irc' ? 'irc' : page}`) || $('.main-menu__item--active');
     cur?.classList.add('ptp-cur');
     root.classList.add(`ptp-menu--${menuStyle}`);
 
