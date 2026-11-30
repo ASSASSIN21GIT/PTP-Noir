@@ -136,6 +136,7 @@
     freezeSignatures: false,      // The same for animated images in signatures and user titles
     favicon: true,                // The Noir "P" film-frame icon in your browser tab
     iconSet: 'noir',              // 'noir' (one matching line set, PTP's badges redrawn too) or 'classic' (the earlier icons and PTP's own badge pictures)
+    staffLayout: 'tiles',         // Staff page: 'tiles' (form beside a Who To Ask guide), 'cards', 'directory' or 'off' (PTP's tables)
     dnuOpen: true,                // Upload page: the Do Not Upload list starts open (false starts it folded)
     threadsFromStart: true,       // Thread links in forum search results open at the first post, not your last read one
     backToTop: true,              // Scroll buttons that appear on long pages
@@ -236,6 +237,7 @@
     cardHover: [() => CONFIG.cardHover, (v) => { if (['expand', 'lift', 'drawer', 'peek', 'ptp'].includes(v)) CONFIG.cardHover = v; }],
     iconSet: [() => CONFIG.iconSet, (v) => { if (['noir', 'classic'].includes(v)) CONFIG.iconSet = v; }],
     threadsFromStart: [() => CONFIG.threadsFromStart, (v) => { CONFIG.threadsFromStart = v; }],
+    staffLayout: [() => CONFIG.staffLayout, (v) => { if (['tiles', 'cards', 'directory', 'off'].includes(v)) CONFIG.staffLayout = v; }],
     dnuOpen: [() => CONFIG.dnuOpen, (v) => { CONFIG.dnuOpen = v; }],
     backToTop: [() => CONFIG.backToTop, (v) => { CONFIG.backToTop = v; }],
     scrollButtons: [() => CONFIG.scrollButtons, (v) => { CONFIG.scrollButtons = v; }],
@@ -2241,6 +2243,9 @@
           rows('Upload', '', [
             ['shield', 'Do Not Upload List Starts Open', 'The list of releases PTP doesn\'t allow, at the top of the upload page. Off starts it folded.', toggle('dnuOpen')],
           ]),
+          rows('Staff Page', '', [
+            ['users', 'Layout', 'Tiles: the contact form beside a Who To Ask guide, each team a row of small tiles. Cards: one card per team. Directory: a filter list and one table. Off keeps PTP\'s tables.', seg('staffLayout', [['tiles', 'Tiles'], ['cards', 'Cards'], ['directory', 'Directory'], ['off', 'Off']])],
+          ]),
         ]],
       };
       if (!CN_COUNTRIES.some(([c]) => c === pick.upcomingCountry)) CN_COUNTRIES.push([pick.upcomingCountry, pick.upcomingCountry]);
@@ -2732,6 +2737,221 @@
       details.ptp-dnu > div { padding: 0 16px 16px; max-width: none !important; margin: 0 !important; }
       details.ptp-dnu > div > p { margin: 0 0 12px; color: var(--muted, #9b9a95); }
       details.ptp-dnu table { width: 100%; }
+    `));
+  })();
+
+  // Staff page: teams run from Producer down to Checkers, and Last Seen gets a dot (green inside the last hour, dashed when hidden).
+  // Three layouts in Customize Noir: Tiles (the form sits beside a Who To Ask guide), Cards and Directory (the form folds into one bar)
+  (function noirStaff() {
+    if (location.pathname !== '/staff.php' || CONFIG.staffLayout === 'off') return;
+    const kind = ['tiles', 'cards', 'directory'].includes(CONFIG.staffLayout) ? CONFIG.staffLayout : 'tiles';
+    const heads = $$('#content h3.heading--small-bottom-margin').filter((x) => x.nextElementSibling?.matches('table'));
+    if (!heads.length || $('.ptp-st')) return;
+    const ROLE = [[/^producer/i, 'sparkle', '#d9b765'], [/^admin/i, 'star', '#d97c70'], [/^senior dev/i, 'wrench', '#b394e0'], [/^dev/i, 'code', '#7fa9de'],
+      [/moderator/i, 'shield', '#6fbf86'], [/^first line/i, 'lifebuoy', '#5fbab2'], [/^gp review/i, 'medal', '#e0a24a'], [/^checker/i, 'check-circle', '#a3acb6']];
+    const roleOf = (name) => ROLE.find(([re]) => re.test(name)) || [null, 'person', '#9b9a95'];
+    const rank = (name) => { const i = ROLE.findIndex(([re]) => re.test(name)); return i < 0 ? ROLE.length : i; };
+    // Divs, not buttons, so the theme's button look doesn't reach them
+    const btn = (tag, props, ...kids) => { const el = h(tag, { role: 'button', tabIndex: 0, ...props }, ...kids); el.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); el.click(); } }); return el; };
+    const plural = (n, w) => `${n} ${w}${n === 1 ? '' : 's'} Ago`;
+    const seenOf = (raw) => {
+      const t = raw.trim(), d = t.match(/(\d+)\s*day/i), hr = t.match(/(\d+)\s*hour/i), m = t.match(/(\d+)\s*min/i);
+      if (!t || /hidden/i.test(t)) return ['Hidden', 'is-hid'];
+      if (d) return [plural(+d[1], 'Day'), ''];
+      if (hr) return [plural(+hr[1], 'Hour'), ''];
+      if (m || /just|now|sec/i.test(t)) return [m ? plural(+m[1], 'Min') : 'Online Now', 'is-on'];
+      return [t.replace(/\b\w/g, (c) => c.toUpperCase()), ''];
+    };
+    const pill = (team, sm) => h(`span.ptp-st__pill${sm ? '.is-sm' : ''}`, { style: `--c:${team.color}` }, h('span', { innerHTML: NSVG(team.icon) }), team.name);
+    const teams = heads.map((hd) => {
+      const name = hd.textContent.trim(), [, icon, color] = roleOf(name);
+      const people = [...hd.nextElementSibling.rows].filter((r) => r.cells.length >= 3 && r.querySelector('td')).map((r) => {
+        const a = r.cells[0].querySelector('a')?.cloneNode(true) || h('span', {}, r.cells[0].textContent.trim());
+        const parts = r.cells[2].textContent.split('|').map((s) => s.trim()).filter(Boolean);
+        return { a, seenRaw: r.cells[1].textContent.trim(), seen: seenOf(r.cells[1].textContent), main: parts[0] || '', extra: parts.slice(1).join(' · '), topic: (parts[0] || '').split(':')[0].replace(/\(.*?\)/g, '').trim() };
+      });
+      return { name, icon, color, people };
+    }).sort((a, b) => rank(a.name) - rank(b.name));
+    const total = teams.reduce((s, t) => s + t.people.length, 0);
+    const seenEl = (p) => h(`span.ptp-st__seen${p.seen[1] ? '.' + p.seen[1] : ''}`, { title: p.seenRaw }, h('i'), p.seen[0]);
+    const remark = (p) => h('span.ptp-st__rm', { title: [p.main, p.extra].filter(Boolean).join(' | ') }, p.main, p.extra ? h('em', {}, ' · ' + p.extra) : '');
+    const person = (p, t, tag = 'div.ptp-st__p') => { const el = h(tag, {}, p.a.cloneNode(true), seenEl(p), remark(p)); el.dataset.team = t.name; el.dataset.topic = p.topic; return el; };
+
+    let view;
+    if (kind === 'tiles') {
+      // Runs of small teams (three people or fewer) share one row, so Producer, Administrator and the like don't each take a whole line
+      const block = (t) => [h('div.ptp-st__grp', {}, pill(t), h('b', {}, String(t.people.length)), h('span.ptp-st__ln')),
+        h('div.ptp-st__tiles', {}, t.people.map((p) => person(p, t)))];
+      const out = [];
+      for (let i = 0; i < teams.length;) {
+        let j = i; while (j < teams.length && teams[j].people.length <= 3) j++;
+        if (j - i >= 2) { out.push(h('div.ptp-st__strip', {}, teams.slice(i, j).map((t) => h('div.ptp-st__sec', { style: `--n:${t.people.length}` }, block(t))))); i = j; }
+        else { out.push(block(teams[i])); i++; }
+      }
+      view = h('div.ptp-st.ptp-st--tiles', {}, out);
+    } else if (kind === 'cards') {
+      view = h('div.ptp-st.ptp-st--cards', {}, teams.map((t) => h('div.ptp-st__card', { style: `--c:${t.color}` },
+        h('div.ptp-st__ch', {}, pill(t), h('b', {}, String(t.people.length))), t.people.map((p) => person(p, t, 'div.ptp-st__row')))));
+    } else {
+      const q = h('input.ptp-st__q', { type: 'search', placeholder: 'Find A Staff Member' });
+      let team = '';
+      const rows = teams.flatMap((t) => t.people.map((p) => { const r = h('div.ptp-st__r', {}, p.a.cloneNode(true), h('span', {}, pill(t, true)), remark(p), seenEl(p)); r.dataset.team = t.name; r.dataset.q = (p.a.textContent + ' ' + p.main + ' ' + p.extra).toLowerCase(); return r; }));
+      const items = [['', 'All Staff', 'people', 'var(--accent, #c8a96a)', total], ...teams.map((t) => [t.name, t.name, t.icon, t.color, t.people.length])].map(([key, label, icon, color, n]) => {
+        const b = btn('div.ptp-st__it' + (key ? '' : '.is-on'), { style: `--c:${color}` }, h('span', { innerHTML: NSVG(icon) }), label, h('b', {}, String(n)));
+        b.addEventListener('click', () => { team = key; items.forEach((x) => x.classList.toggle('is-on', x === b)); apply(); });
+        return b;
+      });
+      const empty = h('div.ptp-st__empty', {}, 'No One Matches.');
+      const apply = () => { const s = q.value.trim().toLowerCase(); let shown = 0; for (const r of rows) { const ok = (!team || r.dataset.team === team) && (!s || r.dataset.q.includes(s)); r.style.display = ok ? '' : 'none'; shown += ok; } empty.style.display = shown ? 'none' : ''; };
+      q.addEventListener('input', apply);
+      view = h('div.ptp-st.ptp-st--dir', {}, h('div.ptp-st__rail', {}, q, items),
+        h('div.ptp-st__tb', {}, h('div.ptp-st__r.is-head', {}, h('span', {}, 'Username'), h('span', {}, 'Team'), h('span', {}, 'Remark'), h('span', {}, 'Last Seen')), rows, empty));
+      apply();
+    }
+    const listPanel = heads[0].closest('.panel');
+    listPanel.style.setProperty('display', 'none', 'important');
+    listPanel.after(view);
+
+    // The contact form
+    const form = $('#quickpostform'), box = $('#reply_box'), cpanel = box?.closest('.panel');
+    if (form && cpanel) {
+      const subject = $('#subject', form), level = $('select[name="level"]', form), text = $('#quickreplytext', form);
+      const btns = $$('input[type="button"], input[type="submit"], button', form);
+      for (const b of btns) if (b.matches('input') && !b.name) b.value = b.value.replace(/\b\w/g, (c) => c.toUpperCase());
+      $$(':scope > br', form).forEach((b) => b.remove());
+      const lab = $(':scope > strong', form); if (lab && /send to/i.test(lab.textContent)) lab.remove();
+      if (subject) subject.placeholder = subject.placeholder || 'Subject';
+      const ta = $('textarea', form); if (ta && !ta.placeholder) ta.placeholder = 'Message';
+      const row = h('div.ptp-st__frow', {}, subject || '', level ? h('label.ptp-st__to', {}, h('span', {}, 'Send To'), level) : '');
+      form.insertBefore(row, form.querySelector('#quickreplypreview') || text || null);
+      const foot = h('div.ptp-st__fbtn', {}, btns);
+      form.append(foot);
+      cpanel.classList.add('ptp-st-contact', `ptp-st-contact--${kind}`);
+      const title = $('h3.heading', cpanel);
+      if (kind === 'tiles') {
+        // Who To Ask: the site's own advice first, then what the staff list their work as
+        const firstLine = level && [...level.options].find((o) => /first line/i.test(o.text));
+        const use = (opt) => { if (opt) level.value = opt.value; subject?.focus(); };
+        const topics = new Map();
+        for (const t of teams) for (const p of t.people) {
+          if (!p.topic || p.topic.length > 40) continue;
+          const k = p.topic.replace(/\b\w/g, (c) => c.toUpperCase());
+          const e = topics.get(k) || { n: 0, teams: new Set() };
+          e.n++; e.teams.add(t); topics.set(k, e);
+        }
+        let active = '';
+        const rows = [...topics].sort((a, b) => b[1].n - a[1].n).slice(0, 5).map(([k, e]) => {
+          const b = btn('div.ptp-st__ask', { title: 'Show Who Works On This' }, h('strong', {}, k), h('span.ptp-st__asktm', {}, [...e.teams].map((t) => pill(t, true))), h('small', {}, `${e.n} ${e.n === 1 ? 'Person' : 'People'}`));
+          b.addEventListener('click', () => {
+            active = active === k ? '' : k;
+            rows.forEach((x) => x.classList.toggle('is-on', !!active && x === b));
+            $$('.ptp-st [data-topic]').forEach((p) => p.classList.toggle('is-dim', !!active && p.dataset.topic.replace(/\b\w/g, (c) => c.toUpperCase()) !== active));
+          });
+          return b;
+        });
+        const general = btn('div.ptp-st__ask.is-general', {}, h('strong', {}, 'General Questions'),
+          h('span.ptp-st__asktxt', {}, 'Send to First Line Support. It goes to the Staff Inbox, where everyone on staff can help.'));
+        general.addEventListener('click', () => use(firstLine));
+        const guide = h('div.ptp-st__who', {}, h('div.ptp-st__lab', {}, 'Who To Ask'), general, rows.length ? h('div.ptp-st__lab.is-sub', {}, 'What The Staff Work On') : '', rows);
+        const left = h('div.ptp-st__form', {}, title || '', box, $('#below_box') || '');
+        cpanel.querySelector('.panel__body').append(h('div.ptp-st__contact', {}, left, guide));
+      } else {
+        // Folded into one bar; Write Message opens the rest
+        const native = btns.find((b) => /^hide$/i.test(b.value || b.textContent));
+        native?.style.setProperty('display', 'none', 'important');
+        const open = h('button.ptp-st__open', { type: 'button', innerHTML: NSVG('envelope') + '<span>Write Message</span>' });
+        open.addEventListener('click', () => {
+          const on = cpanel.classList.toggle('is-open');
+          open.lastChild.textContent = on ? 'Close' : 'Write Message';
+          if (on) ($('textarea', form) || subject)?.focus();
+        });
+        row.prepend(h('span.ptp-st__lab.is-bar', {}, title ? title.textContent.trim() : 'Contact Staff'));
+        row.append(open);
+        title?.style.setProperty('display', 'none', 'important');
+      }
+    }
+
+    document.head.append(h('style', { id: 'ptp-noir-staff' }, `
+      .ptp-st { --hl: var(--hairline, rgba(255,255,255,.075)); margin: 16px 0 24px; }
+      .ptp-st__pill { display: inline-flex; align-items: center; gap: 6px; height: 24px; padding: 0 9px; border-radius: 999px; white-space: nowrap;
+        font-size: 11.5px; font-weight: 600; color: var(--c); background: color-mix(in srgb, var(--c) 12%, transparent); border: 1px solid color-mix(in srgb, var(--c) 30%, transparent); }
+      .ptp-st__pill > span { display: inline-flex; } .ptp-st__pill svg { width: 13px; height: 13px; }
+      .ptp-st__pill.is-sm { height: 20px; padding: 0 7px; font-size: 11px; } .ptp-st__pill.is-sm svg { width: 11px; height: 11px; }
+      .ptp-st__seen { display: inline-flex; align-items: center; gap: 6px; color: var(--muted, #9b9a95); font-size: 12px; white-space: nowrap; }
+      .ptp-st__seen i { width: 7px; height: 7px; border-radius: 50%; background: #3a3a3a; flex: none; }
+      .ptp-st__seen.is-on { color: var(--text, #ecebe6); } .ptp-st__seen.is-on i { background: var(--green, #6fbf86); box-shadow: 0 0 0 3px color-mix(in srgb, var(--green, #6fbf86) 18%, transparent); }
+      .ptp-st__seen.is-hid { color: var(--faint, #62615d); } .ptp-st__seen.is-hid i { background: transparent; border: 1px dashed #4a4a4a; }
+      .ptp-st__rm { color: var(--faint, #62615d); font-size: 11.5px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
+      .ptp-st__rm em { font-style: normal; opacity: .75; }
+      .ptp-st a.username, .ptp-st a { color: var(--text, #ecebe6); font-weight: 600; }
+      .ptp-st [data-topic] { transition: opacity .15s; } .ptp-st .is-dim { opacity: .28; }
+      /* Tiles */
+      .ptp-st__grp { display: flex; align-items: center; gap: 10px; margin: 20px 0 8px; } .ptp-st__grp:first-child { margin-top: 0; }
+      .ptp-st__grp b { color: var(--faint, #62615d); font-weight: 500; font-size: 12px; } .ptp-st__ln { flex: 1; height: 1px; background: var(--hl); }
+      .ptp-st__tiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 8px; }
+      .ptp-st__strip { display: flex; flex-wrap: wrap; gap: 0 24px; margin-bottom: 20px; }
+      .ptp-st__strip .ptp-st__grp { margin-top: 0; }
+      .ptp-st__sec { flex: 0 1 calc(var(--n) * 208px - 8px); min-width: 200px; }
+      .ptp-st__sec .ptp-st__tiles { grid-template-columns: repeat(var(--n), minmax(0, 200px)); }
+      .ptp-st__p { display: flex; flex-direction: column; gap: 3px; min-width: 0; padding: 10px 12px; border: 1px solid var(--hl); border-radius: 8px; background: rgba(255,255,255,.015); }
+      .ptp-st__p > a, .ptp-st__p > span:first-child { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+      /* Cards */
+      .ptp-st--cards { columns: 3 340px; column-gap: 12px; }
+      .ptp-st__card { break-inside: avoid; margin-bottom: 12px; border: 1px solid var(--hl); border-top: 2px solid var(--c); border-radius: 10px; background: rgba(255,255,255,.015); overflow: hidden; }
+      .ptp-st__ch { display: flex; align-items: center; gap: 8px; padding: 10px 14px; border-bottom: 1px solid var(--hl); } .ptp-st__ch b { margin-left: auto; color: var(--faint, #62615d); font-size: 11.5px; font-weight: 600; }
+      .ptp-st__row { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 1px 10px; padding: 8px 14px; border-top: 1px solid rgba(255,255,255,.04); }
+      .ptp-st__row:first-of-type { border-top: 0; } .ptp-st__row .ptp-st__seen { grid-column: 2; grid-row: 1 / 3; align-self: center; } .ptp-st__row .ptp-st__rm { grid-column: 1; }
+      /* Directory */
+      .ptp-st--dir { display: grid; grid-template-columns: 240px minmax(0, 1fr); gap: 14px; align-items: start; }
+      .ptp-st__rail { display: flex; flex-direction: column; gap: 3px; position: sticky; top: 12px; }
+      .ptp-st__q { width: 100%; height: 34px; margin-bottom: 8px; box-sizing: border-box; }
+      .ptp-st__it { display: flex; align-items: center; gap: 8px; height: 32px; padding: 0 10px; border-radius: 6px; color: var(--muted, #9b9a95); font-size: 13px; cursor: pointer; user-select: none; }
+      .ptp-st__it > span { display: inline-flex; color: var(--c); } .ptp-st__it svg { width: 14px; height: 14px; }
+      .ptp-st__it b { margin-left: auto; color: var(--faint, #62615d); font-weight: 500; font-size: 12px; }
+      .ptp-st__it:hover { color: var(--text, #ecebe6); background: rgba(255,255,255,.03); } .ptp-st__it.is-on { color: var(--text, #ecebe6); background: var(--raised, #181818); }
+      .ptp-st__tb { border: 1px solid var(--hl); border-radius: 10px; overflow: hidden; }
+      .ptp-st__r { display: grid; grid-template-columns: minmax(140px, 1fr) 190px minmax(0, 2fr) 150px; gap: 12px; align-items: center; padding: 8px 16px; border-top: 1px solid var(--hl); }
+      .ptp-st__r.is-head { border-top: 0; background: rgba(255,255,255,.02); font-size: 10.5px; letter-spacing: .14em; text-transform: uppercase; color: var(--faint, #62615d); font-weight: 600; }
+      .ptp-st__r .ptp-st__rm { color: var(--muted, #9b9a95); font-size: 12.5px; }
+      .ptp-st__empty { padding: 18px 16px; color: var(--faint, #62615d); border-top: 1px solid var(--hl); }
+      /* Contact form */
+      .ptp-st-contact #reply_box { max-width: none !important; width: auto !important; margin: 0 !important; }
+      .ptp-st-contact form { display: flex; flex-direction: column; gap: 10px; }
+      .ptp-st__frow { display: flex; align-items: center; gap: 8px; }
+      .ptp-st__frow #subject { flex: 1; min-width: 0; width: auto !important; height: 36px; box-sizing: border-box; }
+      .ptp-st__to { display: inline-flex; align-items: center; gap: 8px; white-space: nowrap; margin: 0; }
+      .ptp-st__to > span, .ptp-st__lab { font-size: 10.5px; letter-spacing: .14em; text-transform: uppercase; color: var(--faint, #62615d); font-weight: 600; }
+      .ptp-st__to select { height: 36px; }
+      .ptp-st-contact textarea { width: 100% !important; box-sizing: border-box; min-height: 150px; }
+      .ptp-st__fbtn { display: flex; justify-content: flex-end; gap: 8px; }
+      .ptp-st__contact { display: grid; grid-template-columns: minmax(0, 1.4fr) minmax(280px, 1fr); gap: 16px; align-items: start; }
+      .ptp-st__form > h3.heading { margin: 0 0 10px; }
+      .ptp-st__who { display: flex; flex-direction: column; gap: 6px; padding-left: 16px; border-left: 1px solid var(--hl); }
+      .ptp-st__lab { margin: 4px 0 4px; } .ptp-st__lab.is-sub { margin-top: 10px; }
+      .ptp-st__ask { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; padding: 9px 12px; border: 1px solid var(--hl); border-radius: 8px; background: rgba(255,255,255,.015);
+        color: var(--text, #ecebe6); font-size: 12.5px; cursor: pointer; user-select: none; }
+      .ptp-st__ask:hover { border-color: var(--border-strong, #333); }
+      .ptp-st__ask.is-on { border-color: color-mix(in srgb, var(--accent, #c8a96a) 50%, transparent); background: color-mix(in srgb, var(--accent, #c8a96a) 7%, transparent); }
+      .ptp-st__ask strong { font-weight: 600; } .ptp-st__ask small { margin-left: auto; color: var(--faint, #62615d); font-size: 11.5px; }
+      .ptp-st__asktm { display: inline-flex; flex-wrap: wrap; gap: 4px; }
+      .ptp-st__asktxt { flex-basis: 100%; color: var(--muted, #9b9a95); font-size: 12px; }
+      .ptp-st__ask.is-general { border-color: color-mix(in srgb, #5fbab2 35%, transparent); }
+      /* Bar mode */
+      .ptp-st-contact--cards #quickreplytext, .ptp-st-contact--cards #quickreplypreview, .ptp-st-contact--cards .ptp-st__fbtn,
+      .ptp-st-contact--directory #quickreplytext, .ptp-st-contact--directory #quickreplypreview, .ptp-st-contact--directory .ptp-st__fbtn { display: none !important; }
+      .ptp-st-contact.is-open #quickreplytext, .ptp-st-contact.is-open .ptp-st__fbtn { display: flex !important; }
+      .ptp-st-contact.is-open #quickreplytext { flex-direction: column; gap: 8px; }
+      .ptp-st-contact.is-open #quickreplypreview:not(.hidden) { display: block !important; }
+      .ptp-st__lab.is-bar { margin: 0 6px 0 2px; }
+      .ptp-st__open { display: inline-flex; align-items: center; gap: 7px; height: 36px; padding: 0 14px; border: 1px solid var(--accent, #c8a96a); border-radius: 6px;
+        background: var(--accent, #c8a96a) !important; color: #0a0a0a !important; font: 600 12.5px var(--font, Inter, sans-serif); cursor: pointer; white-space: nowrap; opacity: 1 !important; }
+      .ptp-st__open svg { width: 15px; height: 15px; }
+      .ptp-st-contact.is-open .ptp-st__open { background: transparent !important; color: var(--text, #ecebe6) !important; border-color: var(--border-strong, #333); }
+      @media (max-width: 900px) {
+        .ptp-st__contact, .ptp-st--dir { grid-template-columns: 1fr; } .ptp-st__who { padding: 14px 0 0; border: 0; border-top: 1px solid var(--hl); }
+        .ptp-st__rail { position: static; } .ptp-st__r { grid-template-columns: 1fr auto; } .ptp-st__r > :nth-child(2), .ptp-st__r > :nth-child(3) { display: none; }
+        .ptp-st__frow { flex-wrap: wrap; } .ptp-st__frow #subject { flex-basis: 100%; }
+      }
     `));
   })();
 
