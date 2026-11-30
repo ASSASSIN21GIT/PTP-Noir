@@ -53,6 +53,11 @@
   'use strict';
 
   /* Noir icon set: one outline set (1.75 stroke, round ends, 24 grid) used everywhere, drawn and checked at 12–18px */
+  const NOIR_FAVICON = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><defs><linearGradient id="b" x1="0" y1="0" x2="1" y2="1">'
+    + '<stop offset="0" stop-color="#e3cb93"/><stop offset=".55" stop-color="#c8a96a"/><stop offset="1" stop-color="#9c7f45"/></linearGradient></defs>'
+    + '<rect width="64" height="64" rx="14" fill="#0b0b0b"/><rect x="1" y="1" width="62" height="62" rx="13" fill="none" stroke="#2a2a2a" stroke-width="2"/>'
+    + '<g fill="#1f1f1f">' + [9, 22, 36, 49].map((y) => `<rect x="6" y="${y}" width="5" height="6" rx="1.5"/><rect x="53" y="${y}" width="5" height="6" rx="1.5"/>`).join('') + '</g>'
+    + '<path fill="url(#b)" fill-rule="evenodd" d="M20 13h14.5C42.5 13 48 18.2 48 25.5S42.5 38 34.5 38H28v13h-8zM28 20.5v10h6.2c3.1 0 5.3-2.1 5.3-5s-2.2-5-5.3-5z"/></svg>';
   const NOIR_ICONS = {"align-center":"<path d=\"M3 6h18M7 12h10M5 18h14\"/>","align-right":"<path d=\"M3 6h18M9 12h12M7 18h14\"/>","align":"<path d=\"M4 3v18\"/><path d=\"M8 7h12M8 12h8M8 17h11\"/>","arrow-down":"<path d=\"M12 5v14M19 12l-7 7-7-7\"/>","arrow-up-circle":"<circle cx=\"12\" cy=\"12\" r=\"10\"/><path d=\"M12 16V8M8 12l4-4 4 4\"/>","arrow-up":"<path d=\"M12 19V5M5 12l7-7 7 7\"/>","bars":"<path d=\"M4 20h16\"/><path d=\"M7 16v-5M12 16V5M17 16v-3\"/>","bell":"<path d=\"M6 15V9a6 6 0 0 1 12 0v6l2 2H4Z\"/><path d=\"M10 21h4\"/>","book-open":"<path d=\"M12 7a4 4 0 0 0-4-4H3a1 1 0 0 0-1 1v13a1 1 0 0 0 1 1h6a3 3 0 0 1 3 3\"/><path d=\"M12 7a4 4 0 0 1 4-4h5a1 1 0 0 1 1 1v13a1 1 0 0 1-1 1h-6a3 3 0 0 0-3 3\"/><path d=\"M12 7v14\"/>","bookmark":"<path d=\"M19 21l-7-4-7 4V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2Z\"/>","brush":"<path d=\"M12 22a1 1 0 0 1 0-20 10 9 0 0 1 10 9 5 5 0 0 1-5 5h-2.25a1.75 1.75 0 0 0-1.4 2.8l.3.4a1.75 1.75 0 0 1-1.4 2.8Z\"/><path d=\"M13.5 6.5h.01M17.5 10.5h.01M6.5 12.5h.01M8.5 7.5h.01\"/>","calendar":"<path d=\"M12 4L19 4A2 2 0 0 1 21 6L21 20A2 2 0 0 1 19 22L5 22A2 2 0 0 1 3 20L3 6A2 2 0 0 1 5 4Z\"/><path d=\"M3 10h18\"/><path d=\"M8 2v4M16 2v4\"/>","captions":"<path d=\"M12 5L20 5A2 2 0 0 1 22 7L22 17A2 2 0 0 1 20 19L4 19A2 2 0 0 1 2 17L2 7A2 2 0 0 1 4 5Z\"/><path d=\"M7 15h4M15 15h2M7 11h2M13 11h4\"/>","chat-bubbles":"<path d=\"M8.5 3L12 3A2 2 0 0 1 14 5L14 9A2 2 0 0 1 12 11L7.414 11A1 1 0 0 0 6.707 11.293L6.414 11.586A2 2 0 0 1 3 10.172L3 5A2 2 0 0 1 5 3Z\"/><path d=\"M18 7L19 7A2 2 0 0 1 21 9L21 17.586A1 1 0 0 1 19.293 18.293L17.586 16.586A2 2 0 0 0 16.172 16L11 16A1 1 0 0 1 10 15\"/>","chat-dots":"<path d=\"M12 4L19 4A2 2 0 0 1 21 6L21 15A2 2 0 0 1 19 17L7.414 17A1 1 0 0 0 6.707 17.293L6.414 17.586A2 2 0 0 1 3 16.172L3 6A2 2 0 0 1 5 4Z\"/><path d=\"M8 10.5h.01M12 10.5h.01M16 10.5h.01\"/>","chat-lines":"<path d=\"M12 4L19 4A2 2 0 0 1 21 6L21 15A2 2 0 0 1 19 17L7.414 17A1 1 0 0 0 6.707 17.293L6.414 17.586A2 2 0 0 1 3 16.172L3 6A2 2 0 0 1 5 4Z\"/><path d=\"M7.5 9h9M7.5 13h5\"/>","chat-unread":"<path d=\"M12.5 4L5 4A2 2 0 0 0 3 6L3 16.172A2 2 0 0 0 6.414 17.586L6.707 17.293A1 1 0 0 1 7.414 17L19 17A2 2 0 0 0 21 15L21 11\"/><circle cx=\"19\" cy=\"5\" r=\"2.5\"/>","chat":"<path d=\"M12 4L19 4A2 2 0 0 1 21 6L21 15A2 2 0 0 1 19 17L7.414 17A1 1 0 0 0 6.707 17.293L6.414 17.586A2 2 0 0 1 3 16.172L3 6A2 2 0 0 1 5 4Z\"/>","check-circle":"<circle cx=\"12\" cy=\"12\" r=\"10\"/><path d=\"m9 12 2 2 4-4\"/>","check":"<path d=\"M20 6 9 17l-5-5\"/>","chevron-down":"<path d=\"M6 9l6 6 6-6\"/>","chevron-up":"<path d=\"M6 15l6-6 6 6\"/>","clock":"<circle cx=\"12\" cy=\"12\" r=\"10\"/><path d=\"M12 7v5l3 3\"/>","code":"<path d=\"m16 18 6-6-6-6M8 6l-6 6 6 6\"/>","compare":"<path d=\"M12 4L20 4A2 2 0 0 1 22 6L22 18A2 2 0 0 1 20 20L4 20A2 2 0 0 1 2 18L2 6A2 2 0 0 1 4 4Z\"/><path d=\"M12 2v20\"/>","disc":"<circle cx=\"12\" cy=\"12\" r=\"10\"/><circle cx=\"12\" cy=\"12\" r=\"2.5\"/>","document-lines":"<path d=\"M10.086 2L13.172 2A2 2 0 0 1 14.586 2.586L18.414 6.414A2 2 0 0 1 19 7.828L19 20A2 2 0 0 1 17 22L7 22A2 2 0 0 1 5 20L5 4A2 2 0 0 1 7 2Z\"/><path d=\"M14 2L14 6A1 1 0 0 0 15 7L19 7\"/><path d=\"M9 12h6M9 16h6\"/>","door-exit":"<path d=\"M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4\"/><path d=\"M16 17l5-5-5-5M21 12H9\"/>","dot":"<circle cx=\"12\" cy=\"12\" r=\"4\"/>","dots":"<circle cx=\"5\" cy=\"12\" r=\"1\"/><circle cx=\"12\" cy=\"12\" r=\"1\"/><circle cx=\"19\" cy=\"12\" r=\"1\"/>","droplet":"<path d=\"M12 22a7 7 0 0 0 7-7c0-2-1-3.9-3-5.5s-3.5-4-4-6.5c-.5 2.5-2 4.9-4 6.5S5 13 5 15a7 7 0 0 0 7 7Z\"/>","envelope":"<path d=\"M12 4L20 4A2 2 0 0 1 22 6L22 18A2 2 0 0 1 20 20L4 20A2 2 0 0 1 2 18L2 6A2 2 0 0 1 4 4Z\"/><path d=\"M2 7L11.486 12.691A1 1 0 0 0 12.514 12.691L22 7\"/>","external-link":"<path d=\"M15 3h6v6M10 14 21 3\"/><path d=\"M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6\"/>","eye-off":"<path d=\"M10.73 5.08A10.4 10.4 0 0 1 12 5c6.5 0 10 7 10 7a13 13 0 0 1-1.67 2.68\"/><path d=\"M14.08 14.16a3 3 0 0 1-4.24-4.24\"/><path d=\"M17.48 17.5A10 10 0 0 1 12 19c-6.5 0-10-7-10-7a13 13 0 0 1 4.52-5\"/><path d=\"M2 2l20 20\"/>","eye":"<path d=\"M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12Z\"/><circle cx=\"12\" cy=\"12\" r=\"3\"/>","file-info":"<path d=\"M12 2L17 2A2 2 0 0 1 19 4L19 20A2 2 0 0 1 17 22L7 22A2 2 0 0 1 5 20L5 4A2 2 0 0 1 7 2Z\"/><path d=\"M12 11.5v6M12 7.5h.01\"/>","film":"<path d=\"M12 4L20 4A2 2 0 0 1 22 6L22 18A2 2 0 0 1 20 20L4 20A2 2 0 0 1 2 18L2 6A2 2 0 0 1 4 4Z\"/><path d=\"M7 4v16M17 4v16M2 12h5M17 12h5\"/>","flag":"<path d=\"M11.293 4L16.586 4A1 1 0 0 1 17.293 5.707L16.707 6.293A2.414 2.414 0 0 0 16.707 9.707L17.293 10.293A1 1 0 0 1 16.586 12L6 12A1 1 0 0 1 5 11L5 5A1 1 0 0 1 6 4Z\"/><path d=\"M5 12v9\"/>","floppy":"<path d=\"M15.2 3a2 2 0 0 1 1.4.6l3.8 3.8a2 2 0 0 1 .6 1.4V19a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2Z\"/><path d=\"M17 21v-7a1 1 0 0 0-1-1H8a1 1 0 0 0-1 1v7\"/><path d=\"M7 3v4a1 1 0 0 0 1 1h7\"/>","gift":"<path d=\"M12 9L18 9A2 2 0 0 1 20 11L20 19A2 2 0 0 1 18 21L6 21A2 2 0 0 1 4 19L4 11A2 2 0 0 1 6 9Z\"/><path d=\"M12 9v12M4 14h16\"/><path d=\"M12 9C10 5 6.5 4.5 6.5 7S10 9 12 9\"/><path d=\"M12 9c2-4 5.5-4.5 5.5-2S14 9 12 9\"/>","globe":"<circle cx=\"12\" cy=\"12\" r=\"10\"/><path d=\"M2 12h20\"/><path d=\"M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10Z\"/>","grid":"<path d=\"M7 4L9 4A1 1 0 0 1 10 5L10 9A1 1 0 0 1 9 10L5 10A1 1 0 0 1 4 9L4 5A1 1 0 0 1 5 4Z\"/><path d=\"M17 4L19 4A1 1 0 0 1 20 5L20 9A1 1 0 0 1 19 10L15 10A1 1 0 0 1 14 9L14 5A1 1 0 0 1 15 4Z\"/><path d=\"M7 14L9 14A1 1 0 0 1 10 15L10 19A1 1 0 0 1 9 20L5 20A1 1 0 0 1 4 19L4 15A1 1 0 0 1 5 14Z\"/><path d=\"M17 14L19 14A1 1 0 0 1 20 15L20 19A1 1 0 0 1 19 20L15 20A1 1 0 0 1 14 19L14 15A1 1 0 0 1 15 14Z\"/>","heart":"<path d=\"M19 14c1.49-1.46 3-3.21 3-5.5A5.5 5.5 0 0 0 16.5 3c-1.76 0-3 .5-4.5 2-1.5-1.5-2.74-2-4.5-2A5.5 5.5 0 0 0 2 8.5c0 2.3 1.5 4.05 3 5.5l7 7Z\"/>","help":"<circle cx=\"12\" cy=\"12\" r=\"10\"/><path d=\"M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3\"/><path d=\"M12 17h.01\"/>","house":"<path d=\"M6.939 7.061L10.293 3.707A2.414 2.414 0 0 1 13.707 3.707L20.414 10.414A2 2 0 0 1 21 11.828L21 19A2 2 0 0 1 19 21L5 21A2 2 0 0 1 3 19L3 11.828A2 2 0 0 1 3.586 10.414Z\"/><path d=\"M10 21L10 16A1 1 0 0 1 11 15L13 15A1 1 0 0 1 14 16L14 21\"/>","image":"<path d=\"M12 3L19 3A2 2 0 0 1 21 5L21 19A2 2 0 0 1 19 21L5 21A2 2 0 0 1 3 19L3 5A2 2 0 0 1 5 3Z\"/><circle cx=\"9\" cy=\"9\" r=\"2\"/><path d=\"m21 15-3.09-3.09a2 2 0 0 0-2.82 0L6 21\"/>","inbox":"<path d=\"M22 12h-6l-2 3h-4l-2-3H2\"/><path d=\"M5.45 5.11 2 12v6a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-6l-3.45-6.89A2 2 0 0 0 16.76 4H7.24a2 2 0 0 0-1.79 1.11Z\"/>","lifebuoy":"<circle cx=\"12\" cy=\"12\" r=\"10\"/><circle cx=\"12\" cy=\"12\" r=\"4\"/><path d=\"m4.93 4.93 4.24 4.24M14.83 9.17l4.24-4.24M14.83 14.83l4.24 4.24M9.17 14.83l-4.24 4.24\"/>","link-off":"<path d=\"M9 17H7a5 5 0 0 1-5-5\"/><path d=\"M15 7h2a5 5 0 0 1 4 8\"/><path d=\"M3 3l18 18\"/>","link":"<path d=\"M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71\"/><path d=\"M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71\"/>","list":"<path d=\"M9 6h12M9 12h12M9 18h12\"/><circle cx=\"4\" cy=\"6\" r=\"1\"/><circle cx=\"4\" cy=\"12\" r=\"1\"/><circle cx=\"4\" cy=\"18\" r=\"1\"/>","lock":"<path d=\"M12 11L19 11A2 2 0 0 1 21 13L21 20A2 2 0 0 1 19 22L5 22A2 2 0 0 1 3 20L3 13A2 2 0 0 1 5 11Z\"/><path d=\"M7 11V7a5 5 0 0 1 10 0v4\"/>","magnifier":"<circle cx=\"11\" cy=\"11\" r=\"7\"/><path d=\"M21 21l-5-5\"/>","medal":"<circle cx=\"12\" cy=\"9\" r=\"6\"/><path d=\"M8.5 14 7 22l5-3 5 3-1.5-8\"/>","megaphone":"<path d=\"M4.359 9L5.719 9A1 1 0 0 0 6.24 8.853L13.479 4.43A1 1 0 0 1 15 5.283L15 18.717A1 1 0 0 1 13.479 19.57L6.24 15.147A1 1 0 0 0 5.719 15L3 15A1 1 0 0 1 2 14L2 10A1 1 0 0 1 3 9Z\"/><path d=\"M19 9a4 4 0 0 1 0 6\"/>","music":"<path d=\"M9 18V5l12-2v13\"/><circle cx=\"6\" cy=\"18\" r=\"3\"/><circle cx=\"18\" cy=\"16\" r=\"3\"/>","pause":"<path d=\"M9 5v14M15 5v14\"/>","pencil":"<path d=\"M18.5 5.5L20.146 7.146A1.207 1.207 0 0 1 20.146 8.854L8.293 20.707A1 1 0 0 1 7.586 21L4 21A1 1 0 0 1 3 20L3 16.414A1 1 0 0 1 3.293 15.707L15.146 3.854A1.207 1.207 0 0 1 16.854 3.854Z\"/><path d=\"M13 6l5 5\"/>","people":"<circle cx=\"9\" cy=\"7\" r=\"4\"/><path d=\"M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2\"/><path d=\"M22 21v-2a4 4 0 0 0-3-3.87M16 3.13a4 4 0 0 1 0 7.75\"/>","percent":"<path d=\"M19 5 5 19\"/><circle cx=\"6.5\" cy=\"6.5\" r=\"2.5\"/><circle cx=\"17.5\" cy=\"17.5\" r=\"2.5\"/>","person":"<circle cx=\"12\" cy=\"7\" r=\"4\"/><path d=\"M19 21v-2a4 4 0 0 0-4-4H9a4 4 0 0 0-4 4v2\"/>","pin":"<path d=\"M12 17v5\"/><path d=\"M9 10.76a2 2 0 0 1-1.11 1.79l-1.78.9A2 2 0 0 0 5 15.24V16a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-.76a2 2 0 0 0-1.11-1.79l-1.78-.9A2 2 0 0 1 15 10.76V7a1 1 0 0 1 1-1 2 2 0 0 0 0-4H8a2 2 0 0 0 0 4 1 1 0 0 1 1 1Z\"/>","play":"<path d=\"M13.153 8.102L17.752 11.168A1 1 0 0 1 17.752 12.832L8.555 18.964A1 1 0 0 1 7 18.131L7 5.869A1 1 0 0 1 8.555 5.036Z\"/>","plus":"<path d=\"M5 12h14M12 5v14\"/>","quote-marks":"<path d=\"M16 3a2 2 0 0 0-2 2v6a2 2 0 0 0 2 2 1 1 0 0 1 1 1v1a2 2 0 0 1-2 2 1 1 0 0 0-1 1v2a1 1 0 0 0 1 1 6 6 0 0 0 6-6V5a2 2 0 0 0-2-2Z\"/><path d=\"M5 3a2 2 0 0 0-2 2v6a2 2 0 0 0 2 2 1 1 0 0 1 1 1v1a2 2 0 0 1-2 2 1 1 0 0 0-1 1v2a1 1 0 0 0 1 1 6 6 0 0 0 6-6V5a2 2 0 0 0-2-2Z\"/>","reel":"<circle cx=\"12\" cy=\"12\" r=\"10\"/><circle cx=\"12\" cy=\"12\" r=\"1.5\"/><path d=\"M12 6.5h.01M17.5 12h.01M12 17.5h.01M6.5 12h.01\"/>","rotate-ccw":"<path d=\"M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8\"/><path d=\"M3 3v5h5\"/>","rss":"<path d=\"M4 11a9 9 0 0 1 9 9M4 4a16 16 0 0 1 16 16\"/><path d=\"M5 19h.01\"/>","shield":"<path d=\"M12 2.5 20 5.5v6c0 5-3.5 8.5-8 10-4.5-1.5-8-5-8-10v-6Z\"/><path d=\"m8.5 12 2.5 2.5 4.5-4.5\"/>","sliders":"<path d=\"M3 7h10M17 7h4M3 17h4M11 17h10\"/><circle cx=\"15\" cy=\"7\" r=\"2\"/><circle cx=\"9\" cy=\"17\" r=\"2\"/>","smile":"<circle cx=\"12\" cy=\"12\" r=\"10\"/><path d=\"M8 14s1.5 2 4 2 4-2 4-2\"/><path d=\"M9 9h.01M15 9h.01\"/>","sparkle":"<path d=\"M12 2 14 10l8 2-8 2-2 8-2-8-8-2 8-2Z\"/>","spoiler":"<path d=\"M12 9L19 9A2 2 0 0 1 21 11L21 13A2 2 0 0 1 19 15L5 15A2 2 0 0 1 3 13L3 11A2 2 0 0 1 5 9Z\"/><path d=\"M3 4.5h12M3 19.5h8\"/>","square-plus":"<path d=\"M12 3L19 3A2 2 0 0 1 21 5L21 19A2 2 0 0 1 19 21L5 21A2 2 0 0 1 3 19L3 5A2 2 0 0 1 5 3Z\"/><path d=\"M12 8v8M8 12h8\"/>","stack":"<path d=\"M14.5 8L19 8A2 2 0 0 1 21 10L21 19A2 2 0 0 1 19 21L10 21A2 2 0 0 1 8 19L8 10A2 2 0 0 1 10 8Z\"/><path d=\"M4 17L4 6A2 2 0 0 1 6 4L17 4\"/>","star":"<path d=\"M12 2l3.09 6.26L22 9.27l-5 4.87 1.18 6.88L12 17.77l-6.18 3.25L7 14.14 2 9.27l6.91-1.01Z\"/>","tag":"<path d=\"M12.59 2.59A2 2 0 0 0 11.17 2H4a2 2 0 0 0-2 2v7.17a2 2 0 0 0 .59 1.42l8.7 8.7a2.43 2.43 0 0 0 3.42 0l6.58-6.58a2.43 2.43 0 0 0 0-3.42Z\"/><circle cx=\"7.5\" cy=\"7.5\" r=\"1\"/>","text-bold":"<path d=\"M6 12h8a4 4 0 0 0 0-8H6Z\"/><path d=\"M6 12h9a4 4 0 0 1 0 8H6Z\"/>","text-italic":"<path d=\"M19 4h-9M14 20H5M15 4 9 20\"/>","text-size":"<path d=\"M3 7V5h10v2M8 5v14M6 19h4\"/><path d=\"M14 13v-1h7v1M17.5 12v7M16 19h3\"/>","text-strike":"<path d=\"M17 6.5C16.2 5 14.6 4 12.3 4 9.5 4 7.5 5.4 7.5 7.4c0 .3 0 .6.1.8\"/><path d=\"M6.5 17c.8 1.8 2.8 3 5.4 3 3 0 5.1-1.4 5.1-3.6 0-.2 0-.4-.1-.6\"/><path d=\"M4 12h16\"/>","text-underline":"<path d=\"M6 4v6a6 6 0 0 0 12 0V4\"/><path d=\"M4 20h16\"/>","trash":"<path d=\"M3 6h18\"/><path d=\"M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6\"/><path d=\"M9 6V4a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2\"/>","tray-down":"<path d=\"M12 3v12M7 10l5 5 5-5\"/><path d=\"M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4\"/>","tray-up":"<path d=\"M12 15V3M7 8l5-5 5 5\"/><path d=\"M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4\"/>","trophy":"<path d=\"M7 3h10v6a5 5 0 0 1-10 0Z\"/><path d=\"M7 5H5a2 2 0 0 0 0 4h2M17 5h2a2 2 0 0 1 0 4h-2\"/><path d=\"M12 14v7M8 21h8\"/>","video":"<path d=\"M12 4L20 4A2 2 0 0 1 22 6L22 18A2 2 0 0 1 20 20L4 20A2 2 0 0 1 2 18L2 6A2 2 0 0 1 4 4Z\"/><path d=\"M12.512 10.257L14.019 11.136A1 1 0 0 1 14.019 12.864L11.004 14.623A1 1 0 0 1 9.5 13.759L9.5 10.241A1 1 0 0 1 11.004 9.377Z\"/>","warning":"<path d=\"M10.3 4.9 2.8 18a2 2 0 0 0 1.7 3h15a2 2 0 0 0 1.7-3L13.7 4.9a2 2 0 0 0-3.4 0Z\"/><path d=\"M12 9.5V13M12 17h.01\"/>","window":"<path d=\"M12 4L20 4A2 2 0 0 1 22 6L22 18A2 2 0 0 1 20 20L4 20A2 2 0 0 1 2 18L2 6A2 2 0 0 1 4 4Z\"/><path d=\"M2 9h20\"/>","wrench":"<path d=\"M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.77-3.77a6 6 0 0 1-7.94 7.94l-6.91 6.91a2.12 2.12 0 0 1-3-3l6.91-6.91a6 6 0 0 1 7.94-7.94l-3.76 3.76Z\"/>","x-circle":"<circle cx=\"12\" cy=\"12\" r=\"10\"/><path d=\"m15 9-6 6M9 9l6 6\"/>","x":"<path d=\"M18 6 6 18M6 6l12 12\"/>"};
   const NI = (n) => NOIR_ICONS[n] || '';
   const NSVG = (n, attrs = '') => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"${attrs ? ' ' + attrs : ''}>${NI(n)}</svg>`;
@@ -302,6 +307,8 @@
     const S = CONFIG.search || {}, pick = (k) => PREFS[k] || S[k];
     const cloak = [
       pick('header') !== 'classic' && S.header !== false && '#header',
+      // The page itself too: otherwise the old search forms and [bracket] links show for a moment, and the page jumps when they're rebuilt
+      '#content', '#footer',
       pick('advanced') !== 'classic' && S.advanced !== false && '.filter_torrents',
       pick('requests') !== 'classic' && S.requests !== false && '#request-search-form',
       (CONFIG.tags.enabled || CONFIG.time.enabled) && ':is(#torrent-table, .torrent_table)',
@@ -314,6 +321,13 @@
     // While the page loads, nothing animates: otherwise buttons and fields fade from the plain look into Noir's on every page
     out.push('html.ptp-still *, html.ptp-still *::before, html.ptp-still *::after { transition: none !important; }');
     setTimeout(() => root.classList.remove('ptp-boot', 'ptp-still'), 1500);   // Never leave anything hidden for long if something goes wrong
+    // The Noir tab icon goes in before PTP's own, so the tab doesn't show PTP's icon first
+    if (CONFIG.favicon && !document.getElementById('ptp-noir-favicon')) {
+      const fav = document.createElement('link');
+      fav.id = 'ptp-noir-favicon'; fav.rel = 'icon'; fav.type = 'image/svg+xml';
+      fav.href = 'data:image/svg+xml,' + encodeURIComponent(NOIR_FAVICON);
+      (document.head || root).append(fav);
+    }
     // Open the font server connection early, so the theme's Inter font arrives sooner on first visits
     if (!document.querySelector('link[rel="preconnect"][href="https://fonts.gstatic.com"]')) {
       const pc = document.createElement('link');
@@ -350,6 +364,9 @@
     for (const c of children.flat(Infinity)) if (c != null && c !== false) el.append(c);
     return el;
   }
+
+  // Each part of the suite runs on its own, so one that breaks (say, after PTP changes a page) doesn't stop the rest
+  const safe = (fn) => { try { fn(); } catch (e) { console.warn('[PTP Noir Suite]', fn.name, e); } };
 
   // One watcher for the whole page: callbacks run at most once per frame after the page changes
   const pageWatchers = [];
@@ -1235,7 +1252,7 @@
   const CN_ICON = {"brush": "<path d=\"M18.5 3.5l2 2-9 9-3-1-1-3z\"/><path d=\"M8 14c-2 0-3.5 1.5-3.5 3.5 0 1-.5 2-1.5 2.5 3.5 1 7-1 7-4\"/>", "search": "<circle cx=\"11\" cy=\"11\" r=\"6.5\"/><path d=\"M20 20l-4.2-4.2\"/>", "film": "<rect x=\"3.5\" y=\"5\" width=\"17\" height=\"14\" rx=\"2\"/><path d=\"M7.5 5v14M16.5 5v14M3.5 9.7h4M3.5 14.3h4M16.5 9.7h4M16.5 14.3h4\"/>", "list": "<path d=\"M8 6h12M8 12h12M8 18h12M4 6h.01M4 12h.01M4 18h.01\"/>", "home": "<path d=\"M4 11l8-6.5 8 6.5V20H4z\"/><path d=\"M10 20v-5h4v5\"/>", "spark": "<path d=\"M12 3v4M12 17v4M3 12h4M17 12h4M6 6l2.5 2.5M15.5 15.5L18 18M6 18l2.5-2.5M15.5 8.5L18 6\"/>", "users": "<circle cx=\"9\" cy=\"9\" r=\"3\"/><path d=\"M3.5 19.5c.6-3 2.8-4.7 5.5-4.7s4.9 1.7 5.5 4.7\"/><circle cx=\"16.5\" cy=\"8\" r=\"2.5\"/><path d=\"M16.5 13.3c2.2.1 3.7 1.6 4.2 4\"/>", "shield": "<path d=\"M12 3l7 3v6c0 4-3 7-7 9-4-2-7-5-7-9V6z\"/>", "award": "<circle cx=\"12\" cy=\"9\" r=\"5\"/><path d=\"M8.5 13l-1.5 8 5-3 5 3-1.5-8\"/>", "music": "<path d=\"M9 18V5l11-2v13\"/><circle cx=\"6.5\" cy=\"18\" r=\"2.5\"/><circle cx=\"17.5\" cy=\"16\" r=\"2.5\"/>", "tag": "<path d=\"M3.5 12.5V4.5h8l9 9-8 8z\"/><circle cx=\"8\" cy=\"9\" r=\"1.3\"/>", "grid": "<rect x=\"4\" y=\"4\" width=\"7\" height=\"7\" rx=\"1\"/><rect x=\"13\" y=\"4\" width=\"7\" height=\"7\" rx=\"1\"/><rect x=\"4\" y=\"13\" width=\"7\" height=\"7\" rx=\"1\"/><rect x=\"13\" y=\"13\" width=\"7\" height=\"7\" rx=\"1\"/>", "clock": "<circle cx=\"12\" cy=\"12\" r=\"8\"/><path d=\"M12 8v4l3 2\"/>", "star": "<path d=\"M12 4l2.4 5 5.6.8-4 3.9 1 5.5L12 16.6 7 19.2l1-5.5-4-3.9 5.6-.8z\"/>", "disc": "<circle cx=\"12\" cy=\"12\" r=\"8\"/><circle cx=\"12\" cy=\"12\" r=\"2.5\"/>", "size": "<path d=\"M4 20h16M7 16V9M12 16V5M17 16v-4\"/>", "fold": "<path d=\"M6 9l6 6 6-6\"/>", "cc": "<rect x=\"3.5\" y=\"6\" width=\"17\" height=\"12\" rx=\"2\"/><path d=\"M10 10.5a2 2 0 1 0 0 3M16 10.5a2 2 0 1 0 0 3\"/>", "x": "<path d=\"M7 7l10 10M17 7L7 17\"/>", "reset": "<path d=\"M4.5 12a7.5 7.5 0 1 0 2.2-5.3\"/><path d=\"M4.5 4.5v4h4\"/>", "up": "<path d=\"M6 14l6-6 6 6\"/>", "credit": "<path d=\"M5 4h14v16l-7-4-7 4z\"/>", "tab": "<rect x=\"3.5\" y=\"5\" width=\"17\" height=\"14\" rx=\"2\"/><path d=\"M3.5 9h17\"/>", "align": "<path d=\"M4 4v16M8 7h12M8 12h8M8 17h11\"/>", "cal": "<rect x=\"4\" y=\"5\" width=\"16\" height=\"15\" rx=\"2\"/><path d=\"M4 10h16M9 3v4M15 3v4\"/>", "globe": "<circle cx=\"12\" cy=\"12\" r=\"8\"/><path d=\"M4 12h16M12 4c2.5 2.5 2.5 13.5 0 16M12 4c-2.5 2.5-2.5 13.5 0 16\"/>", "link": "<path d=\"M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1\"/>", "Movies": "<rect x=\"3.5\" y=\"5\" width=\"17\" height=\"14\" rx=\"2\"/><path d=\"M7.5 5v14M16.5 5v14M3.5 9.7h4M3.5 14.3h4M16.5 9.7h4M16.5 14.3h4\"/>", "People": "<circle cx=\"12\" cy=\"8.5\" r=\"3.5\"/><path d=\"M5 20c.8-3.6 3.6-5.5 7-5.5s6.2 1.9 7 5.5\"/>", "Collections": "<rect x=\"7.5\" y=\"7.5\" width=\"12.5\" height=\"12.5\" rx=\"2\"/><path d=\"M4 16.5V6a2 2 0 0 1 2-2h10.5\"/>", "Requests": "<path d=\"M4 9.5v5h3l7.5 4.5v-14L7 9.5H4z\"/><path d=\"M18 9a4 4 0 0 1 0 6\"/>", "Forums": "<path d=\"M3.5 5h11v8H8l-4.5 3.5z\"/><path d=\"M14.5 9h6v8.5L17 15h-6v-2\"/>", "chev": "<path d=\"M6 9l6 6 6-6\"/>", "check": "<path d=\"M5 12.5l4.5 4.5L19 7.5\"/>", "tune": "<path d=\"M4 7h9M17 7h3M4 17h3M11 17h9\"/><circle cx=\"15\" cy=\"7\" r=\"2\"/><circle cx=\"9\" cy=\"17\" r=\"2\"/>"};
   CN_ICON.pause = NI('pause');   // Freeze rows had no icon
   if (!CLASSIC_ICONS) for (const [k, n] of Object.entries({"brush": "brush", "search": "magnifier", "film": "film", "list": "list", "home": "house", "spark": "sparkle", "users": "people", "shield": "shield", "award": "medal", "music": "music", "tag": "tag", "grid": "grid", "clock": "clock", "star": "star", "disc": "disc", "size": "bars", "fold": "chevron-down", "cc": "captions", "x": "x", "reset": "rotate-ccw", "up": "arrow-up", "credit": "bookmark", "tab": "window", "align": "align", "cal": "calendar", "globe": "globe", "link": "link", "Movies": "film", "People": "person", "Collections": "stack", "Requests": "megaphone", "Forums": "chat-bubbles", "chev": "chevron-down", "check": "check", "tune": "sliders"})) CN_ICON[k] = NI(n);
-  (function noirSearch() {
+  safe(function noirSearch() {
     // Built-in defaults, then CONFIG.search, then whatever you picked in Customize Noir (sliders button or Tampermonkey menu)
     const DEFAULTS = { header: 'scope', headerLinks: 'even', advanced: 'drawer', requests: 'sections' };
     const CHOICES = {
@@ -1393,7 +1410,7 @@
 
     /* ==== Header ============================================================ */
     function header(mode) {
-      const hdr = $('#header'), bar = $('.search-bar', hdr), uname = $('#userinfo_username'), major = $('#userinfo_major'), minor = $('#userinfo_minor');
+      const hdr = $('#header'), bar = hdr && $('.search-bar', hdr), uname = $('#userinfo_username'), major = $('#userinfo_major'), minor = $('#userinfo_minor');
       const fields = bar ? $$('.search-bar__list > li', bar) : [];
       if (!hdr || !bar || !uname || !major || !minor || !fields.length) return;
 
@@ -2550,19 +2567,16 @@
     try { if (LOOK.requests !== 'classic') requests(LOOK.requests); } catch (e) { console.warn('[PTP Noir] Request search', e); }
     try { if (LOOK.requests !== 'classic') collections(); } catch (e) { console.warn('[PTP Noir] Collection search', e); }
     document.head.append(h('style', { id: 'ptp-noir-search' }, css.join('\n')));
-  })();
+  });
 
   /* ==========================================================================
      4b. Favicon, back to top, cards lined up with the content beside them
      ========================================================================== */
   if (CONFIG.favicon) {
-    const svg = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><defs><linearGradient id="b" x1="0" y1="0" x2="1" y2="1">'
-      + '<stop offset="0" stop-color="#e3cb93"/><stop offset=".55" stop-color="#c8a96a"/><stop offset="1" stop-color="#9c7f45"/></linearGradient></defs>'
-      + '<rect width="64" height="64" rx="14" fill="#0b0b0b"/><rect x="1" y="1" width="62" height="62" rx="13" fill="none" stroke="#2a2a2a" stroke-width="2"/>'
-      + '<g fill="#1f1f1f">' + [9, 22, 36, 49].map((y) => `<rect x="6" y="${y}" width="5" height="6" rx="1.5"/><rect x="53" y="${y}" width="5" height="6" rx="1.5"/>`).join('') + '</g>'
-      + '<path fill="url(#b)" fill-rule="evenodd" d="M20 13h14.5C42.5 13 48 18.2 48 25.5S42.5 38 34.5 38H28v13h-8zM28 20.5v10h6.2c3.1 0 5.3-2.1 5.3-5s-2.2-5-5.3-5z"/></svg>';
-    $$('link[rel~="icon"], link[rel="shortcut icon"]').forEach((l) => l.remove());
-    document.head.append(h('link', { rel: 'icon', type: 'image/svg+xml', href: 'data:image/svg+xml,' + encodeURIComponent(svg) }));
+    const svg = NOIR_FAVICON;
+    $$('link[rel~="icon"], link[rel="shortcut icon"]').forEach((l) => { if (l.id !== 'ptp-noir-favicon') l.remove(); });
+    if (!$('#ptp-noir-favicon')) document.head.append(h('link', { id: 'ptp-noir-favicon', rel: 'icon', type: 'image/svg+xml', href: 'data:image/svg+xml,' + encodeURIComponent(svg) }));
+    else document.head.append($('#ptp-noir-favicon'));
   }
 
   // Forum search results link every thread with gotolastread=1, which jumps to your last read post
@@ -2615,7 +2629,7 @@
 
   // Breadcrumb titles ("Forums > Film Club > Thread"): one line, earlier steps smaller and muted, "/" between them.
   // The copy PTP repeats at the bottom of threads becomes a small bar with a way back to the previous step
-  (function noirCrumbs() {
+  safe(function noirCrumbs() {
     for (const t of $$('#content .page__title')) {
       const slashAfterLink = [...t.childNodes].some((n) => n.nodeType === 3 && /^\s*\//.test(n.textContent) && n.previousSibling?.nodeName === 'A');
       if (t.classList.contains('ptp-crumbs') || !t.querySelector('a') || !(/>/.test(t.textContent) || slashAfterLink)) continue;
@@ -2638,7 +2652,7 @@
         if (back) t.prepend(h('a.ptp-lchip.ptp-crumbs__back', { href: back.href }, h('span.ptp-lchip__i', { innerHTML: NSVG('chevron-down') }), h('span.ptp-lchip__l', {}, 'Back To ' + back.textContent.trim())));
       }
     }
-  })();
+  });
 
   // Side cards start level with the first poster or panel next to them, not with the pager above it
   function alignSidebar() {
@@ -2693,7 +2707,7 @@
   // Profile pages: a header card with avatar, name and class, the main numbers as tiles,
   // rankings as bars and the community counts as a tidy list. Nothing is removed: every value,
   // link and tooltip is moved, not copied, so PTP's own scripts keep working
-  (function noirProfile() {
+  safe(function noirProfile() {
     if (!CONFIG.profileCard || location.pathname !== '/user.php' || !/[?&]id=\d+/.test(location.search)) return;
     const thin = $('#content > .thin'), side = thin && $(':scope > .sidebar', thin);
     if (!side || $('.ptp-pf', thin)) return;
@@ -2803,10 +2817,10 @@
       for (const n of rest) if (n.nodeType === 3) n.textContent = n.textContent.replace(/[\[\]|]/g, ' ').replace(/\s+/g, ' ');
       li.replaceChildren(h('span.ptp-pf__l', {}, kv[0]), h('span.ptp-pf__v', {}, rest), links.length ? h('span.ptp-pf__a', {}, links) : '');
     }
-  })();
+  });
 
   // Upload page: PTP's long "Do not upload" table becomes one card you can fold. Starts open or folded per Customize Noir
-  (function noirDnu() {
+  safe(function noirDnu() {
     if (location.pathname !== '/upload.php') return;
     const head = $('#dnu_header'), box = head?.parentElement;
     if (!box || box.closest('details.ptp-dnu')) return;
@@ -2833,11 +2847,11 @@
       details.ptp-dnu > div > p { margin: 0 0 12px; color: var(--muted, #9b9a95); }
       details.ptp-dnu table { width: 100%; }
     `));
-  })();
+  });
 
   // Staff page: teams run from Producer down to Checkers, and Last Seen gets a dot (green inside the last hour, dashed when hidden).
   // Three layouts in Customize Noir: Tiles (the form sits beside a Who To Ask guide), Cards and Directory (the form folds into one bar)
-  (function noirStaff() {
+  safe(function noirStaff() {
     if (location.pathname !== '/staff.php' || CONFIG.staffLayout === 'off') return;
     const kind = ['tiles', 'cards', 'directory'].includes(CONFIG.staffLayout) ? CONFIG.staffLayout : 'tiles';
     const heads = $$('#content h3.heading--small-bottom-margin').filter((x) => x.nextElementSibling?.matches('table'));
@@ -3048,11 +3062,11 @@
         .ptp-st__frow { flex-wrap: wrap; } .ptp-st__frow #subject { flex-basis: 100%; }
       }
     `));
-  })();
+  });
 
   // Wiki and rules. Articles: sections list on the left (rules only), the article in the middle, and "On This Page", search and the
   // article details on the right. The wiki home becomes a search, four question steps and a card per topic group
-  (function noirWiki() {
+  safe(function noirWiki() {
     if (location.pathname !== '/wiki.php' || CONFIG.wikiLayout === 'off') return;
     const thin = $('#content .thin'), main = $('.main-column', thin || document), side = $('.sidebar', thin || document);
     const body = main && $('.panel__body', main);
@@ -3334,10 +3348,10 @@
         @media (max-width: 800px) { .ptp-wk { grid-template-columns: minmax(0, 1fr); } .ptp-wk__nav { position: static; max-height: none; flex-direction: row; flex-wrap: wrap; } .ptp-wk__nav > .ptp-wk__lab { flex-basis: 100%; } .ptp-wkh__steps { grid-template-columns: minmax(0, 1fr); } .ptp-wkh__find { flex-wrap: wrap; } .ptp-wk .main-column > .panel > .panel__body { padding: 6px 14px 16px !important; } }
       `));
     }
-  })();
+  });
 
   // Staff roles shown after a name, e.g. "(Administrator)", become small brass pills, each role with its own icon
-  (function noirRoles() {
+  safe(function noirRoles() {
     if (CLASSIC_ICONS) return;
     const ROLES = [[/^producer$/i, 'sparkle'], [/^administrator$/i, 'star'], [/^senior developer$/i, 'wrench'], [/^developers?$/i, 'code'],
       [/^(senior )?moderators?$/i, 'shield'], [/^first line support$/i, 'lifebuoy'], [/^gp review( team)?$/i, 'medal'], [/^checkers?$/i, 'check-circle']];
@@ -3367,11 +3381,11 @@
     `));
     scan();
     onPageChange(scan);
-  })();
+  });
 
   // Side lists: tag lists become chips with their counts, other top-ten lists become numbered rows with the count on the right.
   // On Bookmarks, the Stats card shows its numbers as tiles and its actions as a two-column chip menu
-  (function noirSideLists() {
+  safe(function noirSideLists() {
     const SHORT = { 'imdb watchlist import': 'Import Watchlist', 'remove seen movies': 'Remove Seen', 'remove snatched movies': 'Remove Snatched', 'remove uploaded movies': 'Remove Uploaded', 'export as csv': 'Export CSV' };
     const scan = () => {
       for (const ol of $$('.sidebar ol.list--max-count99:not(.ptp-sl)')) {
@@ -3420,11 +3434,11 @@
     `));
     scan();
     onPageChange(scan);
-  })();
+  });
 
   // Bonus Points: one band with your balance, About / Rates and Send Points (opens a one-line form in the band),
   // then the shops as equal-height cards grouped as Account, Ratio and Community
-  (function noirBonus() {
+  safe(function noirBonus() {
     if (location.pathname !== '/bonus.php' || /[?&](store|action)=/.test(location.search)) return;
     const boxes = $$('#bp_send');
     const send = boxes.find((b) => b.matches('.panel')), shopBox = boxes.find((b) => b.querySelector('table'));
@@ -3502,11 +3516,11 @@
       @media (max-width: 1100px) { .ptp-shops { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
       @media (max-width: 560px) { .ptp-shops { grid-template-columns: 1fr; } .ptp-bal__sp { display: none; } }
     `));
-  })();
+  });
 
   // Bonus shops with packs (Upload, Points, Invites…): each pack becomes a card with what you get, what it costs and a Buy button.
   // Buy goes to the same address as the pack's own Purchase link; the table stays on the page, folded under "Show As Table"
-  (function noirBonusShop() {
+  safe(function noirBonusShop() {
     if (location.pathname !== '/bonus.php' || !/[?&]store=/.test(location.search)) return;
     const cap = (t) => t.replace(/(^|\s)(\p{Ll})/gu, (m, a, b) => a + b.toUpperCase());
     for (const t of $$('#content table')) {
@@ -3548,11 +3562,11 @@
       .ptp-pack.is-off { opacity: .5; } a.ptp-pack__buy.is-off { cursor: not-allowed; pointer-events: auto; }
       a.ptp-pack__buy.is-off:hover { background: none; border-color: var(--border-strong, #333); color: var(--text, #ecebe6) !important; }
     `));
-  })();
+  });
 
   // Notifications: each row gets its movie poster and title, with the release, the DL / Bookmark / Clear chips and the tags centred beside it.
   // Posters come from the cover list PTP already puts on the page; nothing extra is loaded except the images
-  (function noirNotify() {
+  safe(function noirNotify() {
     if (location.pathname !== '/torrents.php' || !/[?&]action=notify/.test(location.search)) return;
     const data = {};
     for (const sc of document.scripts) {
@@ -3588,10 +3602,10 @@
     `));
     scan();
     onPageChange(scan);
-  })();
+  });
 
   // Forum Search: the search on one line (field, Titles / Post Bodies, username, Search), forums as chips you tick, grouped by section
-  (function noirForumSearch() {
+  safe(function noirForumSearch() {
     if (location.pathname !== '/forums.php' || !/[?&]action=search/.test(location.search)) return;
     const form = $$('#content form').find((f) => f.querySelector('input[name="forums[]"]'));
     if (!form || $('.ptp-fs', form)) return;
@@ -3643,10 +3657,10 @@
       form:has(.ptp-fs) .search-form__footer input[type="submit"] { display: none; }
       @media (max-width: 720px) { .ptp-fs__grp { grid-template-columns: 1fr; gap: 6px; } }
     `));
-  })();
+  });
 
   // Inbox search: Message / Subject / User as one switch, the field, Unread First and a Search button on one line
-  (function noirInboxSearch() {
+  safe(function noirInboxSearch() {
     if (location.pathname !== '/inbox.php') return;
     const form = $$('#content form').find((f) => f.querySelector('input[name="searchtype"]'));
     if (!form || form.classList.contains('ptp-ibs')) return;
@@ -3671,11 +3685,11 @@
       a.ptp-ibs__unread { height: 34px !important; margin: 0 !important; }
       .ptp-ibs__go { height: 34px; padding: 0 16px; border: 1px solid var(--accent, #c8a96a); border-radius: 6px; background: var(--accent, #c8a96a); color: #0a0a0a; font-weight: 600; cursor: pointer; }
     `));
-  })();
+  });
 
   // Bonus Point Rates: one calculator bar, your rate as tiles, a one-year balance projection and the top earners as charts,
   // and the per-torrent table with a small bar in each row. Everything is read from the numbers PTP already shows
-  (function noirRates() {
+  safe(function noirRates() {
     if (location.pathname !== '/bprate.php') return;
     const content = $('#content');
     if (!content || $('.ptp-rates', content)) return;
@@ -3794,10 +3808,10 @@
       @media (max-width: 1200px) { .ptp-rates__tiles { grid-template-columns: repeat(4, minmax(0, 1fr)); } .ptp-rates__charts { grid-template-columns: 1fr; } }
       @media (max-width: 600px) { .ptp-rates__tiles { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
     `));
-  })();
+  });
 
   // PTP's small badge pictures (by usernames and on torrent rows) become Noir line icons; their tooltips stay
-  (function noirBadges() {
+  safe(function noirBadges() {
     if (CLASSIC_ICONS) return;
     const MAP = [
       [/symbols\/Rank(\d+)\.png/i, (m) => ({ icon: 'medal', cls: 'rank', text: m[1] })],
@@ -3843,10 +3857,10 @@
     `));
     scan();
     onPageChange(scan);
-  })();
+  });
 
   // Bracketed links ([New thread] [Subscribe], [Quote], [ DL | RP | PL ] …) become outlined chips with icons
-  (function noirChips() {
+  safe(function noirChips() {
     const PO = (d) => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">${d}</svg>`;
     const P = (n) => NSVG(n);
     const ICON = CLASSIC_ICONS ? {
@@ -4000,10 +4014,10 @@
     `));
     scan();
     onPageChange(scan);
-  })();
+  });
 
   // Comments on movie pages: avatar, name, vote and actions rebuilt into one of four layouts (Customize Noir → Movie Pages → Comments)
-  (function noirComments() {
+  safe(function noirComments() {
     const style = CONFIG.commentStyle;
     const box = $('#comments-container');
     if (!style || !box) return;
@@ -4131,10 +4145,10 @@
     `));
     scan();
     onPageChange(scan);
-  })();
+  });
 
   // Movie cards in the cover grid: Noir's own hover in one of four styles (Customize Noir → Search → Movie Card Hover)
-  (function movieCardHover() {
+  safe(function movieCardHover() {
     const style = CONFIG.cardHover;
     if (!style || style === 'ptp' || !$('.cover-movie-list')) return;
     const data = () => (unsafeWindow.PageData?.Movies || []);
@@ -4504,10 +4518,10 @@
       #ptp-mh-trailer .ptp-mh-x { z-index: 2; background: rgba(0, 0, 0, .55) !important; }
     `));
     list.dataset.mh = style;
-  })();
+  });
 
   // Noir tooltips: every title="…" on the site shows in the Noir style instead of the browser's plain box
-  (function noirTips() {
+  safe(function noirTips() {
     const tip = h('div', { id: 'ptp-tip', role: 'tooltip' });
     document.body.append(tip);
     let cur = null, timer = 0;
@@ -4549,10 +4563,10 @@
         white-space: pre-line; overflow-wrap: anywhere; pointer-events: none; box-shadow: 0 10px 24px rgba(0, 0, 0, .45);
         opacity: 0; transform: translateY(-3px); transition: opacity .15s, transform .15s; }
       #ptp-tip.is-on { opacity: 1; transform: none; }`));
-  })();
+  });
 
   // Header link styles: the main menu and the two link groups beside the search (Customize Noir → Appearance)
-  (function navLooks() {
+  safe(function navLooks() {
     const menuStyle = CONFIG.menuStyle || 'icons', linkStyle = CONFIG.linkStyle || 'account';
     const root = document.documentElement;
     const P = 'fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"';
@@ -4773,10 +4787,10 @@
       html.ptp-ul--account .ptp-ubar__side--r a.ptp-has-new::after { content: ""; position: absolute; top: 6px; right: 6px; width: 7px; height: 7px; border-radius: 50%; background: ${brass}; box-shadow: 0 0 0 2px var(--bg, #111); }
       html.ptp-ul--account #nav_more > a::after { display: none !important; }
     `));
-  })();
+  });
 
   // Stylesheet settings page: your external stylesheet first, then every stylesheet as a card or a row (switch on the page)
-  (function stylesheetPage() {
+  safe(function stylesheetPage() {
     if (!/action=edit_stylesheet/.test(location.search)) return;
     const first = $('input[name="stylesheet"]');
     const form = first?.form;
@@ -4918,7 +4932,7 @@
       html .ptp-ss__bar .ptp-ss__save:hover { background: var(--accent-hover, var(--accent)) !important; }
       @media (max-width: 720px) { .ptp-ss__ext { grid-template-columns: auto minmax(0, 1fr); } html .ptp-ss__ext select { grid-column: 1 / -1; } .ptp-ss__hint { grid-column: 1 / -1; } }
     `));
-  })();
+  });
 
   // A click anywhere on a torrent row opens its details, the same as clicking its name
   document.addEventListener('click', (e) => {
