@@ -2876,7 +2876,7 @@
         const note = h('span.ptp-dnu__note', {}, [...tr.cells[1].childNodes]);
         // A bare address in the comment ("torrents.php?action=…") becomes a link
         const raw = note.textContent.trim();
-        if (/^[\w./-]+\.php\?\S+$/.test(raw) && !note.querySelector('a')) note.replaceChildren(h('a', { href: raw }, 'Open The Full List ↗'));
+        if (/^[\w./:-]+\.php\?\S+$/.test(raw)) { const link = note.querySelector('a'); note.replaceChildren(h('a', { href: link?.getAttribute('href') || raw }, 'Open The Full List ↗')); }
         list.append(h('div.ptp-dnu__row', {}, name, note));
       }
       table.style.setProperty('display', 'none', 'important');
@@ -2897,7 +2897,7 @@
       details.ptp-dnu[open] .ptp-dnu__c { transform: rotate(180deg); }
       .ptp-dnu__n { height: 22px; padding: 0 8px; display: inline-flex; align-items: center; border: 1px solid var(--border-strong, #333); border-radius: 4px; color: var(--muted, #9b9a95); font-size: 11.5px; }
       .ptp-dnu__sp { flex: 1; }
-      details.ptp-dnu > div { padding: 0 16px 16px; max-width: none !important; margin: 0 !important; }
+      details.ptp-dnu > div { padding: 0 16px 16px; width: auto !important; max-width: none !important; margin: 0 !important; }
       details.ptp-dnu > div > p { margin: 0 0 12px; color: var(--muted, #9b9a95); }
       .ptp-dnu__sub { color: var(--faint, #62615d); font-size: 12.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
       .ptp-dnu__list { columns: 2 520px; column-gap: 28px; }
