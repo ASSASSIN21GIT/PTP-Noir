@@ -144,6 +144,7 @@
     wikiLayout: 'noir',           // Wiki and rules: 'noir' (sections, On This Page, topic cards) or 'off' (PTP's layout)
     wikiCurrent: 'raised',
     wikiGroups: 'rows',           // Wiki home topic groups: 'rows' (group left, links in columns), 'grid' (even cards) or 'chips'        // How the current rules section is marked: 'brass', 'dot', 'soft', 'outline', 'rail', 'solid', 'tile', 'raised' or 'numbered'
+    randomPanel: 'dice',          // Random Movie mode: 'dice' (one small button in the bottom left) or 'ptp' (PTP's own bar)
     staffLayout: 'tiles',         // Staff page: 'tiles' (form beside a Who To Ask guide), 'cards', 'directory' or 'off' (PTP's tables)
     dnuOpen: true,                // Upload page: the Do Not Upload list starts open (false starts it folded)
     threadsFromStart: true,       // Thread links in forum search results open at the first post, not your last read one
@@ -248,6 +249,7 @@
     wikiLayout: [() => CONFIG.wikiLayout, (v) => { if (['noir', 'off'].includes(v)) CONFIG.wikiLayout = v; }],
     wikiGroups: [() => CONFIG.wikiGroups, (v) => { if (['rows', 'grid', 'chips'].includes(v)) CONFIG.wikiGroups = v; }],
     wikiCurrent: [() => CONFIG.wikiCurrent, (v) => { if (['brass', 'dot', 'soft', 'outline', 'rail', 'solid', 'tile', 'raised', 'numbered'].includes(v)) CONFIG.wikiCurrent = v; }],
+    randomPanel: [() => CONFIG.randomPanel, (v) => { if (['dice', 'ptp'].includes(v)) CONFIG.randomPanel = v; }],
     staffLayout: [() => CONFIG.staffLayout, (v) => { if (['tiles', 'cards', 'directory', 'off'].includes(v)) CONFIG.staffLayout = v; }],
     dnuOpen: [() => CONFIG.dnuOpen, (v) => { CONFIG.dnuOpen = v; }],
     backToTop: [() => CONFIG.backToTop, (v) => { CONFIG.backToTop = v; }],
@@ -2354,6 +2356,9 @@
             ['grid', 'Wiki Home Groups', 'Rows: each group on the left with its links in columns. Grid: even cards. Chips: links as small buttons.', seg('wikiGroups', [['rows', 'Rows'], ['grid', 'Grid'], ['chips', 'Chips']]), 'wikiLayout'],
             ['list', 'Current Section', 'How the section you\'re reading is marked in the rules list and On This Page.', list('wikiCurrent', [['raised', 'Raised'], ['brass', 'Brass Text'], ['dot', 'Dot'], ['soft', 'Soft Brass'], ['outline', 'Outline'], ['rail', 'Rail Line'], ['solid', 'Solid Brass'], ['tile', 'Icon Tile'], ['numbered', 'Numbered']]), 'wikiLayout'],
           ]),
+          rows('Random Movie', 'While random mode is on, PTP shows its controls on every movie page.', [
+            ['up', 'Controls', 'Dice: one small button in the bottom left; hover it for Filter and Turn Off. PTP: their bar in the bottom right.', seg('randomPanel', [['dice', 'Dice'], ['ptp', 'PTP\'s Bar']])],
+          ]),
           rows('Staff Page', '', [
             ['users', 'Layout', 'Tiles: the contact form beside a Who To Ask guide, each team a row of small tiles. Cards: one card per team. Directory: a filter list and one table. Off keeps PTP\'s tables.', seg('staffLayout', [['tiles', 'Tiles'], ['cards', 'Cards'], ['directory', 'Directory'], ['off', 'Off']])],
           ]),
@@ -3348,6 +3353,77 @@
         @media (max-width: 800px) { .ptp-wk { grid-template-columns: minmax(0, 1fr); } .ptp-wk__nav { position: static; max-height: none; flex-direction: row; flex-wrap: wrap; } .ptp-wk__nav > .ptp-wk__lab { flex-basis: 100%; } .ptp-wkh__steps { grid-template-columns: minmax(0, 1fr); } .ptp-wkh__find { flex-wrap: wrap; } .ptp-wk .main-column > .panel > .panel__body { padding: 6px 14px 16px !important; } }
       `));
     }
+  });
+
+  // Random Movie: while random mode is on, PTP puts a Random / Toggle Filter / Close bar in the corner of every movie page.
+  // It becomes one small dice button in the bottom left; hovering it shows Filter and Turn Off, and the filter opens as a tidy card
+  safe(function noirRandom() {
+    if (CONFIG.randomPanel === 'ptp') return;
+    const pop = $('#random-movie-popup');
+    if (!pop || $('.ptp-rnd', pop)) return;
+    const press = (cls) => $(cls, pop)?.click();
+    const form = $('#random-search-form-container', pop);
+    const dice = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><rect x="3.5" y="3.5" width="17" height="17" rx="4"/><circle cx="8.5" cy="8.5" r=".9" fill="currentColor"/><circle cx="15.5" cy="8.5" r=".9" fill="currentColor"/><circle cx="12" cy="12" r=".9" fill="currentColor"/><circle cx="8.5" cy="15.5" r=".9" fill="currentColor"/><circle cx="15.5" cy="15.5" r=".9" fill="currentColor"/></svg>';
+    const item = (icon, label, cls, extra = '') => h(`button.ptp-rnd__item${extra}`, { type: 'button', onclick: () => press(cls) }, h('span', { innerHTML: icon }), label);
+    const filterBtn = item(NSVG('sliders'), 'Filter', '.js-random-movie__show-toggle-form');
+    const menu = h('div.ptp-rnd__menu', { role: 'menu' },
+      item(dice, 'Next Random Movie', '.js-random-movie__random', '.is-main'), filterBtn, item(NSVG('x'), 'Turn Off Random Mode', '.js-random-movie__stop'));
+    const main = h('button.ptp-rnd__dice', { type: 'button', title: 'Next Random Movie', 'aria-label': 'Next Random Movie', innerHTML: dice, onclick: () => press('.js-random-movie__random') });
+    $('.qtip-content', pop)?.prepend(h('div.ptp-rnd', {}, menu, main));
+    // Keep the Filter item in step with whether PTP's filter is showing
+    const sync = () => { const open = form && !form.classList.contains('hidden'); pop.classList.toggle('ptp-rnd-open', !!open); filterBtn.lastChild.textContent = open ? 'Hide Filter' : 'Filter'; };
+    if (form) new MutationObserver(sync).observe(form, { attributes: true, attributeFilter: ['class'] });
+    sync();
+    // Their placeholder hints, shorter so they fit
+    const hint = { imdbrating: 'IMDb ≥', imdbvotes: 'IMDb Votes ≥', ptprating: 'PTP ≥', ptpvotes: 'PTP Votes ≥', mcrating: 'MC ≥', rtrating: 'RT ≥', taglist: 'Tags', countries: 'Countries', searchstr: 'Movie Name', artistname: 'Director', language: 'Language', year: 'Year', runtime: 'Runtime' };
+    for (const [n, t] of Object.entries(hint)) { const el = $(`[name="${n}"]`, pop); if (el) el.placeholder = t; }
+    const acc = 'var(--accent, #c8a96a)', line = 'var(--border-strong, #2c2c2c)';
+    document.head.append(h('style', { id: 'ptp-noir-random' }, `
+      html #random-movie-popup.qtip { left: 22px !important; right: auto !important; bottom: 22px !important; top: auto !important; max-width: none !important; width: auto !important;
+        padding: 0 !important; border: 0 !important; background: none !important; box-shadow: none !important; overflow: visible !important; }
+      html #random-movie-popup .qtip-content { padding: 0 !important; overflow: visible !important; background: none !important; display: flex; flex-direction: column-reverse; align-items: flex-start; gap: 10px; }
+      html #random-movie-popup #random-action-bar { display: none !important; }
+      .ptp-rnd { position: relative; }
+      .ptp-rnd__dice { display: grid; place-items: center; width: 44px; height: 44px; padding: 0 !important; border: 1px solid ${line} !important; border-radius: 50% !important;
+        background: rgba(22,22,22,.92) !important; color: ${acc} !important; box-shadow: 0 10px 24px rgba(0,0,0,.45) !important; cursor: pointer; -webkit-backdrop-filter: blur(8px); backdrop-filter: blur(8px); }
+      .ptp-rnd__dice svg { width: 20px; height: 20px; transition: transform .35s cubic-bezier(.2,.7,.2,1); }
+      .ptp-rnd__dice:hover svg { transform: rotate(90deg); }
+      .ptp-rnd__dice:hover, .ptp-rnd__dice:focus-visible { border-color: ${acc} !important; }
+      .ptp-rnd__menu { position: absolute; left: 0; bottom: calc(100% + 8px); display: flex; flex-direction: column; gap: 2px; min-width: 210px; padding: 5px; border: 1px solid ${line}; border-radius: 10px;
+        background: #151515; box-shadow: 0 14px 30px rgba(0,0,0,.5); opacity: 0; visibility: hidden; transform: translateY(4px); transition: opacity .15s, transform .15s, visibility .15s; }
+      .ptp-rnd::before { content: ""; position: absolute; left: 0; right: -20px; bottom: 100%; height: 12px; }
+      .ptp-rnd:is(:hover, :has(:focus-visible)) .ptp-rnd__menu { opacity: 1; visibility: visible; transform: none; }
+      .ptp-rnd__item { display: flex !important; align-items: center; gap: 9px; height: 34px !important; padding: 0 10px !important; border: 0 !important; border-radius: 6px !important; background: none !important; justify-content: flex-start !important;
+        color: var(--muted, #9b9a95) !important; font: 500 13px var(--font, Inter, sans-serif) !important; letter-spacing: 0 !important; text-align: left; white-space: nowrap; cursor: pointer; }
+      .ptp-rnd__item > span { display: inline-flex; } .ptp-rnd__item svg { width: 15px; height: 15px; }
+      .ptp-rnd__item:hover, .ptp-rnd__item:focus-visible { background: var(--raised, #1d1d1d) !important; color: var(--text, #ecebe6) !important; }
+      .ptp-rnd__item.is-main { color: ${acc} !important; }
+      /* The filter, as a card above the dice */
+      html #random-movie-popup #random-search-form-container:not(.hidden) { display: block; width: min(560px, calc(100vw - 44px)); max-height: calc(100vh - 110px); overflow-y: auto; padding: 14px 16px;
+        border: 1px solid ${line}; border-radius: 12px; background: #151515; box-shadow: 0 14px 30px rgba(0,0,0,.5); box-sizing: border-box; }
+      #random-search-form-container .filter_torrents { margin: 0 !important; padding: 0 !important; border: 0 !important; background: none !important; max-width: none !important; }
+      #random-search-form-container .grid:not(.hidden) { display: flex !important; flex-wrap: wrap; align-items: center; gap: 8px; margin: 0 0 8px !important; }
+      #random-search-form-container .grid__item { flex: 1 1 0; min-width: 0; width: auto !important; margin: 0 !important; padding: 0 !important; float: none !important; }
+      #random-search-form-container .grid__item:empty { display: none !important; }
+      #random-search-form-container .grid__item:has(> .form__radio-label) { flex: 0 0 auto; display: inline-flex; align-items: center; gap: 4px; }
+      #random-search-form-container .grid__item:has(> .grid) { flex: 1.3 1 0; } #random-search-form-container .grid__item > .grid { margin: 0 !important; flex-wrap: nowrap; }
+      #random-search-form-container :is(input[type="text"], select) { width: 100% !important; height: 34px !important; margin: 0 !important; box-sizing: border-box; font-size: 13px !important; }
+      #random-search-form-container .form__radio-label { display: inline-flex; align-items: center; gap: 5px; margin: 0 6px 0 0 !important; color: var(--muted, #9b9a95); font-size: 12.5px; white-space: nowrap; }
+      #random-search-form-container a.form__input { display: inline-flex; align-items: center; height: 26px; padding: 0 8px; border: 1px solid ${line}; border-radius: 5px; color: var(--muted, #9b9a95); font-size: 12px; text-decoration: none; }
+      #random-search-form-container #taglist:not(.hidden) td { padding: 2px 6px 2px 0; font-size: 12px; }
+      #random-search-form-container ul.list { display: flex !important; flex-wrap: wrap; gap: 6px; margin: 4px 0 10px !important; padding: 0 !important; }
+      #random-search-form-container ul.list > li { margin: 0 !important; padding: 0 !important; width: auto !important; }
+      #random-search-form-container ul.list label { display: inline-flex; align-items: center; gap: 6px; height: 28px; padding: 0 10px; border: 1px solid ${line}; border-radius: 6px; background: var(--raised, #181818);
+        color: var(--muted, #9b9a95); font-size: 12.5px; cursor: pointer; white-space: nowrap; }
+      #random-search-form-container ul.list label > input { position: absolute; opacity: 0; pointer-events: none; }
+      #random-search-form-container ul.list label:has(input:focus-visible) { outline: 2px solid ${acc}; outline-offset: 1px; }
+      #random-search-form-container ul.list label:has(input:checked) { border-color: color-mix(in srgb, ${acc} 45%, transparent); color: ${acc}; background: color-mix(in srgb, ${acc} 10%, transparent); }
+      #random-search-form-container .search-form__footer { margin: 0 !important; padding: 10px 0 0 !important; border-top: 1px solid var(--hairline, rgba(255,255,255,.075)); }
+      #random-search-form-container .search-form__footer .grid { margin: 0 !important; }
+      #random-search-form-container .search-form__footer__results { color: var(--faint, #62615d); font-size: 12px; white-space: nowrap; }
+      #random-search-form-container .search-form__footer .grid__item:last-child { display: flex; gap: 8px; justify-content: flex-end; }
+      #random-search-form-container .search-form__footer select { width: auto !important; }
+    `));
   });
 
   // Staff roles shown after a name, e.g. "(Administrator)", become small brass pills, each role with its own icon
