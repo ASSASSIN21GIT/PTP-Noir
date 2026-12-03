@@ -337,11 +337,12 @@
     out.push(`html.ptp-boot :is(${cloak.join(', ')}) { visibility: hidden !important; }`);
     // While the page loads, nothing animates: otherwise buttons and fields fade from the plain look into Noir's on every page
     out.push('html.ptp-still *, html.ptp-still *::before, html.ptp-still *::after { transition: none !important; }');
-    out.push('html.ptp-arrive :is(#content, body > #wrapper > .page__main-content) { animation: ptp-arrive .32s cubic-bezier(.32, .72, 0, 1) backwards; } @keyframes ptp-arrive { from { opacity: 0; transform: translateY(6px); } }');
+    out.push('html.ptp-arrive :is(#content, body > #wrapper > .page__main-content) { animation: ptp-arrive .48s cubic-bezier(.32, .72, 0, 1) backwards; } @keyframes ptp-arrive { from { opacity: 0; transform: translateY(6px); } }');
     // Never leave anything hidden for long if something goes wrong. Counted from when the page's HTML has arrived: on a slow
     // connection that can take seconds, and a count from here would run out before the page is even built (the old layout
     // then showed for a moment). A hard stop covers a page that never finishes loading
-    const reveal = () => { if (root.matches('.ptp-boot, .ptp-still')) root.classList.remove('ptp-boot', 'ptp-still'); };
+    // "ptp-ready" tells the suite edition of the theme that the page may show (see boot at the end of this file)
+    const reveal = () => { if (root.matches('.ptp-boot, .ptp-still')) root.classList.remove('ptp-boot', 'ptp-still'); root.classList.add('ptp-ready'); };
     const arm = () => setTimeout(reveal, 1500);
     if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', arm, { once: true }); else arm();
     setTimeout(reveal, 10000);   // Never leave anything hidden for long if something goes wrong
@@ -578,14 +579,14 @@
       else { set(el, 'height', `${el.offsetHeight}px`); }
       el.offsetWidth;   // Start from here
       // A glide: quick to start, long to settle, with the body fading and drifting up a little as it leaves
-      set(el, 'transition', 'height .34s cubic-bezier(.32, .72, 0, 1), padding .34s cubic-bezier(.32, .72, 0, 1), opacity .27s cubic-bezier(.32, .72, 0, 1), transform .34s cubic-bezier(.32, .72, 0, 1)');
+      set(el, 'transition', 'height .5s cubic-bezier(.32, .72, 0, 1), padding .5s cubic-bezier(.32, .72, 0, 1), opacity .4s cubic-bezier(.32, .72, 0, 1), transform .5s cubic-bezier(.32, .72, 0, 1)');
       if (open) { set(el, 'height', `${full}px`); set(el, 'padding-top', pt); set(el, 'padding-bottom', pb); set(el, 'opacity', '1'); set(el, 'transform', 'none'); }
       else { set(el, 'height', '0px'); set(el, 'padding-top', '0px'); set(el, 'padding-bottom', '0px'); set(el, 'opacity', '0'); set(el, 'transform', 'translateY(-8px)'); }
       tidy.push(() => clear(el));
       let ended = false;
       const end = () => { if (ended) return; ended = true; finish(); };
       el.addEventListener('transitionend', function te(e) { if (e.target === el && e.propertyName === 'height') { el.removeEventListener('transitionend', te); end(); } });
-      setTimeout(end, 460);   // In case the browser skips transitionend
+      setTimeout(end, 640);   // In case the browser skips transitionend
     }
   }
 
@@ -774,7 +775,7 @@
     html .panel__heading > a.panel__heading__toggler.ptp-fold { display: inline-grid !important; }   /* Stays visible whatever a cached copy of the theme says */
     html .ptp-fold:hover, html a.ptp-fold:hover { background: rgba(255, 255, 255, .06) !important; color: ${C.text} !important; }
     html .ptp-fold:focus-visible { outline: 2px solid ${C.accent}; outline-offset: 1px; }
-    .ptp-fold svg { width: 15px; height: 15px; transition: transform .34s cubic-bezier(.32, .72, 0, 1); }
+    .ptp-fold svg { width: 15px; height: 15px; transition: transform .5s cubic-bezier(.32, .72, 0, 1); }
     .ptp-fold.is-closed svg { transform: rotate(-90deg); }
     html .ptp-fold::after { content: attr(data-tip); position: absolute; top: 50%; right: calc(100% + 8px); padding: 5px 9px; border: 1px solid ${C.border};
       border-radius: 6px; background: #161616; color: ${C.text}; font: 500 12px/1.2 var(--font, sans-serif); letter-spacing: 0; text-transform: none; white-space: nowrap;
@@ -3105,7 +3106,7 @@
       html .ptp-upl .ptp-upl__f--subs li:not(.ptp-upl__none) > label { display: block; height: 28px; margin: 0; padding: 0 9px 0 8px; border: 1px solid var(--hl); border-radius: 6px; background: var(--raised, #181818); color: var(--muted, #9b9a95); font-size: 12.5px; line-height: 26px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; cursor: pointer; transition: border-color .15s, background-color .15s, color .15s; }
       html .ptp-upl .ptp-upl__f--subs li:not(.ptp-upl__none) > label:hover { color: var(--text, #ecebe6); border-color: var(--border-strong, #333); }
       html .ptp-upl .ptp-upl__f--subs li:not(.ptp-upl__none) > input:checked + label { border-color: color-mix(in srgb, var(--accent, #c8a96a) 55%, transparent); background: color-mix(in srgb, var(--accent, #c8a96a) 10%, transparent); color: var(--text, #ecebe6); }
-      html .ptp-upl .ptp-upl__f--subs li:not(.ptp-upl__none) > input:checked + label { animation: ptp-chip-pop .2s cubic-bezier(.3, 1.4, .5, 1); }
+      html .ptp-upl .ptp-upl__f--subs li:not(.ptp-upl__none) > input:checked + label { animation: ptp-chip-pop .3s cubic-bezier(.3, 1.4, .5, 1); }
       @keyframes ptp-chip-pop { from { transform: scale(.94); } }
       html .ptp-upl .ptp-upl__f--subs li > input:focus-visible + label { outline: 2px solid var(--accent, #c8a96a); outline-offset: 1px; }
       html .ptp-upl .ptp-upl__f--subs li:not(.ptp-upl__none):has(> input:checked) { counter-increment: ptp-subs; }
@@ -4470,7 +4471,7 @@
       .ptp-rates__card:has(.ptp-rates__hb) { max-height: 262px; overflow-y: auto; }
       .ptp-rates__hb > :first-child { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--text, #ecebe6); }
       .ptp-rates__hb i { display: block; height: 8px; border-radius: 4px; background: rgba(255,255,255,.06); position: relative; overflow: hidden; }
-      .ptp-rates__hb i::after { content: ""; position: absolute; inset: 0; width: var(--w); border-radius: 4px; background: var(--accent, #c8a96a); animation: ptp-grow .52s var(--out, cubic-bezier(.2, .7, .2, 1)) backwards; }
+      .ptp-rates__hb i::after { content: ""; position: absolute; inset: 0; width: var(--w); border-radius: 4px; background: var(--accent, #c8a96a); animation: ptp-grow .78s var(--out, cubic-bezier(.2, .7, .2, 1)) backwards; }
       .ptp-rates__hb:nth-child(2) i::after { animation-delay: .05s; } .ptp-rates__hb:nth-child(3) i::after { animation-delay: .1s; } .ptp-rates__hb:nth-child(n+4) i::after { animation-delay: .15s; }
       @keyframes ptp-grow { from { width: 0; } }
       .ptp-rates__hb b { text-align: right; font-weight: 500; color: var(--muted, #9b9a95); font-variant-numeric: tabular-nums; }
@@ -4663,7 +4664,7 @@
         border: 1px solid var(--border-strong, #333); border-radius: var(--radius, 6px); background: var(--raised, #181818);
         color: var(--muted, #9b9a95) !important; font-size: 12.5px; font-weight: 500; line-height: 1; white-space: nowrap; text-decoration: none !important;
         text-transform: none !important; letter-spacing: 0 !important;
-        transition: color .15s, border-color .15s, background-color .15s, transform .12s var(--out, cubic-bezier(.2, .7, .2, 1)); }
+        transition: color .24s, border-color .24s, background-color .24s, transform .18s var(--out, cubic-bezier(.2, .7, .2, 1)); }
       a.ptp-lchip:active { transform: scale(.97); }
       a.ptp-lchip:hover { color: var(--accent, #c8a96a) !important; border-color: color-mix(in srgb, var(--accent, #c8a96a) 45%, transparent);
         background: color-mix(in srgb, var(--accent, #c8a96a) 10%, transparent); }
@@ -6553,8 +6554,9 @@
     const fontIn = Promise.resolve().then(() => (BOOT.font ? BOOT.font() : document.fonts?.ready)).catch(() => {});
     Promise.race([fontIn, new Promise((r) => setTimeout(r, 350))]).then(() => { measure(); requestAnimationFrame(() => {
       // The finished page rises into place. Very long pages skip it: moving that much at once would stutter
-      if (CONFIG_ARRIVE && document.getElementsByTagName('*').length < 12000) { root.classList.add('ptp-arrive'); setTimeout(() => root.classList.remove('ptp-arrive'), 500); }
+      if (CONFIG_ARRIVE && document.getElementsByTagName('*').length < 12000) { root.classList.add('ptp-arrive'); setTimeout(() => root.classList.remove('ptp-arrive'), 700); }
       root.classList.remove('ptp-boot');
+      root.classList.add('ptp-ready');
       // Animations come back once the finished page has been drawn
       requestAnimationFrame(() => setTimeout(() => root.classList.remove('ptp-still'), 60));
       try { performance.mark('ptp-noir-shown'); } catch (e) { /* timing marks are only for measuring */ }
