@@ -206,7 +206,7 @@
      Customize Noir: what you pick in the panel is saved in Tampermonkey and laid over CONFIG
      (Tampermonkey menu → Customize Noir…, or More → Customize Noir)
      ========================================================================== */
-  const LOOK_DEFAULTS = { posters: 'muted', density: 'comfortable', corners: 'soft', textSize: 'standard', tagStyle: 'coloured' };
+  const LOOK_DEFAULTS = { posters: 'muted', density: 'comfortable', corners: 'soft', textSize: 'standard', tagStyle: 'pills' };
   const LOOK_CHOICES = {
     posters: ['muted', 'colour', 'dim'], density: ['comfortable', 'compact'], corners: ['soft', 'sharp'],
     textSize: ['small', 'standard', 'large', 'larger'], tagStyle: ['coloured', 'pills', 'plain'],
@@ -328,12 +328,14 @@
       CONFIG.commentStyle && '#comments-container > .forum-post',
       'a.panel__heading__toggler', 'a.toggle',
     ].filter(Boolean);
-    // Bigger screens get a bigger interface. The whole page is scaled as one piece, so text, spacing and pictures keep their
-    // proportions; heights measured against the window are divided back so a short page still ends at the bottom edge
+    // Bigger screens get a bigger interface. The page is scaled as one piece, so text, spacing and pictures keep their
+    // proportions. Only the page itself is scaled, not the whole document: pop-ups that scripts place by measuring (PTP's view
+    // settings, tooltips, search suggestions) sit outside it, and scaling them too put them in the wrong place, off the edge.
+    // Heights measured against the window are divided back so a short page still ends at the bottom edge
     if (CONFIG.displayScale !== 'off') {
       const steps = [[2200, 1.06], [2560, 1.12], [3000, 1.2], [3440, 1.3], [3840, 1.4]];
-      out.push(steps.map(([w, z]) => `@media (min-width: ${w}px) { html:root { zoom: ${z}; --ptp-z: ${z}; } }`).join('\n'));
-      out.push('html:root body, html:root #wrapper { min-height: calc(100dvh / var(--ptp-z, 1)) !important; }');
+      out.push(steps.map(([w, z]) => `@media (min-width: ${w}px) { html:root { --ptp-z: ${z}; } }`).join('\n'));
+      out.push('html:root body > #wrapper { zoom: var(--ptp-z, 1); min-height: calc(100dvh / var(--ptp-z, 1)) !important; }');
     }
     root.classList.add('ptp-boot', 'ptp-still');
     out.push(`html.ptp-boot :is(${cloak.join(', ')}) { visibility: hidden !important; }`);
@@ -552,6 +554,9 @@
   }
   // Slides elements open or shut. For a close, `done` runs once the slide ends (that is when the caller hides them);
   // for an open, call it after they are visible again.
+  // How long a fold takes for a box of a given height: a third of a second for a small box, up to six tenths for a very tall one
+  const foldTime = (px) => Math.round(Math.min(0.6, Math.max(0.32, 0.26 + px / 3000)) * 100) / 100;
+  const FOLD_EASE = 'cubic-bezier(.45, 0, .2, 1)';
   function slide(els, open, done) {
     // Only what is actually on screen slides: a twin in a hidden tab would never finish and would hold the others open
     els = [].concat(els).filter((el) => el && el.isConnected && el.getClientRects().length);
@@ -577,18 +582,22 @@
       const cs = getComputedStyle(el), pt = cs.paddingTop, pb = cs.paddingBottom;
       const full = el.scrollHeight;
       set(el, 'overflow', 'hidden');
-      if (open) { set(el, 'height', '0px'); set(el, 'padding-top', '0px'); set(el, 'padding-bottom', '0px'); set(el, 'opacity', '0'); set(el, 'transform', 'translateY(-8px)'); }
-      else { set(el, 'height', `${el.offsetHeight}px`); }
+      const from = el.offsetHeight;
+      if (open) { set(el, 'height', '0px'); set(el, 'padding-top', '0px'); set(el, 'padding-bottom', '0px'); set(el, 'opacity', '0'); }
+      else { set(el, 'height', `${from}px`); }
       el.offsetWidth;   // Start from here
-      // A glide: quick to start, long to settle, with the body fading and drifting up a little as it leaves
-      set(el, 'transition', 'height .5s cubic-bezier(.32, .72, 0, 1), padding .5s cubic-bezier(.32, .72, 0, 1), opacity .4s cubic-bezier(.32, .72, 0, 1), transform .5s cubic-bezier(.32, .72, 0, 1)');
-      if (open) { set(el, 'height', `${full}px`); set(el, 'padding-top', pt); set(el, 'padding-bottom', pb); set(el, 'opacity', '1'); set(el, 'transform', 'none'); }
-      else { set(el, 'height', '0px'); set(el, 'padding-top', '0px'); set(el, 'padding-bottom', '0px'); set(el, 'opacity', '0'); set(el, 'transform', 'translateY(-8px)'); }
+      // Speeds up, then settles, evenly. A tall box takes a little longer than a short one, so neither rushes nor crawls,
+      // and the contents fade over the same stretch, so no empty gap is left behind while the box finishes closing
+      const t = foldTime(open ? full : from);
+      const fade = open ? `opacity ${(t * 0.7).toFixed(2)}s ease ${(t * 0.2).toFixed(2)}s` : `opacity ${(t * 0.6).toFixed(2)}s ease`;
+      set(el, 'transition', `height ${t}s ${FOLD_EASE}, padding ${t}s ${FOLD_EASE}, ${fade}`);
+      if (open) { set(el, 'height', `${full}px`); set(el, 'padding-top', pt); set(el, 'padding-bottom', pb); set(el, 'opacity', '1'); }
+      else { set(el, 'height', '0px'); set(el, 'padding-top', '0px'); set(el, 'padding-bottom', '0px'); set(el, 'opacity', '0'); }
       tidy.push(() => clear(el));
       let ended = false;
       const end = () => { if (ended) return; ended = true; finish(); };
       el.addEventListener('transitionend', function te(e) { if (e.target === el && e.propertyName === 'height') { el.removeEventListener('transitionend', te); end(); } });
-      setTimeout(end, 640);   // In case the browser skips transitionend
+      setTimeout(end, t * 1000 + 150);   // In case the browser skips transitionend
     }
   }
 
@@ -609,17 +618,17 @@
       tbl.style.setProperty('clip-path', `inset(0 0 ${cut}px 0${round})`, 'important');
       tbl.style.setProperty('margin-bottom', `${mb - cut}px`, 'important');
     };
-    const ease = 'var(--out, cubic-bezier(.2, .7, .2, 1))';
+    const t = foldTime(d);   // The same pace as every other fold
     at(open ? d : 0);
-    rows.forEach((r) => { r.style.setProperty('opacity', open ? '0' : '1', 'important'); r.style.setProperty('transition', 'opacity .24s ease', 'important'); });
+    rows.forEach((r) => { r.style.setProperty('opacity', open ? '0' : '1', 'important'); r.style.setProperty('transition', open ? `opacity ${(t * 0.7).toFixed(2)}s ease ${(t * 0.2).toFixed(2)}s` : `opacity ${(t * 0.6).toFixed(2)}s ease`, 'important'); });
     tbl.offsetWidth;   // Start from here
-    tbl.style.setProperty('transition', `clip-path .32s ${ease}, margin-bottom .32s ${ease}`, 'important');
+    tbl.style.setProperty('transition', `clip-path ${t}s ${FOLD_EASE}, margin-bottom ${t}s ${FOLD_EASE}`, 'important');
     at(open ? 0 : d);
     rows.forEach((r) => r.style.setProperty('opacity', open ? '1' : '0', 'important'));
     let ended = false;
     const end = () => { if (ended) return; ended = true; done(); };
     tbl.addEventListener('transitionend', function te(e) { if (e.target === tbl && e.propertyName === 'margin-bottom') { tbl.removeEventListener('transitionend', te); end(); } });
-    setTimeout(end, d ? 420 : 0);
+    setTimeout(end, d ? t * 1000 + 150 : 0);
     return () => {
       props.forEach((k, i) => (keepTbl[i][0] ? tbl.style.setProperty(k, keepTbl[i][0], keepTbl[i][1]) : tbl.style.removeProperty(k)));
       rows.forEach((r) => { r.style.removeProperty('opacity'); r.style.removeProperty('transition'); });
@@ -777,7 +786,7 @@
     html .panel__heading > a.panel__heading__toggler.ptp-fold { display: inline-grid !important; }   /* Stays visible whatever a cached copy of the theme says */
     html .ptp-fold:hover, html a.ptp-fold:hover { background: rgba(255, 255, 255, .06) !important; color: ${C.text} !important; }
     html .ptp-fold:focus-visible { outline: 2px solid ${C.accent}; outline-offset: 1px; }
-    .ptp-fold svg { width: 15px; height: 15px; transition: transform .5s cubic-bezier(.32, .72, 0, 1); }
+    .ptp-fold svg { width: 15px; height: 15px; transition: transform .4s cubic-bezier(.45, 0, .2, 1); }
     .ptp-fold.is-closed svg { transform: rotate(-90deg); }
     html .ptp-fold::after { content: attr(data-tip); position: absolute; top: 50%; right: calc(100% + 8px); padding: 5px 9px; border: 1px solid ${C.border};
       border-radius: 6px; background: #161616; color: ${C.text}; font: 500 12px/1.2 var(--font, sans-serif); letter-spacing: 0; text-transform: none; white-space: nowrap;
@@ -898,14 +907,14 @@
     tr.ptp-hl, tr.ptp-hl a.torrent-info-link { font-weight: 600; }
     tr.ptp-dim { opacity: .4; transition: opacity .15s ease; }
     tr.ptp-dim:hover, tr.ptp-largest.ptp-dim { opacity: 1; }
-    .ptp-hl-tools { display: inline-flex; align-items: center; gap: 6px; margin-left: 10px; vertical-align: 1px; }
-    .ptp-badge { display: inline-block; padding: 2px 7px; border-radius: var(--radius, 6px); white-space: nowrap;
-      font: 600 10px/1.3 var(--font, inherit); letter-spacing: .08em; text-transform: uppercase; }
-    .ptp-badge--type { border: 1px solid var(--ptp-hl); color: var(--ptp-hl); }
-    .ptp-badge--copy { border: 1px solid ${C.strong}; color: ${C.muted} !important; cursor: pointer; transition: color .15s, border-color .15s; }
-    .ptp-badge--copy:hover { border-color: ${C.accent}; color: ${C.accent} !important; }
-    .ptp-badge--copy.is-done { border-color: ${C.sage}; color: ${C.sage} !important; }
-    .ptp-badge--largest { margin-left: 8px; vertical-align: 1px; border: 1px dashed ${C.accent}; color: ${C.accent}; }
+    /* Remux, Copy and Largest sit in the row like the release tags: the same height, size and corners, told apart by colour and border */
+    .ptp-hl-tools { display: inline-flex; align-items: baseline; gap: 4px; margin-left: 8px; }
+    .ptp-hlb { display: inline-block; padding: 0 6px; border: 1px solid transparent; border-radius: 4px; white-space: nowrap; font-size: .94em; font-weight: 600; line-height: 1.45; }
+    .ptp-hlb--type { border-color: var(--ptp-hl); color: var(--ptp-hl); }
+    .ptp-hlb--copy { border-color: ${C.strong}; color: ${C.muted} !important; cursor: pointer; transition: color .24s, border-color .24s; }
+    .ptp-hlb--copy:hover { border-color: ${C.accent}; color: ${C.accent} !important; }
+    .ptp-hlb--copy.is-done { border-color: ${C.sage}; color: ${C.sage} !important; }
+    .ptp-hlb--largest { margin-left: 6px; border: 1px dashed ${C.accent}; color: ${C.accent}; }
     tr.ptp-largest > td.ptp-size { color: ${C.accent} !important; font-weight: 700; }
 
     /* Folding sections and Reveal All / Close All */
@@ -6103,7 +6112,7 @@
           .replace('{Resolution}', isUHD ? H.uhdRes : H.hdRes)
           .replace('{Type}', isDisc ? H.discType : H.remuxType)
           .replace('{Group}', row.dataset.releasegroup || 'Unknown');
-        const copy = h('a.ptp-badge.ptp-badge--copy', { title: fileName }, 'Copy');
+        const copy = h('a.ptp-hlb.ptp-hlb--copy', { title: fileName }, 'Copy');
         copy.addEventListener('click', (e) => {
           e.preventDefault(); e.stopPropagation();
           (navigator.clipboard?.writeText(fileName) || Promise.reject()).then(() => {
@@ -6112,7 +6121,7 @@
           setTimeout(() => { copy.textContent = 'Copy'; copy.classList.remove('is-done'); }, 1500);
         });
         link.after(h('span.ptp-hl-tools', {},
-          h('span.ptp-badge.ptp-badge--type', {}, `${isUHD ? '4K' : '1080P'} ${isDisc ? 'Disc' : 'Remux'}`), copy));
+          h('span.ptp-hlb.ptp-hlb--type', {}, `${isUHD ? '4K' : '1080p'} ${isDisc ? 'Disc' : 'Remux'}`), copy));
       }
     }
   }
@@ -6140,7 +6149,7 @@
       best.td.classList.add('ptp-size');
       best.td.title = 'Largest In ' + sec.sub;
       const anchor = $('.ptp-hl-tools', best.row) || $('a.torrent-info-link', best.row);
-      anchor?.after(h('span.ptp-badge.ptp-badge--largest', {}, 'Largest'));
+      anchor?.after(h('span.ptp-hlb.ptp-hlb--largest', {}, 'Largest'));
     }
   }
 
