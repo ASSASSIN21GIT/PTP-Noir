@@ -3772,7 +3772,7 @@
         line.push(n);
       }
       endLine();
-      const ICONS = [[/account/i, 'person'], [/ip|isp/i, 'globe'], [/class|privilege/i, 'medal'], [/torrent issue/i, 'warning'], [/group|scene|p2p/i, 'people'], [/community/i, 'chat-bubbles'],
+      const ICONS = [[/account/i, 'person'], [/\bip\b|\bisp\b/i, 'globe'], [/class|privilege/i, 'medal'], [/torrent issue/i, 'warning'], [/group|scene|p2p/i, 'people'], [/community/i, 'chat-bubbles'],
         [/video/i, 'video'], [/x264|encod/i, 'film'], [/audio/i, 'music'], [/rip spec|gather/i, 'file-info'], [/upload|creation/i, 'tray-up'], [/client/i, 'disc'], [/seedbox/i, 'stack'], [/playback/i, 'play']];
       const iconFor = (s) => (ICONS.find(([re]) => re.test(s)) || [])[1] || 'book-open';
       const introText = intro.flat();
@@ -3935,7 +3935,7 @@
         .ptp-wkh__gh b { font-size: 13.5px; color: var(--text, #ecebe6); } .ptp-wkh__gh small { margin-left: auto; color: var(--faint, #62615d); font-size: 12px; }
         .ptp-wkh__links { padding: 6px 0; }
         /* Index: the topic list on the left, the articles on the right in even columns */
-        .ptp-wkh--index { display: grid; grid-template-columns: 240px minmax(0, 1fr); gap: 24px; align-items: start; }
+        .ptp-wkh--index { display: grid; grid-template-columns: 284px minmax(0, 1fr); gap: 24px; align-items: start; }
         .ptp-wkh__rail { padding-top: 2px; }
         .ptp-wkh__rail .ptp-wk__lab { margin: 16px 10px 6px; } .ptp-wkh__rail .ptp-wk__lab:first-child { margin-top: 0; }
         .ptp-wkh__rail .ptp-wk__it { min-height: 32px; padding: 5px 10px; }
