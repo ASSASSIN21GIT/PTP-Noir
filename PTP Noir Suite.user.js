@@ -554,20 +554,11 @@
   }
   // Slides elements open or shut. For a close, `done` runs once the slide ends (that is when the caller hides them);
   // for an open, call it after they are visible again.
-  // How long a fold takes depends on how far the edge travels, so a big box never has to rush: about four tenths of a second
-  // for a small box, seven tenths for one that fills the window
-  const foldTime = (px) => Math.round(Math.min(0.7, Math.max(0.36, 0.34 + px / 1500)) * 100) / 100;
-  // Moves at once, never faster than about one and a half times its average speed, and settles softly. The curves before this
-  // one crossed most of the distance in a few frames, which read as a pause and then a jump
-  const FOLD_EASE = 'cubic-bezier(.25, .25, .5, 1)';
-  // Pictures in a closed box are only fetched when it opens, so they used to pop in after the slide. Reaching for the
-  // chevron fetches them, and they are there when the box opens
-  const foldWarm = (els) => { for (const el of [].concat(els)) if (el) for (const img of $$('img[loading="lazy"]', el)) img.loading = 'eager'; };
   function slide(els, open, done) {
     // Only what is actually on screen slides: a twin in a hidden tab would never finish and would hold the others open
     els = [].concat(els).filter((el) => el && el.isConnected && el.getClientRects().length);
     const set = (el, k, v) => el.style.setProperty(k, v, 'important');
-    const clear = (el) => ['height', 'opacity', 'overflow', 'padding-top', 'padding-bottom', 'transform', 'transition'].forEach((k) => el.style.removeProperty(k));
+    const clear = (el) => ['height', 'opacity', 'overflow', 'padding-top', 'padding-bottom', 'transition'].forEach((k) => el.style.removeProperty(k));
     if (!els.length || calm()) { done?.(); return; }
     const table = (el) => /^table-(row|row-group|header-group|footer-group)$/.test(getComputedStyle(el).display);
     const groups = new Map();   // Table rows and sections can't change height, so their table's box slides instead
@@ -588,27 +579,17 @@
       const cs = getComputedStyle(el), pt = cs.paddingTop, pb = cs.paddingBottom;
       const full = el.scrollHeight;
       set(el, 'overflow', 'hidden');
-      // Only the part you can see moves. A box much taller than the window (the New Movie List, a long news post) used to
-      // spend most of its slide below the screen: opening, the visible part filled at once; closing, an empty box sat there
-      // until the hidden part had gone. Now the part below the window opens or goes at once, unseen, and the slide covers
-      // only what is on screen
-      const from = el.offsetHeight;
-      const seen = Math.max(0, innerHeight - Math.max(el.getBoundingClientRect().top, 0)) + 60;
-      const to = open ? Math.min(full, seen) : 0, start = open ? 0 : Math.min(from, seen);
-      if (open) { set(el, 'height', '0px'); set(el, 'padding-top', '0px'); set(el, 'padding-bottom', '0px'); set(el, 'opacity', '.45'); }
-      else { set(el, 'height', `${start}px`); }
+      if (open) { set(el, 'height', '0px'); set(el, 'padding-top', '0px'); set(el, 'padding-bottom', '0px'); set(el, 'opacity', '0'); }
+      else { set(el, 'height', `${el.offsetHeight}px`); }
       el.offsetWidth;   // Start from here
-      // The contents are readable the whole way, only a little dimmer at the closed end, so there is never an empty box on screen
-      const t = foldTime(open ? to : start);
-      const fade = open ? `opacity ${(t * 0.5).toFixed(2)}s ease-out` : `opacity ${t}s ease-in`;
-      set(el, 'transition', `height ${t}s ${FOLD_EASE}, padding ${t}s ${FOLD_EASE}, ${fade}`);
-      if (open) { set(el, 'height', `${to}px`); set(el, 'padding-top', pt); set(el, 'padding-bottom', pb); set(el, 'opacity', '1'); }
-      else { set(el, 'height', '0px'); set(el, 'padding-top', '0px'); set(el, 'padding-bottom', '0px'); set(el, 'opacity', '.45'); }
+      set(el, 'transition', 'height .32s cubic-bezier(.2, .7, .2, 1), padding .32s cubic-bezier(.2, .7, .2, 1), opacity .24s ease');
+      if (open) { set(el, 'height', `${full}px`); set(el, 'padding-top', pt); set(el, 'padding-bottom', pb); set(el, 'opacity', '1'); }
+      else { set(el, 'height', '0px'); set(el, 'padding-top', '0px'); set(el, 'padding-bottom', '0px'); set(el, 'opacity', '0'); }
       tidy.push(() => clear(el));
       let ended = false;
       const end = () => { if (ended) return; ended = true; finish(); };
       el.addEventListener('transitionend', function te(e) { if (e.target === el && e.propertyName === 'height') { el.removeEventListener('transitionend', te); end(); } });
-      setTimeout(end, t * 1000 + 150);   // In case the browser skips transitionend
+      setTimeout(end, 420);   // In case the browser skips transitionend
     }
   }
 
@@ -629,17 +610,17 @@
       tbl.style.setProperty('clip-path', `inset(0 0 ${cut}px 0${round})`, 'important');
       tbl.style.setProperty('margin-bottom', `${mb - cut}px`, 'important');
     };
-    const t = foldTime(d);   // The same pace as every other fold
+    const ease = 'cubic-bezier(.2, .7, .2, 1)';
     at(open ? d : 0);
-    rows.forEach((r) => { r.style.setProperty('opacity', open ? '.45' : '1', 'important'); r.style.setProperty('transition', open ? `opacity ${(t * 0.5).toFixed(2)}s ease-out` : `opacity ${t}s ease-in`, 'important'); });
+    rows.forEach((r) => { r.style.setProperty('opacity', open ? '0' : '1', 'important'); r.style.setProperty('transition', 'opacity .24s ease', 'important'); });
     tbl.offsetWidth;   // Start from here
-    tbl.style.setProperty('transition', `clip-path ${t}s ${FOLD_EASE}, margin-bottom ${t}s ${FOLD_EASE}`, 'important');
+    tbl.style.setProperty('transition', `clip-path .32s ${ease}, margin-bottom .32s ${ease}`, 'important');
     at(open ? 0 : d);
-    rows.forEach((r) => r.style.setProperty('opacity', open ? '1' : '.45', 'important'));
+    rows.forEach((r) => r.style.setProperty('opacity', open ? '1' : '0', 'important'));
     let ended = false;
     const end = () => { if (ended) return; ended = true; done(); };
     tbl.addEventListener('transitionend', function te(e) { if (e.target === tbl && e.propertyName === 'margin-bottom') { tbl.removeEventListener('transitionend', te); end(); } });
-    setTimeout(end, d ? t * 1000 + 150 : 0);
+    setTimeout(end, d ? 420 : 0);
     return () => {
       props.forEach((k, i) => (keepTbl[i][0] ? tbl.style.setProperty(k, keepTbl[i][0], keepTbl[i][1]) : tbl.style.removeProperty(k)));
       rows.forEach((r) => { r.style.removeProperty('opacity'); r.style.removeProperty('transition'); });
@@ -663,8 +644,6 @@
       const flip = () => {
         try { unsafeWindow.toggleItem(sel, setting); } catch (e) { targets().forEach((t) => t.classList.toggle('hidden')); }
       };
-      const warm = () => foldWarm(targets());
-      a.addEventListener('pointerenter', warm); a.addEventListener('focus', warm);
       a.addEventListener('click', (e) => {
         e.preventDefault();
         if (a.dataset.busy) return;
@@ -711,8 +690,6 @@
         if (!open) slide(parts(), false, () => { box.classList.add('is-collapsed'); delete fold.dataset.busy; });
         else { box.classList.remove('is-collapsed'); slide(parts(), true, () => { delete fold.dataset.busy; }); }
       };
-      const warm = () => foldWarm(parts());
-      head.addEventListener('pointerenter', warm); fold.addEventListener('focus', warm);
       fold.addEventListener('click', (e) => { e.preventDefault(); e.stopPropagation(); flip(); });
       const title = isTable ? null : $('.panel__heading__title', head) || (box.id === 'reply_box' ? head.firstElementChild : null);
       if (title) title.addEventListener('click', (e) => { if (!e.target.closest('a, button, input, select, label')) flip(); });
@@ -746,8 +723,6 @@
         if (open) slide(parts, false, () => { box.classList.add('is-collapsed'); delete fold.dataset.busy; });
         else { box.classList.remove('is-collapsed'); slide(parts, true, () => { delete fold.dataset.busy; }); }
       };
-      const warm = () => foldWarm(body);
-      head.addEventListener('pointerenter', warm); fold.addEventListener('focus', warm);
       fold.addEventListener('click', flip);
       titleEl.addEventListener('click', flip);
     }
@@ -803,7 +778,7 @@
     html .panel__heading > a.panel__heading__toggler.ptp-fold { display: inline-grid !important; }   /* Stays visible whatever a cached copy of the theme says */
     html .ptp-fold:hover, html a.ptp-fold:hover { background: rgba(255, 255, 255, .06) !important; color: ${C.text} !important; }
     html .ptp-fold:focus-visible { outline: 2px solid ${C.accent}; outline-offset: 1px; }
-    .ptp-fold svg { width: 15px; height: 15px; transition: transform .45s cubic-bezier(.25, .25, .5, 1); }
+    .ptp-fold svg { width: 15px; height: 15px; transition: transform .32s cubic-bezier(.2, .7, .2, 1); }
     .ptp-fold.is-closed svg { transform: rotate(-90deg); }
     html .ptp-fold::after { content: attr(data-tip); position: absolute; top: 50%; right: calc(100% + 8px); padding: 5px 9px; border: 1px solid ${C.border};
       border-radius: 6px; background: #161616; color: ${C.text}; font: 500 12px/1.2 var(--font, sans-serif); letter-spacing: 0; text-transform: none; white-space: nowrap;
