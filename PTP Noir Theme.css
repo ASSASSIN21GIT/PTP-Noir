@@ -1,4 +1,12 @@
-@import url("https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=optional");
+/* Inter comes from this repository (one small file, every weight) rather than through Google's stylesheet, which the page had to wait for. */
+@font-face {
+  font-family: "Inter";
+  font-style: normal;
+  font-weight: 100 900;
+  font-display: swap;
+  src: url("assets/inter-latin.woff2") format("woff2");
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
 
 /* ==========================================================================
    PassThatPopcorn — Noir · Version 1.0
@@ -70,6 +78,8 @@
 
   --shadow: none;
   --ease: 160ms ease;
+  --out: cubic-bezier(0.2, 0.7, 0.2, 1);      /* The everyday curve: hovers, menus, chips. The suite reads it too, so changing it here changes both */
+  --glide: cubic-bezier(0.32, 0.72, 0, 1);   /* Quick to start, long to settle: panels, dialogs, tabs */
   color-scheme: dark;
 
   /* — Icons (drawn as masks, so they take the text colour) — */
@@ -618,7 +628,9 @@ th.small { width: 1%; }
 .tabs__bar__item--active .tabs__bar__link { color: var(--text); border-bottom-color: var(--accent); }
 .tabs__bar__link--page-title-like { font-family: var(--font-display); font-size: 20px; padding: 6px 14px 10px; }
 .tabs__panel { display: none; }
-.tabs__panel--active { display: block; }
+.tabs__panel--active { display: block; animation: ptp-noir-rise 0.2s var(--glide); }
+@keyframes ptp-noir-rise { from { opacity: 0; transform: translateY(6px); } }
+:is(button, input[type="button"], input[type="submit"], input[type="reset"]):active:not(:disabled) { transform: scale(0.97); }
 
 /* Simple tabs used in panel headings ("Latest Torrents | Golden Popcorn …") */
 .simple-tabs__link { color: var(--faint) !important; font-weight: 600; }
@@ -674,7 +686,7 @@ input[type="reset"] {
   letter-spacing: 0.06em;
   line-height: 1;
   cursor: pointer;
-  transition: color var(--ease), border-color var(--ease);
+  transition: color var(--ease), border-color var(--ease), background-color var(--ease), transform 120ms cubic-bezier(0.2, 0.7, 0.2, 1);
   -webkit-appearance: none;
   appearance: none;
 }
@@ -1029,7 +1041,9 @@ body#upcoming #wrapper > .page__main-content { padding-left: var(--gutter) !impo
 
 /* ---- Modal / lightbox ------------------------------------------------- */
 #simplemodal-overlay, #simplemodal-overlay-pointer { background: rgba(0, 0, 0, 0.75); }
-#simplemodal-overlay { cursor: wait; }
+#simplemodal-overlay { cursor: wait; animation: ptp-noir-fade 0.2s ease; }
+#simplemodal-container { animation: ptp-noir-rise 0.2s var(--glide); }
+@keyframes ptp-noir-fade { from { opacity: 0; } }
 #simplemodal-overlay-pointer { cursor: pointer; }
 #simplemodal-container {
   padding: 16px;
@@ -1731,7 +1745,10 @@ body#user .sidebar .panel__body .list { padding-left: 0; list-style: none; }
   border-radius: var(--radius);
   box-shadow: none;
   filter: var(--poster-filter);
-  transition: filter 0.35s ease, transform var(--ease);
+  transition: filter 0.35s ease, transform 0.2s cubic-bezier(0.2, 0.7, 0.2, 1), box-shadow 0.2s cubic-bezier(0.2, 0.7, 0.2, 1);
+}
+@media (hover: hover) {
+  .last5-movies__link:hover { box-shadow: 0 8px 18px -8px rgba(0, 0, 0, 0.8); }   /* A soft shadow under the lift */
 }
 :is(.last5-movies__link, .cover-movie-list__movie__cover-link, .sidebar-cover-image, .box_albumart img):hover { filter: none; }
 .cover-movie-list .cover-movie-list__movie__cover-link { border-radius: 0; }   /* Square posters in the cover grid, so the opened card's corners match */
@@ -1984,4 +2001,11 @@ a:not(.ptp-btn):hover { color: var(--accent) !important; }
   .search-bar__list { display: flex; gap: 4px; }
   .search-bar__list > li { flex: 1 1 0; min-width: 0; }   /* Equal widths; focusing a field never squeezes its neighbours */
   .search-bar input.search-bar__search-field__input { height: 28px; padding-left: 8px; background-image: none; font-size: 12px; }
+}
+
+/* Touch screens: small controls get a finger-sized hit area */
+@media (pointer: coarse) {
+  a.ptp-lchip, .ptp-fold, .pagination a, .pagination strong, .linkbox a { min-height: 36px; }
+  .ptp-fold { min-width: 36px; }
+  .main-menu__link, .user-info-bar__link { min-height: 40px; }
 }
