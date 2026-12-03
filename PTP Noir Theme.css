@@ -77,7 +77,7 @@
   --logo-gradient: linear-gradient(90deg, var(--accent) 0%, #e6d3a6 42%, var(--text) 58%, var(--text) 100%);   /* Swept across on hover */
 
   --shadow: none;
-  --ease: 160ms ease;
+  --ease: 240ms ease;   /* Relaxed: the pace of every hover and colour change */
   --out: cubic-bezier(0.2, 0.7, 0.2, 1);      /* The everyday curve: hovers, menus, chips. The suite reads it too, so changing it here changes both */
   --glide: cubic-bezier(0.32, 0.72, 0, 1);   /* Quick to start, long to settle: panels, dialogs, tabs */
   color-scheme: dark;
@@ -628,7 +628,7 @@ th.small { width: 1%; }
 .tabs__bar__item--active .tabs__bar__link { color: var(--text); border-bottom-color: var(--accent); }
 .tabs__bar__link--page-title-like { font-family: var(--font-display); font-size: 20px; padding: 6px 14px 10px; }
 .tabs__panel { display: none; }
-.tabs__panel--active { display: block; animation: ptp-noir-rise 0.2s var(--glide); }
+.tabs__panel--active { display: block; animation: ptp-noir-rise 0.3s var(--glide); }
 @keyframes ptp-noir-rise { from { opacity: 0; transform: translateY(6px); } }
 :is(button, input[type="button"], input[type="submit"], input[type="reset"]):active:not(:disabled) { transform: scale(0.97); }
 
@@ -686,7 +686,7 @@ input[type="reset"] {
   letter-spacing: 0.06em;
   line-height: 1;
   cursor: pointer;
-  transition: color var(--ease), border-color var(--ease), background-color var(--ease), transform 120ms cubic-bezier(0.2, 0.7, 0.2, 1);
+  transition: color var(--ease), border-color var(--ease), background-color var(--ease), transform 180ms cubic-bezier(0.2, 0.7, 0.2, 1);
   -webkit-appearance: none;
   appearance: none;
 }
@@ -1041,8 +1041,8 @@ body#upcoming #wrapper > .page__main-content { padding-left: var(--gutter) !impo
 
 /* ---- Modal / lightbox ------------------------------------------------- */
 #simplemodal-overlay, #simplemodal-overlay-pointer { background: rgba(0, 0, 0, 0.75); }
-#simplemodal-overlay { cursor: wait; animation: ptp-noir-fade 0.2s ease; }
-#simplemodal-container { animation: ptp-noir-rise 0.2s var(--glide); }
+#simplemodal-overlay { cursor: wait; animation: ptp-noir-fade 0.3s ease; }
+#simplemodal-container { animation: ptp-noir-rise 0.3s var(--glide); }
 @keyframes ptp-noir-fade { from { opacity: 0; } }
 #simplemodal-overlay-pointer { cursor: pointer; }
 #simplemodal-container {
@@ -1745,7 +1745,7 @@ body#user .sidebar .panel__body .list { padding-left: 0; list-style: none; }
   border-radius: var(--radius);
   box-shadow: none;
   filter: var(--poster-filter);
-  transition: filter 0.35s ease, transform 0.2s cubic-bezier(0.2, 0.7, 0.2, 1), box-shadow 0.2s cubic-bezier(0.2, 0.7, 0.2, 1);
+  transition: filter 0.5s ease, transform 0.3s cubic-bezier(0.2, 0.7, 0.2, 1), box-shadow 0.3s cubic-bezier(0.2, 0.7, 0.2, 1);
 }
 @media (hover: hover) {
   .last5-movies__link:hover { box-shadow: 0 8px 18px -8px rgba(0, 0, 0, 0.8); }   /* A soft shadow under the lift */
@@ -2009,3 +2009,14 @@ a:not(.ptp-btn):hover { color: var(--accent) !important; }
   .ptp-fold { min-width: 36px; }
   .main-menu__link, .user-info-bar__link { min-height: 40px; }
 }
+
+/* ==========================================================================
+   A SHORT HOLD FOR THE SUITE
+   Tampermonkey often starts the suite a moment after the page has begun to draw, so PTP's own layout showed for a
+   frame before the suite rebuilt it. A stylesheet is always applied before the first frame, so the theme holds the
+   page back for four tenths of a second: long enough for the suite to start and take over the waiting itself
+   (it marks <html> "ptp-ready" when the page is finished). Without the suite nothing breaks: the page simply
+   appears when the four tenths are up.
+   ========================================================================== */
+html:not(.ptp-ready) :is(#header, #content, #footer, body > #wrapper > .page__main-content) { visibility: hidden; animation: ptp-noir-hold 0s linear 0.4s forwards; }
+@keyframes ptp-noir-hold { to { visibility: visible; } }
