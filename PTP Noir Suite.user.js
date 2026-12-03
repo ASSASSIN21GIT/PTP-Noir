@@ -554,77 +554,71 @@
   }
   // Slides elements open or shut. For a close, `done` runs once the slide ends (that is when the caller hides them);
   // for an open, call it after they are visible again.
+  //
+  // Nothing is laid out again while it moves. Changing a box's height made the browser lay out and repaint the whole page on
+  // every frame, and on a long box (the New Movie List, a news post) that stuttered. Instead the page is measured once, open
+  // and shut; then the box's bottom is clipped away and everything after it is shifted, which the graphics card does by
+  // itself. The real change of layout happens once, at the start of an open or the end of a close.
+  // How long a fold takes depends on how far the edge travels on screen: a third of a second for a small box, six tenths for a full window
+  const foldTime = (px) => Math.round(Math.min(620, Math.max(340, 300 + px / 1.8)));
+  const FOLD_EASE = 'cubic-bezier(.25, .25, .5, 1)';   // Moves at once, never rushes, settles softly
   function slide(els, open, done) {
     // Only what is actually on screen slides: a twin in a hidden tab would never finish and would hold the others open
     els = [].concat(els).filter((el) => el && el.isConnected && el.getClientRects().length);
-    const set = (el, k, v) => el.style.setProperty(k, v, 'important');
-    const clear = (el) => ['height', 'opacity', 'overflow', 'padding-top', 'padding-bottom', 'transition'].forEach((k) => el.style.removeProperty(k));
-    if (!els.length || calm()) { done?.(); return; }
-    const table = (el) => /^table-(row|row-group|header-group|footer-group)$/.test(getComputedStyle(el).display);
-    const groups = new Map();   // Table rows and sections can't change height, so their table's box slides instead
-    for (const el of els) if (table(el)) { const t = el.closest('table'); if (t) { if (!groups.has(t)) groups.set(t, []); groups.get(t).push(el); } }
-    const blocks = els.filter((el) => !table(el));
-    let left = blocks.length + groups.size;
-    if (!left) { done?.(); return; }
-    // Everything stays where its slide left it until the last one ends; then the caller hides (on close) and the styles go
-    const tidy = [];
-    const finish = () => {
-      if (--left) return;
-      if (!open) done?.();
-      tidy.forEach((f) => f());
+    if (!els.length || calm() || !els[0].animate) { done?.(); return; }
+    const isRow = (el) => /^table-(row|row-group|header-group|footer-group)$/.test(getComputedStyle(el).display);
+    const hosts = [...new Set(els.map((el) => (isRow(el) ? el.closest('table') : el.parentElement)).filter(Boolean))];   // The boxes that shrink
+    // Everything that may move when the boxes shrink: what follows them, at every level up to the page
+    const after = new Set();
+    for (const el of els) for (let n = el.nextElementSibling; n; n = n.nextElementSibling) if (!els.includes(n)) after.add(n);
+    for (const host of hosts) for (let p = host; p && p !== document.body && p !== document.documentElement; p = p.parentElement) for (let n = p.nextElementSibling; n; n = n.nextElementSibling) after.add(n);
+    const movers = [...after].filter((m) => !/^(SCRIPT|STYLE|LINK|TEMPLATE)$/.test(m.tagName) && !hosts.includes(m) && m.getClientRects().length).slice(0, 300);
+    // Measure once with the parts shown and once without. Nothing is painted in between
+    const top = (m) => m.getBoundingClientRect().top + scrollY;
+    const y0 = scrollY;
+    const shownTop = movers.map(top), shownBox = hosts.map((b) => b.getBoundingClientRect());
+    const keep = els.map((el) => [el.style.getPropertyValue('display'), el.style.getPropertyPriority('display')]);
+    els.forEach((el) => el.style.setProperty('display', 'none', 'important'));
+    const shutTop = movers.map(top), shutH = hosts.map((b) => b.getBoundingClientRect().height);
+    els.forEach((el, i) => (keep[i][0] ? el.style.setProperty('display', keep[i][0], keep[i][1]) : el.style.removeProperty('display')));
+    if (scrollY !== y0) scrollTo(scrollX, y0);
+    // Only the part you can see moves: on a box taller than the window the rest opens or goes at once, below the screen
+    let scale = 1, travel = 0, rest = 0;   // rest: the share of the way that happens unseen
+    const cuts = hosts.map((b, i) => {
+      const k = b.offsetHeight ? shownBox[i].height / b.offsetHeight || 1 : 1;   // Display scaling: screen pixels per page pixel
+      const d = (shownBox[i].height - shutH[i]) / k;
+      if (d < 1) return null;
+      const seen = Math.max(0, innerHeight - Math.max(shownBox[i].top + shutH[i], 0)) / k + 60;
+      const vis = Math.min(d, seen);
+      if (vis > travel) { travel = vis; rest = (d - vis) / d; scale = k; }
+      return { d, hid: d - vis };
+    });
+    if (!travel) { done?.(); return; }
+    const t = foldTime(travel);
+    const anims = [];
+    const run = (el, frames, opts) => { try { anims.push(el.animate(open ? frames : frames.slice().reverse(), { duration: t, easing: FOLD_EASE, fill: open ? 'none' : 'forwards', ...opts })); } catch (e) { /* Not animatable here: it simply jumps */ } };
+    hosts.forEach((b, i) => {
+      if (!cuts[i]) return;
+      const cs = getComputedStyle(b);
+      const round = cs.borderBottomLeftRadius !== '0px' ? ` round ${cs.borderTopLeftRadius} ${cs.borderTopRightRadius} ${cs.borderBottomRightRadius} ${cs.borderBottomLeftRadius}` : '';
+      run(b, [{ clipPath: `inset(0 0 ${cuts[i].d}px 0${round})` }, { clipPath: `inset(0 0 ${cuts[i].hid}px 0${round})` }]);
+    });
+    movers.forEach((m, i) => {
+      const dy = (shutTop[i] - shownTop[i]) / scale;
+      if (Math.abs(dy) >= 0.5) run(m, [{ translate: `0 ${dy}px` }, { translate: `0 ${dy * rest}px` }]);
+    });
+    // The contents stay readable the whole way, only a little dimmer at the closed end
+    els.forEach((el) => run(el, [{ opacity: 0.45 }, { opacity: 1 }], open ? { duration: t * 0.5, easing: 'ease-out' } : { easing: 'ease-out' }));
+    let ended = false;
+    const end = () => {
+      if (ended) return;
+      ended = true;
+      if (!open) done?.();   // The caller hides the parts; the page is where the slide left it
+      anims.forEach((a) => a.cancel());
       if (open) done?.();
     };
-    groups.forEach((rows, tbl) => tidy.push(slideTable(tbl, rows, open, finish)));
-    for (const el of blocks) {
-      const cs = getComputedStyle(el), pt = cs.paddingTop, pb = cs.paddingBottom;
-      const full = el.scrollHeight;
-      set(el, 'overflow', 'hidden');
-      if (open) { set(el, 'height', '0px'); set(el, 'padding-top', '0px'); set(el, 'padding-bottom', '0px'); set(el, 'opacity', '0'); }
-      else { set(el, 'height', `${el.offsetHeight}px`); }
-      el.offsetWidth;   // Start from here
-      set(el, 'transition', 'height .32s cubic-bezier(.2, .7, .2, 1), padding .32s cubic-bezier(.2, .7, .2, 1), opacity .24s ease');
-      if (open) { set(el, 'height', `${full}px`); set(el, 'padding-top', pt); set(el, 'padding-bottom', pb); set(el, 'opacity', '1'); }
-      else { set(el, 'height', '0px'); set(el, 'padding-top', '0px'); set(el, 'padding-bottom', '0px'); set(el, 'opacity', '0'); }
-      tidy.push(() => clear(el));
-      let ended = false;
-      const end = () => { if (ended) return; ended = true; finish(); };
-      el.addEventListener('transitionend', function te(e) { if (e.target === el && e.propertyName === 'height') { el.removeEventListener('transitionend', te); end(); } });
-      setTimeout(end, 420);   // In case the browser skips transitionend
-    }
-  }
-
-  // A table slides in place: its bottom is clipped away while a negative margin pulls what follows up.
-  // Nothing is moved in the page, so the chevron keeps its hover. Returns the clean-up, which slide() runs at the end.
-  function slideTable(tbl, rows, open, done) {
-    const props = ['clip-path', 'margin-bottom', 'transition'];
-    const keepTbl = props.map((k) => [tbl.style.getPropertyValue(k), tbl.style.getPropertyPriority(k)]);
-    const keep = rows.map((r) => [r.style.getPropertyValue('display'), r.style.getPropertyPriority('display')]);   // Tabs may hide a section inline; leave that alone
-    const full = tbl.offsetHeight;
-    rows.forEach((r) => r.style.setProperty('display', 'none', 'important'));
-    const shut = tbl.offsetHeight;
-    rows.forEach((r, i) => (keep[i][0] ? r.style.setProperty('display', keep[i][0], keep[i][1]) : r.style.removeProperty('display')));
-    const cs = getComputedStyle(tbl);
-    const mb = parseFloat(cs.marginBottom) || 0, d = Math.max(0, full - shut);
-    const round = cs.borderBottomLeftRadius !== '0px' ? ` round ${cs.borderTopLeftRadius} ${cs.borderTopRightRadius} ${cs.borderBottomRightRadius} ${cs.borderBottomLeftRadius}` : '';
-    const at = (cut) => {
-      tbl.style.setProperty('clip-path', `inset(0 0 ${cut}px 0${round})`, 'important');
-      tbl.style.setProperty('margin-bottom', `${mb - cut}px`, 'important');
-    };
-    const ease = 'cubic-bezier(.2, .7, .2, 1)';
-    at(open ? d : 0);
-    rows.forEach((r) => { r.style.setProperty('opacity', open ? '0' : '1', 'important'); r.style.setProperty('transition', 'opacity .24s ease', 'important'); });
-    tbl.offsetWidth;   // Start from here
-    tbl.style.setProperty('transition', `clip-path .32s ${ease}, margin-bottom .32s ${ease}`, 'important');
-    at(open ? 0 : d);
-    rows.forEach((r) => r.style.setProperty('opacity', open ? '1' : '0', 'important'));
-    let ended = false;
-    const end = () => { if (ended) return; ended = true; done(); };
-    tbl.addEventListener('transitionend', function te(e) { if (e.target === tbl && e.propertyName === 'margin-bottom') { tbl.removeEventListener('transitionend', te); end(); } });
-    setTimeout(end, d ? 420 : 0);
-    return () => {
-      props.forEach((k, i) => (keepTbl[i][0] ? tbl.style.setProperty(k, keepTbl[i][0], keepTbl[i][1]) : tbl.style.removeProperty(k)));
-      rows.forEach((r) => { r.style.removeProperty('opacity'); r.style.removeProperty('transition'); });
-    };
+    Promise.allSettled(anims.map((a) => a.finished)).then(end);
+    setTimeout(end, t + 200);   // In case an animation never reports back
   }
 
   // The site's own panel toggles ("Toggle"): same chevron, same slide; PTP still saves the state
@@ -778,7 +772,7 @@
     html .panel__heading > a.panel__heading__toggler.ptp-fold { display: inline-grid !important; }   /* Stays visible whatever a cached copy of the theme says */
     html .ptp-fold:hover, html a.ptp-fold:hover { background: rgba(255, 255, 255, .06) !important; color: ${C.text} !important; }
     html .ptp-fold:focus-visible { outline: 2px solid ${C.accent}; outline-offset: 1px; }
-    .ptp-fold svg { width: 15px; height: 15px; transition: transform .32s cubic-bezier(.2, .7, .2, 1); }
+    .ptp-fold svg { width: 15px; height: 15px; transition: transform .45s cubic-bezier(.25, .25, .5, 1); }
     .ptp-fold.is-closed svg { transform: rotate(-90deg); }
     html .ptp-fold::after { content: attr(data-tip); position: absolute; top: 50%; right: calc(100% + 8px); padding: 5px 9px; border: 1px solid ${C.border};
       border-radius: 6px; background: #161616; color: ${C.text}; font: 500 12px/1.2 var(--font, sans-serif); letter-spacing: 0; text-transform: none; white-space: nowrap;
