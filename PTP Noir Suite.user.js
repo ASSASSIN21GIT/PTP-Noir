@@ -145,10 +145,11 @@
     iconSet: 'noir',              // 'noir' (one matching line set, PTP's badges redrawn too) or 'classic' (the earlier icons and PTP's own badge pictures)
     wikiLayout: 'noir',           // Wiki and rules: 'noir' (sections, On This Page, topic cards) or 'off' (PTP's layout)
     wikiCurrent: 'raised',
-    wikiGroups: 'rows',           // Wiki home topic groups: 'rows' (group left, links in columns), 'grid' (even cards) or 'chips'        // How the current rules section is marked: 'brass', 'dot', 'soft', 'outline', 'rail', 'solid', 'tile', 'raised' or 'numbered'
+    wikiGroups: 'index',          // Wiki home topic groups: 'index' (topic list on the left), 'rows' (group left, links in columns), 'grid' (even cards) or 'chips'        // How the current rules section is marked: 'brass', 'dot', 'soft', 'outline', 'rail', 'solid', 'tile', 'raised' or 'numbered'
     randomPanel: 'dice',          // Random Movie mode: 'dice' (one small button in the bottom left) or 'ptp' (PTP's own bar)
     staffLayout: 'tiles',         // Staff page: 'tiles' (form beside a Who To Ask guide), 'cards', 'directory' or 'off' (PTP's tables)
     dnuOpen: true,                // Upload page: the Do Not Upload list starts open (false starts it folded)
+    pageTitles: 'band',           // Page titles: 'band' (a slim bar with the section icon, the title, a line and the buttons) or 'classic' (PTP's large title)
     displayScale: 'auto',         // Everything grows a step at a time on very wide screens ('off' keeps one size everywhere)
     uploadLayout: 'noir',         // Upload page: 'noir' (three columns, flag chips, switches) or 'off' (PTP's one long column)
     threadsFromStart: true,       // Thread links in forum search results open at the first post, not your last read one
@@ -251,7 +252,8 @@
     iconSet: [() => CONFIG.iconSet, (v) => { if (['noir', 'classic'].includes(v)) CONFIG.iconSet = v; }],
     threadsFromStart: [() => CONFIG.threadsFromStart, (v) => { CONFIG.threadsFromStart = v; }],
     wikiLayout: [() => CONFIG.wikiLayout, (v) => { if (['noir', 'off'].includes(v)) CONFIG.wikiLayout = v; }],
-    wikiGroups: [() => CONFIG.wikiGroups, (v) => { if (['rows', 'grid', 'chips'].includes(v)) CONFIG.wikiGroups = v; }],
+    wikiGroups: [() => CONFIG.wikiGroups, (v) => { if (['index', 'rows', 'grid', 'chips'].includes(v)) CONFIG.wikiGroups = v; }],
+    pageTitles: [() => CONFIG.pageTitles, (v) => { if (['band', 'classic'].includes(v)) CONFIG.pageTitles = v; }],
     wikiCurrent: [() => CONFIG.wikiCurrent, (v) => { if (['brass', 'dot', 'soft', 'outline', 'rail', 'solid', 'tile', 'raised', 'numbered'].includes(v)) CONFIG.wikiCurrent = v; }],
     randomPanel: [() => CONFIG.randomPanel, (v) => { if (['dice', 'ptp'].includes(v)) CONFIG.randomPanel = v; }],
     staffLayout: [() => CONFIG.staffLayout, (v) => { if (['tiles', 'cards', 'directory', 'off'].includes(v)) CONFIG.staffLayout = v; }],
@@ -2421,6 +2423,7 @@
             ['link', 'Poster Links Go To', '', seg('posterLinks', [['imdb', 'IMDb'], ['letterboxd', 'Letterboxd']]), 'upcoming'],
           ]),
           rows('Extras', '', [
+            ['tab', 'Page Titles', 'Band: a slim bar with the section icon, the page title, a line about the page and its buttons on the right. Classic keeps PTP\'s large title.', seg('pageTitles', [['band', 'Band'], ['classic', 'Classic']])],
             ['grid', 'Display Scaling', 'On very wide screens (2200 pixels and up) text, spacing and pictures all grow together, in steps, so nothing looks small on a big or high-resolution display.', seg('displayScale', [['auto', 'Auto'], ['off', 'Off']])],
             ['up', 'Scroll Buttons', 'Back to top and to bottom, on long pages.', toggle('backToTop')],
             ['up', 'Button Style', 'Pill: top over bottom. Pair: two round buttons. Smart: one button that flips.', seg('scrollButtons', [['pill', 'Pill'], ['pair', 'Pair'], ['smart', 'Smart']]), 'backToTop'],
@@ -2439,7 +2442,7 @@
           ]),
           rows('Wiki And Rules', '', [
             ['book', 'Layout', 'Noir: rules sections on the left, On This Page and the details on the right, the wiki home as topic cards. Off keeps PTP\'s layout.', seg('wikiLayout', [['noir', 'Noir'], ['off', 'Off']])],
-            ['grid', 'Wiki Home Groups', 'Rows: each group on the left with its links in columns. Grid: even cards. Chips: links as small buttons.', seg('wikiGroups', [['rows', 'Rows'], ['grid', 'Grid'], ['chips', 'Chips']]), 'wikiLayout'],
+            ['grid', 'Wiki Home Groups', 'Index: every topic listed on the left, its articles in columns on the right. Rows: each group on the left with its links in columns. Grid: even cards. Chips: links as small buttons.', seg('wikiGroups', [['index', 'Index'], ['rows', 'Rows'], ['grid', 'Grid'], ['chips', 'Chips']]), 'wikiLayout'],
             ['list', 'Current Section', 'How the section you\'re reading is marked in the rules list and On This Page.', list('wikiCurrent', [['raised', 'Raised'], ['brass', 'Brass Text'], ['dot', 'Dot'], ['soft', 'Soft Brass'], ['outline', 'Outline'], ['rail', 'Rail Line'], ['solid', 'Solid Brass'], ['tile', 'Icon Tile'], ['numbered', 'Numbered']]), 'wikiLayout'],
           ]),
           rows('Random Movie', 'While random mode is on, PTP shows its controls on every movie page.', [
@@ -3780,13 +3783,39 @@
           allLink ? h('a.ptp-btn.ptp-wkh__all', { href: allLink.getAttribute('href') }, 'List All Articles') : ''));
       const stepEls = steps.length ? h('div.ptp-wkh__q', {}, h('div.ptp-wk__lab', {}, 'So You Have A Question?'),
         h('div.ptp-wkh__steps', {}, steps.map((li, i) => h('div.ptp-wkh__step', {}, h('span.ptp-wkh__num', {}, String(i + 1)), h('div', {}, [...li.childNodes].map((n) => n.cloneNode(true))))))) : '';
-      const secEls = sections.filter((s) => s.groups.length).map((s) => h('section.ptp-wkh__sec', {},
+      const gl = ['index', 'grid', 'rows', 'chips'].includes(CONFIG.wikiGroups) ? CONFIG.wikiGroups : 'index';
+      const isIndex = gl === 'index';
+      const secs = sections.filter((s) => s.groups.length);
+      const count = (n) => (isIndex ? `${n} ${n === 1 ? 'Article' : 'Articles'}` : String(n));
+      const secEls = secs.map((s, si) => h('section.ptp-wkh__sec', {},
         h('div.ptp-wkh__sh', {}, h('h3', {}, tc(s.name)), h('span.ptp-wkh__ln')),
-        h('div.ptp-wkh__groups', {}, s.groups.map((g) => h('div.ptp-wkh__g', {},
-          h('div.ptp-wkh__gh', {}, h('span', { innerHTML: NSVG(iconFor(g.name)) }), h('b', {}, tc(g.name.replace(/\s*&\s*/g, ' & '))), h('small', {}, String(g.lines.length))),
+        h('div.ptp-wkh__groups', {}, s.groups.map((g, gi) => h('div.ptp-wkh__g', { id: `ptp-wkh-${si}-${gi}` },
+          h('div.ptp-wkh__gh', {}, h('span', { innerHTML: NSVG(iconFor(g.name)) }), h('b', {}, tc(g.name.replace(/\s*&\s*/g, ' & '))), h('small', {}, count(g.lines.length))),
           h('div.ptp-wkh__links', {}, g.lines.map((l) => h('div.ptp-wkh__l', {}, l.map((n) => n.cloneNode(true))))))))));
-      const gl = ['grid', 'rows', 'chips'].includes(CONFIG.wikiGroups) ? CONFIG.wikiGroups : 'rows';
-      const view = h(`div.ptp-wkh.ptp-wkh--${gl}`, {}, hero, stepEls, secEls);
+      // Index: every topic listed down the left, staying in view; the one being read is marked as you scroll
+      let rail = '';
+      if (isIndex) {
+        hero.querySelectorAll(':scope > h3, :scope > p').forEach((n) => n.remove());   // The search is the welcome
+        const short = (n) => tc(n.replace(/\s*&\s*/g, ' & ').replace(/\s+guides?\/information$/i, ''));
+        rail = h('nav.ptp-wk__nav.ptp-wkh__rail', { 'aria-label': 'Topics' }, secs.map((s, si) => [
+          h('div.ptp-wk__lab', {}, tc(s.name).replace(/\s+information$/i, '').replace(/^site and user account$/i, 'Site And Account')),
+          s.groups.map((g, gi) => h('a.ptp-wk__it', { href: `#ptp-wkh-${si}-${gi}`, title: tc(g.name) },
+            h('span.ptp-wk__ic', { innerHTML: NSVG(iconFor(g.name)) }), h('span.ptp-wkh__rn', {}, short(g.name)), h('small', {}, String(g.lines.length))))]));
+        const items = $$('a.ptp-wk__it', rail).map((a) => [a, () => document.getElementById(a.hash.slice(1))]);
+        for (const [a, target] of items) a.addEventListener('click', (e) => { const t = target(); if (!t) return; e.preventDefault(); t.scrollIntoView({ behavior: calm() ? 'auto' : 'smooth', block: 'start' }); });
+        let current = null, tick = 0;
+        const spy = () => {
+          let cur = items[0];
+          for (const it of items) { const t = it[1](); if (t && t.getBoundingClientRect().top < 160) cur = it; }
+          if (!cur || cur === current) return;
+          current = cur;
+          for (const it of items) { it[0].classList.toggle('is-on', it === cur); if (it === cur) it[0].setAttribute('aria-current', 'true'); else it[0].removeAttribute('aria-current'); }
+        };
+        addEventListener('scroll', () => { if (!tick) tick = requestAnimationFrame(() => { tick = 0; spy(); }); }, { passive: true });
+        afterBuild.push(spy);
+      }
+      const view = isIndex ? h('div.ptp-wkh.ptp-wkh--index', {}, rail, h('div.ptp-wkh__body', {}, hero, stepEls, secEls))
+        : h(`div.ptp-wkh.ptp-wkh--${gl}`, {}, hero, stepEls, secEls);
       [...body.childNodes].forEach((n) => { if (n.nodeType === 1) n.style.setProperty('display', 'none', 'important'); else n.textContent = ''; });
       body.append(view);
       body.closest('.panel')?.classList.add('ptp-wkh-panel');
@@ -3905,6 +3934,30 @@
         .ptp-wkh__gh > span { display: inline-flex; color: ${acc}; } .ptp-wkh__gh svg { width: 15px; height: 15px; }
         .ptp-wkh__gh b { font-size: 13.5px; color: var(--text, #ecebe6); } .ptp-wkh__gh small { margin-left: auto; color: var(--faint, #62615d); font-size: 12px; }
         .ptp-wkh__links { padding: 6px 0; }
+        /* Index: the topic list on the left, the articles on the right in even columns */
+        .ptp-wkh--index { display: grid; grid-template-columns: 240px minmax(0, 1fr); gap: 24px; align-items: start; }
+        .ptp-wkh__rail { padding-top: 2px; }
+        .ptp-wkh__rail .ptp-wk__lab { margin: 16px 10px 6px; } .ptp-wkh__rail .ptp-wk__lab:first-child { margin-top: 0; }
+        .ptp-wkh__rail .ptp-wk__it { min-height: 32px; padding: 5px 10px; }
+        .ptp-wkh__rail .ptp-wk__it:not(.is-on) .ptp-wk__ic { color: var(--faint, #62615d); }
+        .ptp-wkh__rn { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+        .ptp-wkh__rail small { margin-left: auto; padding-left: 8px; color: var(--faint, #62615d); font-size: 11.5px; font-variant-numeric: tabular-nums; }
+        .ptp-wkh__body { min-width: 0; }
+        .ptp-wkh--index .ptp-wkh__hero { margin: 0 0 10px; padding: 0; border: 0; border-radius: 0; background: none; }
+        .ptp-wkh--index .ptp-wkh__find input[type="text"] { height: 38px !important; font-size: 13.5px !important; padding-left: 34px !important; }
+        .ptp-wkh--index .ptp-wkh__find .ptp-wk__sic { left: 11px; } .ptp-wkh--index .ptp-wkh__find .ptp-wk__sic svg { width: 15px; height: 15px; }
+        .ptp-wkh--index .ptp-wkh__all { height: 38px; }
+        .ptp-wkh--index .ptp-wkh__q { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; padding: 9px 12px; border: 1px solid var(--hairline, rgba(255,255,255,.075)); border-radius: 8px; background: rgba(255,255,255,.012); }
+        .ptp-wkh--index .ptp-wkh__q .ptp-wk__lab { margin: 0 4px 0 0; }
+        .ptp-wkh--index .ptp-wkh__steps { display: flex; flex-wrap: wrap; gap: 6px 20px; margin: 0; }
+        .ptp-wkh--index .ptp-wkh__step { align-items: center; gap: 8px; padding: 0; border: 0; border-radius: 0; font-size: 12.5px; line-height: 1.45; }
+        .ptp-wkh--index .ptp-wkh__num { width: 20px; height: 20px; border-radius: 5px; font-size: 11px; }
+        .ptp-wkh--index .ptp-wkh__sh { margin: 24px 0 10px; }
+        .ptp-wkh--index .ptp-wkh__g { scroll-margin-top: 16px; }
+        .ptp-wkh--index .ptp-wkh__gh small { font-size: 11.5px; }
+        .ptp-wkh--index .ptp-wkh__links { columns: 3 260px; column-gap: 28px; padding: 10px 16px 12px; }
+        .ptp-wkh--index .ptp-wkh__l { break-inside: avoid; padding: 4px 0; }
+        @media (max-width: 900px) { .ptp-wkh--index { grid-template-columns: minmax(0, 1fr); } .ptp-wkh__rail { display: none; } }
         .ptp-wkh__l { padding: 5px 14px; color: var(--faint, #62615d); font-size: 12.5px; line-height: 1.45; }
         .ptp-wkh__l a { color: var(--muted, #9b9a95); } .ptp-wkh__l a:hover { color: var(--text, #ecebe6); }
         @media (max-width: 1300px) { .ptp-wk { grid-template-columns: 210px minmax(0, 1fr); } .ptp-wk.is-two { grid-template-columns: minmax(0, 1fr); } .ptp-wk__side { grid-column: 1 / -1; position: static; max-height: none; flex-direction: row; flex-wrap: wrap; } .ptp-wk__side > * { flex: 1 1 260px; } .ptp-wkh__steps { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
@@ -5196,6 +5249,55 @@
   });
 
   // Noir tooltips: every title="…" on the site shows in the Noir style instead of the browser's plain box
+  // Page titles: a slim band with the section's icon, the title, a line under it and the page's buttons on the right.
+  // Titles that are somebody's own words (a film, a person, a collection, a thread, a request) keep their own look
+  safe(function noirTitles() {
+    if (CONFIG.pageTitles === 'classic') return;
+    const thin = $('#content .thin') || $('#content');
+    const t = thin && $(':scope > h2.page__title', thin);
+    if (!t || t.closest('.ptp-ttl') || t.matches('.ptp-crumbs, .ptp-rates__title')) return;
+    const path = location.pathname, q = new URLSearchParams(location.search), act = q.get('action');
+    if ((/^\/(torrents|artist|collages)\.php$/.test(path) && q.has('id')) || (path === '/user.php' && q.has('id') && !act) || /^(viewthread|viewconv|view)$/.test(act || '')) return;
+    const LINES = {
+      '/collages.php': 'Lists of films gathered by theme, series, studio or award',
+      '/requests.php': 'Films members are asking for, and the bounty for filling each one',
+      '/forums.php': 'Talk about films, the site, encoding and everything in between',
+      '/top10.php': 'The most active films, torrents and people on PTP',
+      '/staff.php': 'Who looks after PTP, what each team handles, and how to reach them',
+    };
+    const line = (!act || act === 'search') ? LINES[path] : '';
+    // The icon of the header link that leads here: the exact page first, then the highlighted menu item, then any link to this page
+    const url = (a) => { try { return new URL(a.href, location.href); } catch (e) { return null; } };
+    const src = $$('#header a[href]').find((a) => { const u = url(a); return u && u.pathname === path && u.search === location.search && a.querySelector('svg'); });
+    const main = h('div.ptp-ttl__main'), acts = h('div.ptp-ttl__acts'), ico = h('span.ptp-ttl__ico', { hidden: true });
+    const band = h('div.ptp-ttl', {}, ico, main, acts);
+    // The header's icons are drawn by a later part of the suite, so the icon is copied once everything is built
+    afterBuild.push(function titleIcon() {
+      if (ico.firstChild) return;
+      const pick = src || $('#header .main-menu .ptp-cur a') || $$('#header a[href]').find((a) => a.querySelector('svg') && url(a)?.pathname === path);
+      const svg = pick && $('svg', pick);
+      if (svg) { ico.append(svg.cloneNode(true)); ico.hidden = false; }
+    });
+    t.before(band);
+    main.append(t);
+    for (let n = band.nextElementSibling; n && n.matches('.ptp-wk__meta, .linkbox');) { const next = n.nextElementSibling; (n.matches('.ptp-wk__meta') ? main : acts).append(n); n = next; }
+    if (line && !$('.ptp-wk__meta', main)) main.append(h('div.ptp-ttl__line', {}, line));
+    if (!acts.textContent.trim()) acts.remove();
+    document.head.append(h('style', { id: 'ptp-noir-titles' }, `
+      .ptp-ttl { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 14px; min-width: 0; margin: 0 0 16px; padding: 10px 12px;
+        border: 1px solid var(--hairline, rgba(255,255,255,.075)); border-radius: 8px; background: rgba(255,255,255,.018); }
+      .ptp-ttl__ico { display: grid; place-items: center; flex: none; width: 34px; height: 34px; border: 1px solid color-mix(in srgb, var(--accent, #c8a96a) 35%, transparent);
+        border-radius: 7px; background: color-mix(in srgb, var(--accent, #c8a96a) 6%, transparent); color: var(--accent, #c8a96a); }
+      .ptp-ttl__ico svg { width: 16px; height: 16px; } .ptp-ttl__ico[hidden] { display: none; }
+      .ptp-ttl__main { display: flex; flex-direction: column; gap: 1px; min-width: 0; }
+      html .ptp-ttl h2.page__title { margin: 0 !important; font-size: 17px !important; font-weight: 600; line-height: 1.25; letter-spacing: 0; text-align: left; }
+      html .ptp-ttl :is(.ptp-ttl__line, .ptp-wk__meta) { margin: 0 !important; color: var(--faint, #62615d); font-size: 12px; line-height: 1.4; }
+      .ptp-ttl__acts { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-left: auto; }
+      html .ptp-ttl .linkbox { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin: 0 !important; padding: 0 !important; text-align: left; }
+      @media (max-width: 700px) { .ptp-ttl__acts { flex-basis: 100%; margin-left: 0; } }
+    `));
+  });
+
   safe(function noirTips() {
     const tip = h('div', { id: 'ptp-tip', role: 'tooltip' });
     document.body.append(tip);
