@@ -582,16 +582,22 @@
       const cs = getComputedStyle(el), pt = cs.paddingTop, pb = cs.paddingBottom;
       const full = el.scrollHeight;
       set(el, 'overflow', 'hidden');
+      // Only the part you can see moves. A box much taller than the window (the New Movie List, a long news post) used to
+      // spend most of its slide below the screen: opening, the visible part filled at once; closing, an empty box sat there
+      // until the hidden part had gone. Now the part below the window opens or goes at once, unseen, and the slide covers
+      // only what is on screen
       const from = el.offsetHeight;
-      if (open) { set(el, 'height', '0px'); set(el, 'padding-top', '0px'); set(el, 'padding-bottom', '0px'); set(el, 'opacity', '0'); }
-      else { set(el, 'height', `${from}px`); }
+      const seen = Math.max(0, innerHeight - Math.max(el.getBoundingClientRect().top, 0)) + 60;
+      const to = open ? Math.min(full, seen) : 0, start = open ? 0 : Math.min(from, seen);
+      if (open) { set(el, 'height', '0px'); set(el, 'padding-top', '0px'); set(el, 'padding-bottom', '0px'); set(el, 'opacity', '.2'); }
+      else { set(el, 'height', `${start}px`); }
       el.offsetWidth;   // Start from here
-      // Speeds up, then settles, evenly. A tall box takes a little longer than a short one, so neither rushes nor crawls,
-      // and the contents fade over the same stretch, so no empty gap is left behind while the box finishes closing
-      const t = foldTime(open ? full : from);
-      const fade = open ? `opacity ${(t * 0.7).toFixed(2)}s ease ${(t * 0.2).toFixed(2)}s` : `opacity ${(t * 0.6).toFixed(2)}s ease`;
+      // Speeds up, then settles, evenly. The contents stay in view while the box moves: they come up quickly as it opens, and
+      // only let go towards the end as it closes, so there is never an empty box on screen
+      const t = foldTime(open ? to : start);
+      const fade = open ? `opacity ${(t * 0.6).toFixed(2)}s ease-out` : `opacity ${t}s cubic-bezier(.7, 0, 1, 1)`;
       set(el, 'transition', `height ${t}s ${FOLD_EASE}, padding ${t}s ${FOLD_EASE}, ${fade}`);
-      if (open) { set(el, 'height', `${full}px`); set(el, 'padding-top', pt); set(el, 'padding-bottom', pb); set(el, 'opacity', '1'); }
+      if (open) { set(el, 'height', `${to}px`); set(el, 'padding-top', pt); set(el, 'padding-bottom', pb); set(el, 'opacity', '1'); }
       else { set(el, 'height', '0px'); set(el, 'padding-top', '0px'); set(el, 'padding-bottom', '0px'); set(el, 'opacity', '0'); }
       tidy.push(() => clear(el));
       let ended = false;
