@@ -149,6 +149,7 @@
     randomPanel: 'dice',          // Random Movie mode: 'dice' (one small button in the bottom left) or 'ptp' (PTP's own bar)
     staffLayout: 'tiles',         // Staff page: 'tiles' (form beside a Who To Ask guide), 'cards', 'directory' or 'off' (PTP's tables)
     dnuOpen: true,                // Upload page: the Do Not Upload list starts open (false starts it folded)
+    uploadLayout: 'noir',         // Upload page: 'noir' (three columns, flag chips, switches) or 'off' (PTP's one long column)
     threadsFromStart: true,       // Thread links in forum search results open at the first post, not your last read one
     backToTop: true,              // Scroll buttons that appear on long pages
     scrollButtons: 'pill',        // 'pill' (top over bottom), 'pair' (two round buttons) or 'smart' (one button that flips)
@@ -254,6 +255,7 @@
     randomPanel: [() => CONFIG.randomPanel, (v) => { if (['dice', 'ptp'].includes(v)) CONFIG.randomPanel = v; }],
     staffLayout: [() => CONFIG.staffLayout, (v) => { if (['tiles', 'cards', 'directory', 'off'].includes(v)) CONFIG.staffLayout = v; }],
     dnuOpen: [() => CONFIG.dnuOpen, (v) => { CONFIG.dnuOpen = v; }],
+    uploadLayout: [() => CONFIG.uploadLayout, (v) => { if (['noir', 'off'].includes(v)) CONFIG.uploadLayout = v; }],
     backToTop: [() => CONFIG.backToTop, (v) => { CONFIG.backToTop = v; }],
     scrollButtons: [() => CONFIG.scrollButtons, (v) => { CONFIG.scrollButtons = v; }],
     favicon: [() => CONFIG.favicon, (v) => { CONFIG.favicon = v; }],
@@ -324,7 +326,13 @@
     out.push(`html.ptp-boot :is(${cloak.join(', ')}) { visibility: hidden !important; }`);
     // While the page loads, nothing animates: otherwise buttons and fields fade from the plain look into Noir's on every page
     out.push('html.ptp-still *, html.ptp-still *::before, html.ptp-still *::after { transition: none !important; }');
-    setTimeout(() => root.classList.remove('ptp-boot', 'ptp-still'), 1500);   // Never leave anything hidden for long if something goes wrong
+    // Never leave anything hidden for long if something goes wrong. Counted from when the page's HTML has arrived: on a slow
+    // connection that can take seconds, and a count from here would run out before the page is even built (the old layout
+    // then showed for a moment). A hard stop covers a page that never finishes loading
+    const reveal = () => { if (root.matches('.ptp-boot, .ptp-still')) root.classList.remove('ptp-boot', 'ptp-still'); };
+    const arm = () => setTimeout(reveal, 1500);
+    if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', arm, { once: true }); else arm();
+    setTimeout(reveal, 10000);   // Never leave anything hidden for long if something goes wrong
     // The Noir tab icon goes in before PTP's own, so the tab doesn't show PTP's icon first
     if (CONFIG.favicon && !document.getElementById('ptp-noir-favicon')) {
       const fav = document.createElement('link');
@@ -373,6 +381,10 @@
   }
 
   // Everything below needs the page, so it waits for the document to be read (still before most first paints)
+  // Steps that measure the page (sizes, positions) wait here and run together once everything is built. Measuring in the
+  // middle makes the browser lay the whole page out again each time, which is slow on long pages like Browse
+  const afterBuild = [];
+
   function main() {
   /* ==========================================================================
      Utilities
@@ -686,14 +698,21 @@
 
   const chip = (text, props = {}) => h(props.href ? 'a.ptp-chip.ptp-chip--link' : 'span.ptp-chip', { target: props.href ? '_blank' : null, rel: props.href ? 'noopener' : null, ...props }, text);
 
-  function sanitize(html) {
-    const t = h('div');
-    t.innerHTML = html || '';
-    $$('script,style,iframe,object,embed,link,meta', t).forEach((n) => n.remove());
-    $$('*', t).forEach((el) => [...el.attributes].forEach((a) => {
-      if (/^on/i.test(a.name) || (a.name === 'href' && /^\s*javascript:/i.test(a.value))) el.removeAttribute(a.name);
-    }));
-    return t.innerHTML;
+  // Text from outside PTP (IMDb's parents guide) may only bring plain formatting with it: a short list of harmless tags, and web
+  // links. The browser's own sanitizer does this where it exists. Otherwise the text is parsed in a separate, inert document,
+  // where nothing loads or runs, trimmed to the same list there, and only then moved into the page
+  const SAFE_TAGS = ['a', 'b', 'i', 'em', 'strong', 'u', 's', 'br', 'p', 'ul', 'ol', 'li', 'span'];
+  const UNWRAP_TAGS = ['div', 'section', 'article', 'blockquote', 'font', 'small', 'big', 'sub', 'sup', 'code', 'pre', 'center', 'h1', 'h2', 'h3', 'h4', 'h5', 'h6'];   // Their text stays, the tag goes
+  function setSafeHTML(el, html) {
+    if (typeof el.setHTML === 'function') {
+      try { el.setHTML(html || '', { sanitizer: { elements: SAFE_TAGS, replaceWithChildrenElements: UNWRAP_TAGS, attributes: ['href'] } }); return; } catch (e) { /* An older draft of the API: use the fallback */ }
+    }
+    const doc = new DOMParser().parseFromString(`<body>${html || ''}`, 'text/html');
+    for (const n of $$('*', doc.body).reverse()) {   // Children before their parents
+      if (!SAFE_TAGS.includes(n.localName)) { if (/^(script|style|iframe|object|embed|template|noscript|svg|math|form|link|meta|base)$/.test(n.localName)) n.remove(); else n.replaceWith(...n.childNodes); continue; }
+      for (const a of [...n.attributes]) if (!(a.name === 'href' && n.localName === 'a' && /^https?:\/\//i.test(a.value.trim()))) n.removeAttribute(a.name);
+    }
+    el.replaceChildren(...doc.body.childNodes);
   }
 
   /* ==========================================================================
@@ -723,6 +742,7 @@
       display: inline-grid !important; place-items: center; width: 26px; height: 26px; margin: 0 !important; padding: 0 !important;
       border: 0 !important; border-radius: var(--radius, 6px) !important; background: transparent !important; box-shadow: none !important;
       color: ${C.faint} !important; font-size: 0 !important; line-height: 0; letter-spacing: 0 !important; text-decoration: none !important; cursor: pointer; transition: background-color .15s, color .15s; }
+    html .panel__heading > a.panel__heading__toggler.ptp-fold { display: inline-grid !important; }   /* Stays visible whatever a cached copy of the theme says */
     html .ptp-fold:hover, html a.ptp-fold:hover { background: rgba(255, 255, 255, .06) !important; color: ${C.text} !important; }
     html .ptp-fold:focus-visible { outline: 2px solid ${C.accent}; outline-offset: 1px; }
     .ptp-fold svg { width: 15px; height: 15px; transition: transform .32s cubic-bezier(.2, .7, .2, 1); }
@@ -759,6 +779,7 @@
     .page__title.ptp-crumbs > a:not(.ptp-lchip):hover { color: ${C.accent}; }
     .ptp-crumbs__sep { font-size: 16px; font-weight: 400; color: ${C.faint || '#62615d'}; }
     .ptp-crumbs__cur { color: ${C.text || '#ecebe6'}; }
+    .ptp-crumbs__cur a { color: inherit; } .ptp-crumbs__cur a:hover { color: ${C.accent}; }
     .page__title.ptp-crumbs--bottom { align-items: center; margin: 16px 0 0; padding: 10px 14px; border: 1px solid rgba(255,255,255,.075); border-radius: 8px; background: rgba(255,255,255,.015); font-size: 14px; font-weight: 600; }
     .page__title.ptp-crumbs--bottom > a:not(.ptp-lchip), .ptp-crumbs--bottom .ptp-crumbs__sep { font-size: 13px; }
     .page__title.ptp-crumbs--bottom > .ptp-crumbs__back { margin: 0 6px 0 0; }
@@ -796,7 +817,8 @@
     #ptp-upcoming .ptp-up-tab { color: ${C.faint} !important; text-decoration: none !important; white-space: nowrap; }
     #ptp-upcoming .ptp-up-tab:hover { color: ${C.text} !important; }
     #ptp-upcoming .ptp-up-tab.is-active { color: ${C.text} !important; }
-    #ptp-upcoming .ptp-up-tabsep { margin: 0 10px; color: ${C.strong}; }
+    .ptp-up-tabsep { margin: 0 10px; color: ${C.strong}; font-weight: 400; }
+    .ptp-ftag { display: inline-flex; align-items: center; height: 18px; margin: 0 6px; padding: 0 6px; border: 1px solid color-mix(in srgb, ${C.accent} 40%, transparent); border-radius: 4px; color: ${C.accent}; font-size: 10.5px; font-weight: 600; letter-spacing: .08em; text-transform: uppercase; vertical-align: middle; }
     #ptp-upcoming.is-hidden > .panel__body { display: none !important; }
     #ptp-upcoming > .panel__body { padding: 0 !important; }
     #ptp-upcoming .ptp-up-nav { display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; gap: 12px; padding: 10px 14px; border-bottom: 1px solid ${C.border}; }
@@ -1282,6 +1304,7 @@
   const cnMini = () => (CN_MINI_CACHE ||= CN_MINI_DATA());
   const CN_MINI_CSS = "#ptp-cn .cm-m{position:absolute;left:0;top:0;transform-origin:0 0;font:500 12px/1.3 var(--font,sans-serif);color:#ecebe6;background:#0c0c0c;overflow:hidden}\n#ptp-cn .cm-m .cm-r{display:flex;align-items:center;gap:12px;padding:0 14px;white-space:nowrap}\n#ptp-cn .cm-m .cm-lg{font:700 12px var(--font,sans-serif);letter-spacing:.2em}\n#ptp-cn .cm-m .cm-mu{color:#9b9a95}\n#ptp-cn .cm-m .cm-fa{color:#62615d}\n#ptp-cn .cm-m .cm-br{color:var(--accent)}\n#ptp-cn .cm-m .cm-b{font-weight:600}\n#ptp-cn .cm-m .cm-hb{border-bottom:1px solid #ffffff14}\n#ptp-cn .cm-m .cm-f{display:flex;align-items:center;gap:7px;height:28px;padding:0 9px;border:1px solid #333;border-radius:5px;background:#0a0a0a;color:#62615d;flex:none}\n#ptp-cn .cm-m .cm-f.cm-on{border-color:var(--accent);box-shadow:0 0 0 2px color-mix(in srgb,var(--accent) 12%,transparent)}\n#ptp-cn .cm-m .cm-sc{display:flex;align-items:center;gap:5px;color:#ecebe6;font-weight:600;padding-right:8px;border-right:1px solid #333;height:100%}\n#ptp-cn .cm-m .cm-kb{margin-left:auto;border:1px solid #333;border-radius:3px;padding:0 4px;font-size:9px;color:#62615d}\n#ptp-cn .cm-m .cm-menu{position:absolute;background:#121212;border:1px solid #ffffff1c;border-radius:6px;padding:4px;box-shadow:0 10px 24px rgba(0,0,0,.6)}\n#ptp-cn .cm-m .cm-mi{display:flex;align-items:center;gap:8px;height:24px;padding:0 8px;border-radius:4px;color:#9b9a95}\n#ptp-cn .cm-m .cm-mi.cm-on{background:color-mix(in srgb,var(--accent) 10%,transparent);color:#ecebe6}\n#ptp-cn .cm-m .cm-mi.cm-on svg:first-child{color:var(--accent)}\n#ptp-cn .cm-m .cm-tabs{display:flex;gap:2px;margin-left:auto}\n#ptp-cn .cm-m .cm-tabs span{padding:3px 7px;border-radius:4px;color:#9b9a95;font-size:11px}\n#ptp-cn .cm-m .cm-tabs span.cm-on{background:#262626;color:#ecebe6}\n#ptp-cn .cm-m .cm-chip{display:inline-flex;align-items:center;gap:4px;height:22px;padding:0 8px;border:1px solid #333;border-radius:5px;color:#9b9a95;font-size:11px;flex:none}\n#ptp-cn .cm-m .cm-chip.cm-on{border-color:color-mix(in srgb,var(--accent) 50%,transparent);background:color-mix(in srgb,var(--accent) 9%,transparent);color:var(--accent)}\n#ptp-cn .cm-m .cm-btn{display:inline-flex;align-items:center;justify-content:center;height:28px;padding:0 12px;border-radius:5px;background:var(--accent);color:#0a0a0a;font-weight:600;flex:none}\n#ptp-cn .cm-m .cm-gb{display:inline-flex;align-items:center;gap:5px;height:24px;padding:0 9px;border:1px solid #333;border-radius:5px;font-size:11px;color:#ecebe6;flex:none}\n#ptp-cn .cm-m .cm-gb.cm-on{border-color:color-mix(in srgb,var(--accent) 50%,transparent);background:color-mix(in srgb,var(--accent) 9%,transparent);color:var(--accent)}\n#ptp-cn .cm-m .cm-n{display:inline-grid;place-items:center;min-width:14px;height:14px;border-radius:7px;background:var(--accent);color:#0a0a0a;font-size:9px;font-weight:700;padding:0 3px}\n#ptp-cn .cm-m .cm-lb{font:600 8.5px var(--font,sans-serif);letter-spacing:.12em;text-transform:uppercase;color:#62615d}\n#ptp-cn .cm-m .cm-sel{display:flex;align-items:center;justify-content:space-between;height:24px;padding:0 8px;border:1px solid #333;border-radius:5px;color:#ecebe6;font-size:11px;background:#0a0a0a}\n#ptp-cn .cm-m .cm-inp{display:flex;align-items:center;height:24px;padding:0 8px;border:1px solid #333;border-radius:5px;color:#62615d;font-size:11px;background:#0a0a0a}\n#ptp-cn .cm-m .cm-pair{display:flex;height:24px;border:1px solid #333;border-radius:5px;overflow:hidden;font-size:11px}\n#ptp-cn .cm-m .cm-pair span{display:flex;align-items:center;padding:0 7px;color:#62615d}\n#ptp-cn .cm-m .cm-pair span:first-child{background:#ffffff08;color:#9b9a95;font-weight:600;border-right:1px solid #333}\n#ptp-cn .cm-m .cm-ul{border-bottom:1px solid #444;color:#62615d;padding:3px 0;font-size:11px}\n#ptp-cn .cm-m .cm-tok{display:inline-flex;align-items:center;gap:4px;height:22px;padding:0 4px 0 8px;border:1px solid #333;border-radius:5px;background:#181818;font-size:11px;color:#9b9a95}\n#ptp-cn .cm-m .cm-tok b{color:#ecebe6}\n#ptp-cn .cm-m .cm-cb{display:inline-flex;align-items:center;gap:3px;font-size:10.5px;color:#ecebe6}\n#ptp-cn .cm-m .cm-cb i{width:9px;height:9px;border-radius:2px;background:var(--accent);display:inline-block}\n#ptp-cn .cm-w{position:absolute;background:#262626;border-radius:3px}\n#ptp-cn .cm-wl{position:absolute;height:5px;background:#2e2e2e;border-radius:3px}\n#ptp-cn .cm-wa{background:var(--accent)!important}\n#ptp-cn .cm-wf{position:absolute;border:1px solid #3a3a3a;border-radius:4px;background:#111}";
   const CN_ICON = {"brush": "<path d=\"M18.5 3.5l2 2-9 9-3-1-1-3z\"/><path d=\"M8 14c-2 0-3.5 1.5-3.5 3.5 0 1-.5 2-1.5 2.5 3.5 1 7-1 7-4\"/>", "search": "<circle cx=\"11\" cy=\"11\" r=\"6.5\"/><path d=\"M20 20l-4.2-4.2\"/>", "film": "<rect x=\"3.5\" y=\"5\" width=\"17\" height=\"14\" rx=\"2\"/><path d=\"M7.5 5v14M16.5 5v14M3.5 9.7h4M3.5 14.3h4M16.5 9.7h4M16.5 14.3h4\"/>", "list": "<path d=\"M8 6h12M8 12h12M8 18h12M4 6h.01M4 12h.01M4 18h.01\"/>", "home": "<path d=\"M4 11l8-6.5 8 6.5V20H4z\"/><path d=\"M10 20v-5h4v5\"/>", "spark": "<path d=\"M12 3v4M12 17v4M3 12h4M17 12h4M6 6l2.5 2.5M15.5 15.5L18 18M6 18l2.5-2.5M15.5 8.5L18 6\"/>", "users": "<circle cx=\"9\" cy=\"9\" r=\"3\"/><path d=\"M3.5 19.5c.6-3 2.8-4.7 5.5-4.7s4.9 1.7 5.5 4.7\"/><circle cx=\"16.5\" cy=\"8\" r=\"2.5\"/><path d=\"M16.5 13.3c2.2.1 3.7 1.6 4.2 4\"/>", "shield": "<path d=\"M12 3l7 3v6c0 4-3 7-7 9-4-2-7-5-7-9V6z\"/>", "award": "<circle cx=\"12\" cy=\"9\" r=\"5\"/><path d=\"M8.5 13l-1.5 8 5-3 5 3-1.5-8\"/>", "music": "<path d=\"M9 18V5l11-2v13\"/><circle cx=\"6.5\" cy=\"18\" r=\"2.5\"/><circle cx=\"17.5\" cy=\"16\" r=\"2.5\"/>", "tag": "<path d=\"M3.5 12.5V4.5h8l9 9-8 8z\"/><circle cx=\"8\" cy=\"9\" r=\"1.3\"/>", "grid": "<rect x=\"4\" y=\"4\" width=\"7\" height=\"7\" rx=\"1\"/><rect x=\"13\" y=\"4\" width=\"7\" height=\"7\" rx=\"1\"/><rect x=\"4\" y=\"13\" width=\"7\" height=\"7\" rx=\"1\"/><rect x=\"13\" y=\"13\" width=\"7\" height=\"7\" rx=\"1\"/>", "clock": "<circle cx=\"12\" cy=\"12\" r=\"8\"/><path d=\"M12 8v4l3 2\"/>", "star": "<path d=\"M12 4l2.4 5 5.6.8-4 3.9 1 5.5L12 16.6 7 19.2l1-5.5-4-3.9 5.6-.8z\"/>", "disc": "<circle cx=\"12\" cy=\"12\" r=\"8\"/><circle cx=\"12\" cy=\"12\" r=\"2.5\"/>", "size": "<path d=\"M4 20h16M7 16V9M12 16V5M17 16v-4\"/>", "fold": "<path d=\"M6 9l6 6 6-6\"/>", "cc": "<rect x=\"3.5\" y=\"6\" width=\"17\" height=\"12\" rx=\"2\"/><path d=\"M10 10.5a2 2 0 1 0 0 3M16 10.5a2 2 0 1 0 0 3\"/>", "x": "<path d=\"M7 7l10 10M17 7L7 17\"/>", "reset": "<path d=\"M4.5 12a7.5 7.5 0 1 0 2.2-5.3\"/><path d=\"M4.5 4.5v4h4\"/>", "up": "<path d=\"M6 14l6-6 6 6\"/>", "credit": "<path d=\"M5 4h14v16l-7-4-7 4z\"/>", "tab": "<rect x=\"3.5\" y=\"5\" width=\"17\" height=\"14\" rx=\"2\"/><path d=\"M3.5 9h17\"/>", "align": "<path d=\"M4 4v16M8 7h12M8 12h8M8 17h11\"/>", "cal": "<rect x=\"4\" y=\"5\" width=\"16\" height=\"15\" rx=\"2\"/><path d=\"M4 10h16M9 3v4M15 3v4\"/>", "globe": "<circle cx=\"12\" cy=\"12\" r=\"8\"/><path d=\"M4 12h16M12 4c2.5 2.5 2.5 13.5 0 16M12 4c-2.5 2.5-2.5 13.5 0 16\"/>", "link": "<path d=\"M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1\"/>", "Movies": "<rect x=\"3.5\" y=\"5\" width=\"17\" height=\"14\" rx=\"2\"/><path d=\"M7.5 5v14M16.5 5v14M3.5 9.7h4M3.5 14.3h4M16.5 9.7h4M16.5 14.3h4\"/>", "People": "<circle cx=\"12\" cy=\"8.5\" r=\"3.5\"/><path d=\"M5 20c.8-3.6 3.6-5.5 7-5.5s6.2 1.9 7 5.5\"/>", "Collections": "<rect x=\"7.5\" y=\"7.5\" width=\"12.5\" height=\"12.5\" rx=\"2\"/><path d=\"M4 16.5V6a2 2 0 0 1 2-2h10.5\"/>", "Requests": "<path d=\"M4 9.5v5h3l7.5 4.5v-14L7 9.5H4z\"/><path d=\"M18 9a4 4 0 0 1 0 6\"/>", "Forums": "<path d=\"M3.5 5h11v8H8l-4.5 3.5z\"/><path d=\"M14.5 9h6v8.5L17 15h-6v-2\"/>", "chev": "<path d=\"M6 9l6 6 6-6\"/>", "check": "<path d=\"M5 12.5l4.5 4.5L19 7.5\"/>", "tune": "<path d=\"M4 7h9M17 7h3M4 17h3M11 17h9\"/><circle cx=\"15\" cy=\"7\" r=\"2\"/><circle cx=\"9\" cy=\"17\" r=\"2\"/>"};
+  CN_ICON.book = NI('book-open');
   CN_ICON.pause = NI('pause');   // Freeze rows had no icon
   if (!CLASSIC_ICONS) for (const [k, n] of Object.entries({"brush": "brush", "search": "magnifier", "film": "film", "list": "list", "home": "house", "spark": "sparkle", "users": "people", "shield": "shield", "award": "medal", "music": "music", "tag": "tag", "grid": "grid", "clock": "clock", "star": "star", "disc": "disc", "size": "bars", "fold": "chevron-down", "cc": "captions", "x": "x", "reset": "rotate-ccw", "up": "arrow-up", "credit": "bookmark", "tab": "window", "align": "align", "cal": "calendar", "globe": "globe", "link": "link", "Movies": "film", "People": "person", "Collections": "stack", "Requests": "megaphone", "Forums": "chat-bubbles", "chev": "chevron-down", "check": "check", "tune": "sliders"})) CN_ICON[k] = NI(n);
   safe(function noirSearch() {
@@ -1360,7 +1383,7 @@
     const submitForm = (form, btn) => { if (form.requestSubmit) form.requestSubmit(btn && btn.form === form ? btn : undefined); else if (btn) btn.click(); else form.submit(); };
     const clearField = (e) => { if (!e) return; if (e.type === 'checkbox' || e.type === 'radio') e.checked = false; else if (e.tagName === 'SELECT') e.selectedIndex = 0; else e.value = ''; };
     const isActive = (e) => e && (e.type === 'checkbox' ? e.checked : e.tagName === 'SELECT' ? e.selectedIndex > 0 : !!e.value.trim());
-    const valueText = (e) => (e.tagName === 'SELECT' ? e.options[e.selectedIndex]?.text : e.value).trim();
+    const valueText = (e) => String((e.tagName === 'SELECT' ? e.options[e.selectedIndex]?.text : e.value) ?? '').trim();
 
     // Shared look: fields, chips, switches
     css.push(`
@@ -1385,7 +1408,7 @@
       .ptp-seg > :is(label, button) { display: grid !important; place-items: center; margin: 0 !important; padding: 0 12px !important; border: 0 !important; border-radius: 4px !important;
         background: transparent !important; color: var(--muted) !important; font: 500 13px/1 var(--font, inherit) !important; cursor: pointer; white-space: nowrap; box-shadow: none !important; height: auto !important; }
       .ptp-seg > :is(label:has(input:checked), button.is-on) { background: #232323 !important; color: var(--text) !important; }
-      .ptp-seg input { position: absolute; opacity: 0; pointer-events: none; width: 1px; height: 1px; }
+      .ptp-seg input { position: absolute; opacity: 0; pointer-events: none; width: 1px !important; height: 1px !important; min-width: 0 !important; max-width: 1px !important; max-height: 1px !important; margin: 0 !important; padding: 0 !important; }
       .ptp-chips { display: flex; flex-wrap: wrap; gap: 6px; margin: 0 !important; padding: 0 !important; border: 0 !important; list-style: none; }
       .ptp-chips > li { margin: 0 !important; padding: 0 !important; }
       html .ptp-chips :is(label, .ptp-chip-l) { display: inline-flex !important; align-items: center; gap: 6px; height: 30px; margin: 0 !important; padding: 0 12px !important;
@@ -1545,7 +1568,7 @@
         }
         if (mid.getBoundingClientRect().width < (MIN_SEARCH[mode] || 340)) root.classList.add('ptp-hdr-search-row');
       };
-      fitHeader();
+      afterBuild.push(fitHeader);
       onResize(fitHeader);
       document.fonts?.ready.then(fitHeader);
 
@@ -2216,7 +2239,7 @@
         .ptp-col__find { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 1fr) auto; gap: 8px; align-items: center; }
         .ptp-col__seg { display: inline-flex; height: 36px; padding: 3px; border: 1px solid var(--border-strong, #333); border-radius: var(--radius, 6px); background: var(--field, #0c0c0c); }
         .ptp-col__seg > label { display: inline-flex; align-items: center; padding: 0 12px !important; margin: 0 !important; border-radius: 4px; color: var(--muted); font-size: 13px; cursor: pointer; white-space: nowrap; }
-        .ptp-col__seg > label > input { position: absolute; opacity: 0; pointer-events: none; }
+        .ptp-col__seg > label > input { position: absolute; opacity: 0; pointer-events: none; width: 1px !important; height: 1px !important; min-width: 0 !important; max-width: 1px !important; max-height: 1px !important; margin: 0 !important; padding: 0 !important; }
         .ptp-col__seg > label:has(input:checked) { background: var(--raised, #1d1d1d); color: var(--text); }
         .ptp-col__seg > label:has(input:focus-visible) { outline: 2px solid ${brass}; outline-offset: 1px; }
         html .ptp-col .ptp-chips :is(label) { height: 28px; padding: 0 10px !important; font-size: 12.5px !important; }
@@ -2225,6 +2248,7 @@
         html .ptp-col .ptp-col__sort select[name="order"] { width: 230px !important; }
         html .ptp-col .ptp-col__sort select[name="way"] { width: 140px !important; }
         @media (max-width: 1100px) { .ptp-col__find { grid-template-columns: minmax(0, 1fr); } }
+        @media (max-width: 560px) { .ptp-col__sort { flex-wrap: wrap; white-space: normal; } html .ptp-col .ptp-col__sort select[name] { width: auto !important; flex: 1 1 130px; min-width: 0; } }
       `);
     }
 
@@ -2379,6 +2403,7 @@
             ['Forums', 'Open Threads At The Start', 'Forum search results open threads at the first post, not your last read one.', toggle('threadsFromStart')],
           ]),
           rows('Upload', '', [
+            ['up', 'Layout', 'Noir: three columns (the film, this release, the description), subtitles as flag chips, switches for the yes/no boxes. Off keeps PTP\'s one long column.', seg('uploadLayout', [['noir', 'Noir'], ['off', 'Off']])],
             ['shield', 'Do Not Upload List Starts Open', 'The list of releases PTP doesn\'t allow, at the top of the upload page. Off starts it folded.', toggle('dnuOpen')],
           ]),
           rows('Wiki And Rules', '', [
@@ -2502,7 +2527,7 @@
       .cn-card:hover, .cn-sw:hover { border-color: #4a4a4a; }
       .cn-card:has(input:checked), .cn-sw:has(input:checked) { border-color: color-mix(in srgb, var(--accent) 60%, transparent); box-shadow: 0 0 0 1px color-mix(in srgb, var(--accent) 25%, transparent); }
       .cn-card:has(input:focus-visible), .cn-sw:has(input:focus-visible) { outline: 2px solid var(--accent); outline-offset: 2px; }
-      .cn-card input, .cn-sw input, .cn-seg input { position: absolute; opacity: 0; pointer-events: none; }
+      .cn-card input, .cn-sw input, .cn-seg input { position: absolute; opacity: 0; pointer-events: none; width: 1px !important; height: 1px !important; min-width: 0 !important; max-width: 1px !important; max-height: 1px !important; margin: 0 !important; padding: 0 !important; }
       .cn-thumb { position: relative; height: 96px; overflow: hidden; background: #0b0b0b; border-bottom: 1px solid var(--hairline, #222); }
       .cn-thumb .cm-m { position: absolute; left: 0; top: 0; transform-origin: 0 0; }
       .cn-thumb[data-wire="1"] .cm-m { background: transparent; }
@@ -2631,7 +2656,7 @@
     const glyph = (d) => (CLASSIC_ICONS
       ? `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="${d === 'up' ? 'M6 14l6-6 6 6' : 'M6 10l6 6 6-6'}"/></svg>`
       : NSVG(d === 'up' ? 'arrow-up' : 'arrow-down'));
-    const go = (d) => window.scrollTo({ top: d === 'up' ? 0 : document.documentElement.scrollHeight, behavior: 'smooth' });
+    const go = (d) => window.scrollTo({ top: d === 'up' ? 0 : document.documentElement.scrollHeight, behavior: calm() ? 'auto' : 'smooth' });
     const btn = (d) => {
       const b = h('button', { type: 'button', title: d === 'up' ? 'Back To Top' : 'Go To Bottom', 'aria-label': d === 'up' ? 'Back To Top' : 'Go To Bottom' });
       b.dataset.dir = d; b.innerHTML = glyph(d);
@@ -2644,10 +2669,20 @@
     else if (kind === 'pair') wrap.append(down, up);
     else wrap.append(up);
     document.body.append(wrap);
-    const onScroll = () => {
+    // The buttons only show while you're scrolling, and fade out a moment after you stop (they stay while the pointer is on them).
+    // The scroll the browser does on its own when a page opens (back to where you were) doesn't count
+    let idle = 0, armed = false, over = false;
+    setTimeout(() => { armed = true; }, 800);
+    const hideSoon = () => { clearTimeout(idle); idle = setTimeout(() => { if (!over && !wrap.contains(document.activeElement)) wrap.classList.remove('is-shown'); }, 1600); };
+    wrap.addEventListener('pointerenter', () => { over = true; clearTimeout(idle); });
+    wrap.addEventListener('pointerleave', () => { over = false; hideSoon(); });
+    wrap.addEventListener('focusout', hideSoon);
+    const onScroll = (e) => {
       const max = document.documentElement.scrollHeight - window.innerHeight;
       const y = window.scrollY, nearTop = y < 300, nearEnd = max - y < 300;
-      wrap.classList.toggle('is-shown', max > window.innerHeight * 0.8);
+      const long = max > window.innerHeight * 0.8;
+      if (!long) wrap.classList.remove('is-shown');
+      else if (e?.type === 'scroll' && armed) { wrap.classList.add('is-shown'); hideSoon(); }
       if (kind === 'smart') {
         const d = y < max / 2 ? 'down' : 'up';
         if (up.dataset.dir !== d) { up.dataset.dir = d; up.innerHTML = glyph(d); up.title = up.ariaLabel = d === 'up' ? 'Back To Top' : 'Go To Bottom'; }
@@ -2659,7 +2694,7 @@
     };
     window.addEventListener('scroll', onScroll, { passive: true });
     window.addEventListener('resize', onScroll, { passive: true });
-    onScroll();
+    afterBuild.push(onScroll);
   }
 
   // Breadcrumb titles ("Forums > Film Club > Thread"): one line, earlier steps smaller and muted, "/" between them.
@@ -2676,6 +2711,17 @@
         const frag = [];
         parts.forEach((p, i) => { if (i) frag.push(h('span.ptp-crumbs__sep', { 'aria-hidden': 'true' }, '/')); if (p.trim()) frag.push(h('span.ptp-crumbs__cur', {}, p.trim())); });
         n.replaceWith(...frag);
+      }
+      // Whatever follows the last separator is the current page. On a request that is a title link, "(2026) by" and a director
+      // link; left loose, each piece took a different size
+      const seps = $$(':scope > .ptp-crumbs__sep', t);
+      const tail = [];
+      for (let n = seps[seps.length - 1]?.nextSibling; n; n = n.nextSibling) tail.push(n);
+      if (tail.length > 1 && tail.some((n) => n.nodeType === 3 && n.textContent.trim())) {
+        const cur = h('span.ptp-crumbs__cur');
+        tail[0].before(cur);
+        for (const n of tail) { if (n.nodeType === 1 && n.matches('.ptp-crumbs__cur')) cur.append(...n.childNodes); else cur.append(n); }
+        cur.normalize();
       }
       t.classList.add('ptp-crumbs');
       const thin = t.parentElement;
@@ -2901,11 +2947,345 @@
       details.ptp-dnu > div > p { margin: 0 0 12px; color: var(--muted, #9b9a95); }
       .ptp-dnu__sub { color: var(--faint, #62615d); font-size: 12.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
       .ptp-dnu__list { columns: 2 520px; column-gap: 28px; }
+      @media (max-width: 560px) { .ptp-dnu__row { grid-template-columns: minmax(0, 1fr); gap: 2px; } }
       .ptp-dnu__row { break-inside: avoid; display: grid; grid-template-columns: minmax(140px, 220px) minmax(0, 1fr); gap: 14px; padding: 8px 0; border-top: 1px solid var(--hairline, rgba(255,255,255,.075)); font-size: 13px; line-height: 1.5; }
       .ptp-dnu__name { font-weight: 600; color: var(--text, #ecebe6); }
       .ptp-dnu__note { color: var(--muted, #9b9a95); overflow-wrap: anywhere; }
       .ptp-dnu__note a { color: var(--accent, #c8a96a); }
       details.ptp-dnu table { width: 100%; }
+    `));
+  });
+
+  // Upload page: PTP's one long column becomes three (the film, this release, the description), so the form fits in about one
+  // screen on a wide window. Nothing is rebuilt: PTP's own rows and fields are moved and restyled, so its scripts, checks and
+  // Auto-Fill keep working. Subtitles become flag chips, the yes/no boxes become switches, the file field a drop zone
+  safe(function noirUpload() {
+    if (location.pathname !== '/upload.php' || CONFIG.uploadLayout === 'off') return;
+    const form = $('form#upload_table');
+    if (!form || form.classList.contains('ptp-upl')) return;
+    const rowOf = (sel) => { let r = $(sel, form); while (r && r.parentElement !== form) r = r.parentElement; return r || null; };
+    const nice = (s) => s.replace(/:\s*$/, '').trim().replace(/(^|[\s(/-])(\p{Ll})/gu, (m, a, b) => a + b.toUpperCase());
+    const original = $$(':scope > .grid', form);
+    if (!original.length) return;
+    const used = new Set();
+    const anchor = document.createComment('ptp-upl');
+    original[0].before(anchor);
+    // This is the form a torrent is uploaded through: if anything below goes wrong, every row goes back where PTP put it
+    const editionBox = $('#remaster_true', form), editionHome = editionBox?.parentElement;
+    const undo = () => {
+      anchor.before(...original); anchor.remove();
+      if (editionBox && editionHome) editionHome.append(editionBox);
+      $$('.ptp-upl__sw, .ptp-upl__dropi, .ptp-upl__dropt', form).forEach((n) => n.remove());
+      $$('.ptp-upl__old', form).forEach((n) => n.replaceWith(...n.childNodes));
+      $('.ptp-upl__grid', form)?.remove(); form.classList.remove('ptp-upl');
+    };
+    try {
+    // A row becomes a field: its label above its control
+    const field = (sel, key) => {
+      const r = rowOf(sel);
+      if (!r || used.has(r)) return null;
+      used.add(r);
+      r.classList.add('ptp-upl__f', 'ptp-upl__f--' + key);
+      const lab = $('.form__label', r);
+      if (lab && !lab.children.length) lab.textContent = nice(lab.textContent);
+      return r;
+    };
+    // PTP's sentence after a field is folded into the field's tooltip: the label already says what it is
+    const foldHint = (r, target, placeholder) => {
+      const cell = r && r.lastElementChild;
+      if (!cell || !target) return;
+      const loose = [...cell.childNodes].filter((n) => n.nodeType === 3 && n.textContent.trim());
+      if (!loose.length) return;
+      const text = loose.map((n) => n.textContent).join(' ').replace(/\s+/g, ' ').trim();
+      const keep = h('span.ptp-upl__old'); loose[0].before(keep); keep.append(...loose);
+      if (!target.title) target.title = text;
+      if (placeholder && 'placeholder' in target && !target.placeholder) target.placeholder = placeholder;
+    };
+    const group = (cls, ...rows) => { const kids = rows.filter(Boolean); return kids.length ? h('div.ptp-upl__row.ptp-upl__row--' + cls, {}, kids) : null; };
+    const card = (key, icon, title, ...kids) => h('section.ptp-upl__card.ptp-upl__card--' + key, {}, h('div.ptp-upl__h', {}, h('span', { innerHTML: NSVG(icon) }), title), kids.flat().filter(Boolean));
+
+    /* ---- The film ---- */
+    const file = field('#file', 'file');
+    if (file) {
+      const input = $('#file', file), cell = input.parentElement;
+      const name = h('b', {}, 'Choose A Torrent File'), sub = h('small', {}, 'Or Drop It Here');
+      cell.prepend(h('span.ptp-upl__dropi', { innerHTML: NSVG('tray-up') }), h('span.ptp-upl__dropt', {}, name, sub));
+      const show = () => { const f = input.files && input.files[0]; file.classList.toggle('is-set', !!f); name.textContent = f ? f.name : 'Choose A Torrent File'; sub.textContent = f ? 'Click Or Drop To Change It' : 'Or Drop It Here'; };
+      input.addEventListener('change', show);
+      for (const ev of ['dragenter', 'dragover']) input.addEventListener(ev, () => file.classList.add('is-over'));
+      for (const ev of ['dragleave', 'drop']) input.addEventListener(ev, () => file.classList.remove('is-over'));
+      show();
+    }
+    const piece = field('#PieceSizeCalculator, #TorrentSize', 'piece');
+    const type = field('#categories', 'type'), imdb = field('#imdb', 'imdb'), auto = field('#autofill, #autofill_row', 'auto');
+    if (auto) foldHint(auto, $('#autofill', auto));
+    const title = field('#title', 'title'), year = field('#year', 'year');
+    if (year) foldHint(year, $('#year', year));
+    const artists = field('#artist_tr, #artistlist', 'artists');
+    if (artists) {
+      // PTP adds a row per artist as you find them: each role field gets its hint
+      const roles = () => { for (const i of $$('input[name="roles[]"]', artists)) i.placeholder ||= 'Role (Optional)'; };
+      const list = $('#artistlist', artists);
+      if (list) { new MutationObserver(roles).observe(list, { childList: true, subtree: true }); roles(); }
+    }
+    const cover = field('#image', 'cover'), trailer = field('input[name="trailer"]', 'trailer');
+    if (cover) $('#image', cover).placeholder ||= 'Image Link';
+    if (trailer) $('input[name="trailer"]', trailer).placeholder ||= 'Video Link';
+    const tags = field('#tags', 'tags');
+    if (tags) { const first = $('#genre_tags option', tags); if (first && /^-+$/.test(first.textContent.trim())) first.textContent = 'Add A Tag'; }
+    const synopsis = field('#album_desc_row, #album_desc', 'synopsis');
+
+    /* ---- This release ---- */
+    const source = field('#source', 'source'), codec = field('#codec', 'codec'), container = field('#container', 'container'), resolution = field('#resolution', 'resolution');
+    // A yes/no box becomes a switch with a short line under its name. PTP's full sentence stays as the tooltip
+    const sw = (id, name, hint) => {
+      const r = field('#' + id, 'sw'), box = r && $('#' + id, r);
+      if (!r) return null;
+      const cell = box.parentElement;
+      const rest = [...cell.childNodes].filter((n) => n !== box && !(n.nodeType === 1 && n.id === 'remaster_true'));
+      const old = h('span.ptp-upl__old'); box.after(old); old.append(...rest);
+      const links = $$('a', old);
+      const lab = h('label.ptp-upl__sw', { htmlFor: id, title: old.textContent.replace(/\s+/g, ' ').trim() }, h('span.ptp-upl__swt'), h('span.ptp-upl__swx', {}, h('b', {}, name), h('small', {}, hint)));
+      box.after(lab);
+      if (links.length) lab.after(h('span.ptp-upl__swl', {}, links.map((a) => { const t = a.textContent.trim(); if (!a.title) a.title = t; if (/^here$/i.test(t)) a.textContent = 'Guide'; else if (/corrupt-net/i.test(t)) a.textContent = 'PreDB'; return a; })));
+      return r;
+    };
+    const special = sw('special', 'Not The Main Movie', 'Only Extras, Rifftrax Or A Workprint');
+    const remaster = sw('remaster', 'Edition Information', 'Collection, Special Edition, Features');
+    const rip = sw('internalrip', 'Personal Rip', 'You Made This Rip');
+    const scene = sw('scene', 'Scene Release', 'Not Your Own Rip');
+    const edition = editionBox;   // Opens under the switches, across the card
+    if (edition) edition.classList.add('ptp-upl__edition');
+
+    const subs = field('ul.languageselector', 'subs');
+    let note = null;
+    if (subs) {
+      for (const li of $$('ul.languageselector > li', subs)) {
+        const img = $('label img', li);
+        if (/^no subtitles$/i.test(li.textContent.trim())) { li.classList.add('ptp-upl__none'); continue; }
+        if (!img) continue;
+        const frame = h('span.ptp-flag'); img.before(frame); frame.append(img);
+        // PTP draws a black frame into its 32x20 flags. It is cropped away so the flag fills its box; any other size is shown whole
+        const check = () => { if (img.naturalWidth && (img.naturalWidth !== 32 || img.naturalHeight !== 20)) frame.classList.add('is-plain'); };
+        if (img.complete) check(); else img.addEventListener('load', check, { once: true });
+      }
+      note = original.find((r) => !used.has(r) && /forced subtitles/i.test(r.textContent) && !$('input, select, textarea', r));
+      if (note) { used.add(note); note.classList.add('ptp-upl__note'); }
+    }
+    const nfo = field('#edit_nfo_button', 'nfo'), trump = field('input[name="trumpable[]"]', 'trump'), token = field('#uploadtoken', 'token');
+    if (token) foldHint(token, $('#uploadtoken', token), 'Only If Staff Gave You One');
+
+    /* ---- The description ---- */
+    const desc = field('#release_desc_row, #release_desc', 'desc');
+
+    // Anything this script doesn't know (a field PTP adds later, or the Add Format page's own rows) keeps its place in the release card
+    const firstRelease = source || codec || subs || desc;
+    const before = [], after = [];
+    for (const r of original) {
+      if (used.has(r)) continue;
+      r.classList.add('ptp-upl__f', 'ptp-upl__f--other');
+      const lab = $('.form__label', r); if (lab && !lab.children.length) lab.textContent = nice(lab.textContent);
+      (firstRelease && (r.compareDocumentPosition(firstRelease) & Node.DOCUMENT_POSITION_FOLLOWING) ? before : after).push(r);
+    }
+
+    const filmRows = [file, piece, group('imdb', type, imdb, auto), group('title', title, year), artists, group('2', cover, trailer), tags, synopsis].filter(Boolean);
+    const releaseRows = [before, group('4', source, codec, container, resolution), group('sw', special, remaster, rip, scene), edition, subs, note, group('extras', nfo, trump), token, after].flat().filter(Boolean);
+    // The Add Format page has no film fields: its file goes on top of the release card and the page uses two columns
+    const hasFilm = !!(title || artists || synopsis);
+    const grid = h('div.ptp-upl__grid' + (hasFilm ? '' : '.is-two'), {},
+      hasFilm ? card('film', 'film', 'The Film', filmRows) : null,
+      card('release', 'disc', 'This Release', hasFilm ? releaseRows : [...filmRows, ...releaseRows]),
+      desc ? card('desc', 'document-lines', 'Description', desc) : null);
+    anchor.replaceWith(grid);
+    form.classList.add('ptp-upl');
+    } catch (e) { undo(); throw e; }
+    form.closest('.panel')?.classList.add('ptp-upl-wrap');
+
+    /* ---- Bottom bar: the reminder folded into one line, Preview and Upload on the right ---- */
+    const foot = $(':scope > .generic-form__footer', form), preview = $('#preview_button', form), post = $('#post', form);
+    if (foot && (preview || post)) {
+      const paras = $$('p', foot);
+      const must = paras.find((p) => /must preview/i.test(p.textContent));
+      const rules = paras.filter((p) => p !== must);
+      const bar = h('div.ptp-upl__foot', {},
+        rules.length ? h('details.ptp-upl__rules', {}, h('summary', {}, h('span', { innerHTML: NSVG('shield') }), h('b', {}, 'Before You Upload'),
+          h('span', {}, 'Check It Against The Rules. You Get A 4-Hour Grace Period To Fill Requests With It.'), h('i', { innerHTML: NSVG('chevron-down') })), h('div', {}, rules)) : null,
+        must ? h('span.ptp-upl__must', { title: must.textContent.trim() }, 'Preview First To Unlock Upload') : null,
+        preview, post);
+      foot.replaceChildren(bar);
+      foot.classList.add('ptp-upl__footwrap');
+    }
+
+    /* ---- Top strip: what the page is for, and the announce URL with a Copy button ---- */
+    const thin = form.closest('.thin');
+    const ann = thin && $$(':scope > p input[type="text"], :scope > div:not(.panel) input[type="text"]', thin).find((i) => /announce/i.test(i.value));
+    const about = thin && $$(':scope > div:not(.panel) p, :scope > p', thin).find((p) => /upload page is intended/i.test(p.textContent));
+    if (thin && (ann || about)) {
+      const olds = new Set([ann, about].filter(Boolean).map((el) => { let r = el; while (r.parentElement !== thin) r = r.parentElement; return r; }));
+      const copy = ann ? h('button.ptp-upl__copy', { type: 'button' }, h('span', { innerHTML: NSVG('stack') }), h('b', {}, 'Copy')) : null;
+      if (copy) copy.addEventListener('click', () => {
+        const done = (ok) => { $('b', copy).textContent = ok ? 'Copied' : 'Press Ctrl+C'; if (!ok) ann.select(); setTimeout(() => { $('b', copy).textContent = 'Copy'; }, 1600); };
+        navigator.clipboard?.writeText(ann.value).then(() => done(true), () => done(false)) ?? done(false);
+      });
+      if (ann) { ann.readOnly = true; ann.removeAttribute('size'); }
+      const strip = h('div.ptp-upl__intro', {}, h('span.ptp-upl__introi', { innerHTML: NSVG('file-info') }), about ? h('span.ptp-upl__about', {}, [...about.childNodes]) : null,
+        ann ? h('span.ptp-upl__ann', {}, h('em', {}, 'Your Announce URL'), ann, copy) : null);
+      [...olds][0].before(strip);
+      for (const el of olds) el.style.setProperty('display', 'none', 'important');
+    }
+
+    document.head.append(h('style', { id: 'ptp-noir-upload' }, `
+      .ptp-upl-wrap { border: 0 !important; background: none !important; box-shadow: none !important; padding: 0 !important; margin-top: 0 !important; }
+      .ptp-upl-wrap > .panel__body { padding: 0 !important; }
+      .ptp-upl { --hl: var(--hairline, rgba(255,255,255,.075)); }
+      .ptp-upl .hidden { display: none !important; }
+      .ptp-upl .ptp-upl__old, .ptp-upl__intro .ptp-upl__old { display: none !important; }
+      /* Top strip */
+      .ptp-upl__intro { display: flex; align-items: center; gap: 10px; margin: 0 0 12px; padding: 8px 14px; border: 1px solid var(--hairline, rgba(255,255,255,.075)); border-radius: 8px; background: rgba(255,255,255,.015); color: var(--muted, #9b9a95); font-size: 13px; }
+      .ptp-upl__introi { display: inline-flex; flex: none; color: var(--accent, #c8a96a); } .ptp-upl__introi svg { width: 16px; height: 16px; }
+      .ptp-upl__about { min-width: 0; line-height: 1.45; }
+      .ptp-upl__ann { display: flex; align-items: center; gap: 10px; margin-left: auto; flex: none; }
+      .ptp-upl__ann em { font-style: normal; font-size: 10.5px; font-weight: 600; letter-spacing: .14em; text-transform: uppercase; color: var(--faint, #62615d); white-space: nowrap; }
+      html .ptp-upl__ann input[type="text"] { width: 440px !important; max-width: 34vw; height: 28px; margin: 0; padding: 0 10px; font: 12px ui-monospace, Menlo, Consolas, monospace; color: var(--muted, #9b9a95); }
+      .ptp-upl__copy { all: unset; box-sizing: border-box; display: inline-flex; align-items: center; gap: 6px; height: 28px; padding: 0 10px; border: 1px solid var(--border-strong, #333); border-radius: 6px; background: var(--raised, #181818); color: var(--muted, #9b9a95); font-size: 12px; cursor: pointer; white-space: nowrap; }
+      .ptp-upl__copy:hover { color: var(--text, #ecebe6); border-color: color-mix(in srgb, var(--accent, #c8a96a) 45%, transparent); } .ptp-upl__copy:focus-visible { outline: 2px solid var(--accent, #c8a96a); outline-offset: 2px; }
+      .ptp-upl__copy span { display: inline-flex; } .ptp-upl__copy svg { width: 13px; height: 13px; } .ptp-upl__copy b { font-weight: 500; }
+      /* Columns and cards */
+      .ptp-upl__grid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) minmax(0, 1.05fr); gap: 12px; align-items: stretch; }
+      .ptp-upl__grid.is-two { grid-template-columns: minmax(0, 1fr) minmax(0, 1.1fr); }
+      .ptp-upl__card { display: flex; flex-direction: column; gap: 14px; min-width: 0; margin: 0; padding: 16px 18px 18px; border: 1px solid var(--hl); border-radius: 8px; background: var(--overlay, rgba(0,0,0,.34)); }
+      .ptp-upl__h { display: flex; align-items: center; gap: 8px; margin: 0 0 2px; font-size: 11px; font-weight: 600; letter-spacing: .16em; text-transform: uppercase; color: var(--muted, #9b9a95); }
+      .ptp-upl__h span { display: inline-flex; color: var(--accent, #c8a96a); } .ptp-upl__h svg { width: 14px; height: 14px; }
+      @media (max-width: 1500px) { .ptp-upl__grid:not(.is-two) { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); } .ptp-upl__grid:not(.is-two) > .ptp-upl__card--desc { grid-column: 1 / -1; } }
+      @media (max-width: 900px) { .ptp-upl__grid, .ptp-upl__grid.is-two, .ptp-upl__grid:not(.is-two) { grid-template-columns: minmax(0, 1fr); } }
+      /* Fields: label above control */
+      html .ptp-upl .ptp-upl__f { display: flex; flex-direction: column; flex-wrap: nowrap; align-items: stretch; gap: 6px; margin: 0; min-width: 0; }
+      html .ptp-upl .ptp-upl__f > .grid__item { width: auto; min-width: 0; margin: 0; padding: 0; }
+      html .ptp-upl .ptp-upl__f .form__label { padding: 0; text-align: left; font-size: 12px; font-weight: 600; color: var(--muted, #9b9a95); }
+      html .ptp-upl .ptp-upl__f :is(input[type="text"], select, textarea) { box-sizing: border-box; width: 100% !important; min-width: 0; margin: 0; }
+      html .ptp-upl .ptp-upl__f :is(input[type="button"], input[type="submit"]) { margin: 0; text-transform: capitalize; }
+      .ptp-upl__row { display: grid; gap: 12px; align-items: end; min-width: 0; }
+      .ptp-upl__row--2 { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+      .ptp-upl__row--4 { grid-template-columns: repeat(4, minmax(0, 1fr)); align-items: start; }
+      .ptp-upl__row--imdb { grid-template-columns: 170px minmax(0, 1fr) auto; }
+      .ptp-upl__row--imdb:not(:has(.ptp-upl__f--type)) { grid-template-columns: minmax(0, 1fr) auto; }
+      .ptp-upl__row--title { grid-template-columns: minmax(0, 1fr) 96px; }
+      .ptp-upl__row--sw { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); align-items: stretch; gap: 8px 12px; }
+      .ptp-upl__row--extras { grid-template-columns: auto minmax(0, 1fr); gap: 18px; align-items: start; }
+      @media (max-width: 560px) { .ptp-upl__row--2, .ptp-upl__row--4, .ptp-upl__row--sw, .ptp-upl__row--imdb, .ptp-upl__row--extras { grid-template-columns: minmax(0, 1fr); } }
+      html .ptp-upl .ptp-upl__f--imdb #imdb:not(input) { display: block !important; padding: 8px 0; font-size: 13px; line-height: 1.45; }
+      /* Auto-Fill: the brass button, level with the fields beside it */
+      html .ptp-upl .ptp-upl__f--auto .form__label { visibility: hidden; }
+      html .ptp-upl #autofill { height: 34px; padding: 0 16px; border-color: var(--accent, #c8a96a) !important; background: var(--accent, #c8a96a) !important; color: #0a0a0a !important; font-weight: 600; opacity: 1; }
+      html .ptp-upl #autofill:hover { background: var(--accent-hover, #dcc08a) !important; border-color: var(--accent-hover, #dcc08a) !important; }
+      html .ptp-upl #autofill-button-container > .form__input { max-width: 240px; color: var(--faint, #62615d); font-size: 12px; line-height: 1.4; }
+      /* Torrent file: a drop zone. The real file field lies over it, invisible, so clicks and drops reach it */
+      html .ptp-upl .ptp-upl__f--file > .grid__item:first-child { display: none; }
+      html .ptp-upl .ptp-upl__f--file > .grid__item:last-child { position: relative; display: flex; align-items: center; gap: 12px; min-height: 60px; padding: 10px 14px; border: 1px dashed var(--border-strong, #333); border-radius: 8px; background: rgba(255,255,255,.012); font-size: 0; transition: border-color .15s, background-color .15s; }
+      html .ptp-upl .ptp-upl__f--file:is(:hover, .is-over, :focus-within) > .grid__item:last-child { border-color: color-mix(in srgb, var(--accent, #c8a96a) 60%, transparent); background: color-mix(in srgb, var(--accent, #c8a96a) 4%, transparent); }
+      html .ptp-upl .ptp-upl__f--file.is-set > .grid__item:last-child { border-style: solid; border-color: color-mix(in srgb, var(--accent, #c8a96a) 40%, transparent); }
+      html .ptp-upl #file { position: absolute; inset: 0; z-index: 1; width: 100% !important; height: 100% !important; margin: 0; padding: 0; opacity: 0; cursor: pointer; }
+      .ptp-upl__dropi { display: inline-flex; flex: none; color: var(--accent, #c8a96a); } .ptp-upl__dropi svg { width: 20px; height: 20px; }
+      .ptp-upl__dropt { display: flex; flex-direction: column; gap: 2px; min-width: 0; margin-right: auto; }
+      .ptp-upl__dropt b { font-size: 13.5px; font-weight: 600; color: var(--text, #ecebe6); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .ptp-upl__dropt small { font-size: 12px; color: var(--faint, #62615d); }
+      html .ptp-upl .ptp-upl__f--file a { position: relative; z-index: 2; flex: none; font-size: 12px; }
+      /* Piece size calculator, when opened */
+      html .ptp-upl .ptp-upl__f--piece { flex-direction: row; flex-wrap: wrap; align-items: center; gap: 8px 12px; padding: 10px 12px; border: 1px solid var(--hl); border-radius: 8px; }
+      html .ptp-upl .ptp-upl__f--piece > .grid__item { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; } html .ptp-upl .ptp-upl__f--piece br { display: none; }
+      html .ptp-upl .ptp-upl__f--piece :is(input[type="text"], select) { width: auto !important; } html .ptp-upl .ptp-upl__f--piece > #piecesizeresults { flex: 1 1 100%; font-size: 12.5px; color: var(--muted, #9b9a95); } #piecesizeresults:empty { display: none !important; }
+      /* Artists: each one a row (name, importance, role, remove), the finder underneath */
+      html .ptp-upl #artistlist, html .ptp-upl #artistlist tbody { display: flex; flex-direction: column; gap: 6px; width: 100%; margin: 0; padding: 0; border: 0; background: none; }
+      html .ptp-upl #artistlist tr { display: grid; grid-template-columns: minmax(0, 1fr) 150px minmax(0, .8fr) auto; gap: 8px; align-items: center; border: 0; background: none !important; }
+      html .ptp-upl #artistlist td { display: block; min-width: 0; padding: 0; border: 0; background: none; }
+      html .ptp-upl #artistlist tr:has(> td > strong):not(:has(input, select)) { display: none; }
+      html .ptp-upl #artistlist tr:not(#AddArtistRow) > td:first-child { display: flex; align-items: center; height: 34px; padding: 0 10px; border: 1px solid var(--hl); border-radius: 6px; background: var(--raised, #181818); overflow: hidden; }
+      html .ptp-upl #artistlist tr:not(#AddArtistRow) > td:first-child a { font-weight: 600; color: var(--text, #ecebe6); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+      html .ptp-upl #artistlist tr:not(#AddArtistRow) > td:last-child a { display: inline-flex; align-items: center; height: 34px; padding: 0 10px; border: 1px solid var(--hl); border-radius: 6px; color: var(--muted, #9b9a95); font-size: 12px; white-space: nowrap; text-transform: capitalize; }
+      html .ptp-upl #artistlist tr:not(#AddArtistRow) > td:last-child a:hover { color: var(--red, #c9776f); border-color: color-mix(in srgb, var(--red, #c9776f) 45%, transparent); }
+      html .ptp-upl #artistlist tr#AddArtistRow { display: block; } html .ptp-upl #artistlist tr#AddArtistRow > td { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+      html .ptp-upl #AddArtistName { flex: 1 1 220px; width: auto !important; }
+      #FindArtistErrorMessageContainer { flex: 1 1 100%; color: var(--red, #c9776f); font-size: 12.5px; } #FindArtistErrorMessageContainer:empty { display: none; }
+      /* Tags: the list of official tags beside the field */
+      html .ptp-upl .ptp-upl__f--tags .form__input { display: grid; grid-template-columns: 170px minmax(0, 1fr); gap: 12px; }
+      /* Format: a custom value appears under its list when Other is picked */
+      html .ptp-upl .ptp-upl__row--4 .form__input { display: flex; flex-direction: column; gap: 6px; }
+      html .ptp-upl .ptp-upl__row--4 span[id^="other_"]:not(.hidden) { display: flex; align-items: center; gap: 6px; font-size: 12px; color: var(--faint, #62615d); }
+      /* Text areas fill what is left of their card */
+      html .ptp-upl :is(.ptp-upl__f--synopsis, .ptp-upl__f--desc) { flex: 1 1 auto; }
+      html .ptp-upl :is(.ptp-upl__f--synopsis, .ptp-upl__f--desc) > .grid__item:last-child, html .ptp-upl :is(.ptp-upl__f--synopsis, .ptp-upl__f--desc) .form__input { display: flex; flex-direction: column; flex: 1 1 auto; min-height: 0; }
+      html .ptp-upl :is(#album_desc, #release_desc) { flex: 1 1 auto; height: 0; resize: vertical; line-height: 1.55; }
+      html .ptp-upl #album_desc { min-height: 120px; } html .ptp-upl #release_desc { min-height: 340px; font: 12px/1.6 ui-monospace, Menlo, Consolas, monospace; }
+      html .ptp-upl .ptp-upl__f--desc > .grid__item:first-child { display: none; }
+      html .ptp-upl #Bbcode_Toolbar { margin: 0 0 8px; }
+      html .ptp-upl #release_desc_notice { margin: 8px 0 0; padding: 0; color: var(--faint, #62615d); font-size: 12px; line-height: 1.5; } html .ptp-upl #release_desc_notice strong { font-weight: 500; color: var(--muted, #9b9a95); } html .ptp-upl #release_desc_notice a { color: var(--accent, #c8a96a); }
+      html .ptp-upl :is(#release_desc_preview, #album_desc_preview):not(.hidden) { flex: 1 1 auto; max-height: 70vh; overflow: auto; padding: 12px 14px; border: 1px solid var(--hl); border-radius: 6px; background: rgba(255,255,255,.012); }
+      /* Switches */
+      html .ptp-upl .ptp-upl__f--sw > .grid__item:first-child { display: none; }
+      html .ptp-upl .ptp-upl__f--sw .form__input { position: relative; display: flex; align-items: center; gap: 10px; height: 100%; min-height: 52px; padding: 8px 12px; border: 1px solid var(--hl); border-radius: 8px; background: rgba(255,255,255,.012); transition: border-color .15s, background-color .15s; }
+      html .ptp-upl .ptp-upl__f--sw .form__input:has(> input:checked) { border-color: color-mix(in srgb, var(--accent, #c8a96a) 40%, transparent); background: color-mix(in srgb, var(--accent, #c8a96a) 5%, transparent); }
+      html .ptp-upl .ptp-upl__f--sw .form__input > input[type="checkbox"] { position: absolute; opacity: 0; pointer-events: none; width: 1px !important; height: 1px !important; min-width: 0 !important; max-width: 1px !important; margin: 0 !important; }
+      .ptp-upl__sw { display: flex; align-items: center; gap: 10px; flex: 1 1 auto; min-width: 0; cursor: pointer; }
+      .ptp-upl__swt { position: relative; flex: none; width: 30px; height: 18px; border-radius: 9px; background: #262626; box-shadow: inset 0 0 0 1px var(--border-strong, #333); transition: background-color .15s; }
+      .ptp-upl__swt::after { content: ""; position: absolute; top: 3px; left: 3px; width: 12px; height: 12px; border-radius: 50%; background: var(--muted, #9b9a95); transition: transform .15s, background-color .15s; }
+      input:checked + .ptp-upl__sw .ptp-upl__swt { background: var(--accent, #c8a96a); box-shadow: none; } input:checked + .ptp-upl__sw .ptp-upl__swt::after { transform: translateX(12px); background: #0a0a0a; }
+      input:focus-visible + .ptp-upl__sw .ptp-upl__swt { outline: 2px solid var(--accent, #c8a96a); outline-offset: 2px; }
+      .ptp-upl__swx { display: flex; flex-direction: column; min-width: 0; } .ptp-upl__swx b { font-size: 13px; font-weight: 600; color: var(--text, #ecebe6); } .ptp-upl__swx small { font-size: 11.5px; color: var(--faint, #62615d); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+      .ptp-upl__swl { display: flex; flex-direction: column; align-items: flex-end; gap: 2px; flex: none; font-size: 11.5px; } html .ptp-upl .ptp-upl__swl a { color: var(--muted, #9b9a95); } html .ptp-upl .ptp-upl__swl a:hover { color: var(--accent, #c8a96a); }
+      /* Edition details */
+      .ptp-upl__edition { padding: 12px; border: 1px solid color-mix(in srgb, var(--accent, #c8a96a) 28%, transparent); border-radius: 8px; background: color-mix(in srgb, var(--accent, #c8a96a) 3%, transparent); font-size: 12.5px; line-height: 2; color: var(--faint, #62615d); }
+      .ptp-upl__edition > br:first-child, .ptp-upl__edition > br { display: none; }
+      .ptp-upl__edition > strong { display: block; margin: 0 0 4px; font-size: 12px; line-height: 1.4; color: var(--muted, #9b9a95); }
+      html .ptp-upl .ptp-upl__edition input[type="text"] { box-sizing: border-box; width: 100% !important; margin: 0 0 8px; color: var(--text, #ecebe6) !important; }
+      html .ptp-upl .ptp-upl__edition #remaster_tags a, html .ptp-upl .ptp-upl__edition > a, html .ptp-upl .ptp-upl__edition > strong > a { display: inline-block; margin: 0 2px 4px 0; padding: 0 8px; border: 1px solid var(--hl); border-radius: 5px; background: var(--raised, #181818); color: var(--muted, #9b9a95); font-size: 12px; font-weight: 500; line-height: 22px; }
+      html .ptp-upl .ptp-upl__edition a:hover { color: var(--text, #ecebe6); border-color: color-mix(in srgb, var(--accent, #c8a96a) 45%, transparent); }
+      .ptp-upl__edition #remaster_tags { font-size: 0; } .ptp-upl__edition #remaster_tags > div { margin: 0 0 4px; font-size: 0; }
+      .ptp-upl__edition #remaster_tags > div::before { display: block; margin: 4px 0; font-size: 10.5px; font-weight: 600; letter-spacing: .14em; text-transform: uppercase; line-height: 1.4; color: var(--faint, #62615d); }
+      .ptp-upl__edition #remaster_tags > div:nth-of-type(1)::before { content: "Collections"; } .ptp-upl__edition #remaster_tags > div:nth-of-type(2)::before { content: "Editions"; } .ptp-upl__edition #remaster_tags > div:nth-of-type(3)::before { content: "Features"; }
+      .ptp-upl__edition #remaster_tags > div[id]::before { content: none; } .ptp-upl__edition #remaster_tags > div[id] { font-size: 12.5px; }
+      /* Subtitles: flag chips. "No Subtitles" is a switch on the first line, with the number picked at its right */
+      html .ptp-upl .ptp-upl__f--subs .form__input { display: grid; grid-template-columns: repeat(auto-fill, minmax(138px, 1fr)); gap: 6px; padding: 12px; border: 1px solid var(--hl); border-radius: 8px; background: rgba(255,255,255,.012); counter-reset: ptp-subs; }
+      html .ptp-upl .ptp-upl__f--subs ul.languageselector { display: contents; }
+      html .ptp-upl .ptp-upl__f--subs li { display: block; min-width: 0; margin: 0; padding: 0; list-style: none; }
+      html .ptp-upl .ptp-upl__f--subs li > input[type="checkbox"] { position: absolute; opacity: 0; pointer-events: none; width: 1px !important; height: 1px !important; min-width: 0 !important; max-width: 1px !important; margin: 0 !important; }
+      html .ptp-upl .ptp-upl__f--subs li:not(.ptp-upl__none) > label { display: block; height: 28px; margin: 0; padding: 0 9px 0 8px; border: 1px solid var(--hl); border-radius: 6px; background: var(--raised, #181818); color: var(--muted, #9b9a95); font-size: 12.5px; line-height: 26px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; cursor: pointer; transition: border-color .15s, background-color .15s, color .15s; }
+      html .ptp-upl .ptp-upl__f--subs li:not(.ptp-upl__none) > label:hover { color: var(--text, #ecebe6); border-color: var(--border-strong, #333); }
+      html .ptp-upl .ptp-upl__f--subs li:not(.ptp-upl__none) > input:checked + label { border-color: color-mix(in srgb, var(--accent, #c8a96a) 55%, transparent); background: color-mix(in srgb, var(--accent, #c8a96a) 10%, transparent); color: var(--text, #ecebe6); }
+      html .ptp-upl .ptp-upl__f--subs li > input:focus-visible + label { outline: 2px solid var(--accent, #c8a96a); outline-offset: 1px; }
+      html .ptp-upl .ptp-upl__f--subs li:not(.ptp-upl__none):has(> input:checked) { counter-increment: ptp-subs; }
+      html .ptp-upl .ptp-upl__f--subs .form__input::after { content: counter(ptp-subs) " Picked"; grid-row: 1; grid-column: -2 / -1; align-self: center; justify-self: end; font-size: 11px; font-weight: 600; letter-spacing: .12em; text-transform: uppercase; color: var(--accent, #c8a96a); }
+      html .ptp-upl .ptp-upl__f--subs li.ptp-upl__none { grid-row: 1; grid-column: 1 / -2; }
+      html .ptp-upl .ptp-upl__none > label { position: relative; display: inline-flex; align-items: center; height: 26px; margin: 0; padding-left: 40px; font-size: 13px; font-weight: 600; color: var(--text, #ecebe6); cursor: pointer; }
+      html .ptp-upl .ptp-upl__none > label img { display: none; }
+      .ptp-upl__none > label::before { content: ""; position: absolute; left: 0; top: 4px; width: 30px; height: 18px; border-radius: 9px; background: #262626; box-shadow: inset 0 0 0 1px var(--border-strong, #333); transition: background-color .15s; }
+      .ptp-upl__none > label::after { content: ""; position: absolute; left: 3px; top: 7px; width: 12px; height: 12px; border-radius: 50%; background: var(--muted, #9b9a95); transition: transform .15s, background-color .15s; }
+      .ptp-upl__none > input:checked + label::before { background: var(--accent, #c8a96a); box-shadow: none; } .ptp-upl__none > input:checked + label::after { transform: translateX(12px); background: #0a0a0a; }
+      html .ptp-upl .ptp-upl__f--subs .form__input:has(.ptp-upl__none > input:checked) li:not(.ptp-upl__none) { opacity: .4; }
+      .ptp-flag { position: relative; display: inline-block; width: 20px; height: 12px; margin: -2px 7px 0 0; border-radius: 3px; overflow: hidden; vertical-align: middle; box-shadow: 0 0 0 1px rgba(255,255,255,.14); }
+      html .ptp-flag > img { position: absolute; left: -3.334%; top: -5.556%; width: 106.667%; height: 111.112%; max-width: none; margin: 0; border: 0; }
+      html .ptp-flag.is-plain > img { left: 0; top: 0; width: 100%; height: 100%; object-fit: cover; }
+      html .ptp-upl .ptp-upl__note { display: block; margin: -8px 0 0; font-size: 12px; color: var(--faint, #62615d); } html .ptp-upl .ptp-upl__note > .grid__item { width: auto; margin: 0; padding: 0; } html .ptp-upl .ptp-upl__note strong { color: var(--muted, #9b9a95); font-weight: 600; }
+      /* NFO, Trumpable */
+      html .ptp-upl .ptp-upl__f--trump > .grid__item:last-child { display: flex; flex-wrap: wrap; gap: 6px; }
+      html .ptp-upl .ptp-upl__f--trump .form__checkbox-label { position: relative; display: inline-flex; align-items: center; height: 34px; margin: 0; padding: 0 12px; border: 1px solid var(--hl); border-radius: 6px; background: var(--raised, #181818); color: var(--muted, #9b9a95); font-size: 12.5px; white-space: nowrap; cursor: pointer; }
+      html .ptp-upl .ptp-upl__f--trump .form__checkbox-label > input { position: absolute; opacity: 0; pointer-events: none; width: 1px !important; height: 1px !important; min-width: 0 !important; max-width: 1px !important; margin: 0 !important; }
+      html .ptp-upl .ptp-upl__f--trump .form__checkbox-label:has(> input:checked) { border-color: color-mix(in srgb, var(--accent, #c8a96a) 55%, transparent); background: color-mix(in srgb, var(--accent, #c8a96a) 10%, transparent); color: var(--text, #ecebe6); }
+      html .ptp-upl .ptp-upl__f--trump .form__checkbox-label:has(> input:focus-visible) { outline: 2px solid var(--accent, #c8a96a); outline-offset: 1px; }
+      /* Bottom bar */
+      html .ptp-upl .ptp-upl__footwrap { display: block; margin: 12px 0 0; padding: 0; border: 0; background: none; }
+      .ptp-upl__foot { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 12px; padding: 10px 14px; border: 1px solid var(--hl); border-radius: 8px; background: rgba(13,13,13,.92); }
+      .ptp-upl__rules { flex: 1 1 420px; min-width: 0; font-size: 12.5px; color: var(--muted, #9b9a95); }
+      .ptp-upl__rules > summary { display: flex; align-items: center; gap: 10px; cursor: pointer; list-style: none; } .ptp-upl__rules > summary::-webkit-details-marker { display: none; }
+      .ptp-upl__rules > summary > span:first-child { display: inline-flex; flex: none; color: var(--accent, #c8a96a); } .ptp-upl__rules > summary svg { width: 16px; height: 16px; }
+      .ptp-upl__rules > summary b { flex: none; font-weight: 600; color: var(--text, #ecebe6); } .ptp-upl__rules > summary > span:nth-of-type(2) { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+      .ptp-upl__rules > summary i { display: inline-flex; flex: none; color: var(--faint, #62615d); transition: transform .2s; } .ptp-upl__rules[open] > summary i { transform: rotate(180deg); } .ptp-upl__rules[open] > summary > span:nth-of-type(2) { visibility: hidden; }
+      .ptp-upl__rules > summary:focus-visible { outline: 2px solid var(--accent, #c8a96a); outline-offset: 3px; border-radius: 4px; }
+      .ptp-upl__rules > div { padding: 8px 0 2px 26px; line-height: 1.55; } .ptp-upl__rules > div p { margin: 0 0 6px; } html .ptp-upl .ptp-upl__rules a { color: var(--accent, #c8a96a); }
+      .ptp-upl__must { margin-left: auto; color: var(--faint, #62615d); font-size: 12px; white-space: nowrap; }
+      .ptp-upl__foot:has(#post:not([disabled])) .ptp-upl__must { display: none; }
+      html .ptp-upl .ptp-upl__foot :is(#preview_button, #post) { flex: none; height: 34px; margin: 0; text-transform: capitalize; }
+      html .ptp-upl .ptp-upl__foot #post { border-color: var(--accent, #c8a96a) !important; background: var(--accent, #c8a96a) !important; color: #0a0a0a !important; font-weight: 600; } html .ptp-upl .ptp-upl__foot #post[disabled] { opacity: .38; }
+      html .ptp-upl .ptp-upl__foot .ptp-upl__must + #preview_button, html .ptp-upl .ptp-upl__foot .ptp-upl__rules + #preview_button { margin-left: 0; }
+      @media (max-width: 900px) { .ptp-upl__intro { flex-wrap: wrap; } .ptp-upl__ann { margin-left: 0; flex: 1 1 100%; flex-wrap: wrap; min-width: 0; } html .ptp-upl__ann input[type="text"] { flex: 1 1 160px; min-width: 0; max-width: none; width: auto !important; } .ptp-upl__must { margin-left: 0; } }
     `));
   });
 
@@ -2920,8 +3300,8 @@
       [/moderator/i, 'shield', '#6fbf86'], [/^first line/i, 'lifebuoy', '#5fbab2'], [/^gp review/i, 'medal', '#e0a24a'], [/^checker/i, 'check-circle', '#a3acb6']];
     const roleOf = (name) => ROLE.find(([re]) => re.test(name)) || [null, 'person', '#9b9a95'];
     const rank = (name) => { const i = ROLE.findIndex(([re]) => re.test(name)); return i < 0 ? ROLE.length : i; };
-    // Divs, not buttons, so the theme's button look doesn't reach them
-    const btn = (tag, props, ...kids) => { const el = h(tag, { role: 'button', tabIndex: 0, ...props }, ...kids); el.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); el.click(); } }); return el; };
+    // Real buttons, so the keyboard and screen readers work without extra code. Their CSS starts from "all: unset", which keeps the theme's button look off them
+    const btn = (tag, props, ...kids) => h(tag.replace(/^div/, 'button'), { type: 'button', ...props }, ...kids);
     const plural = (n, w) => `${n} ${w}${n === 1 ? '' : 's'} Ago`;
     const seenOf = (raw) => {
       const t = raw.trim(), d = t.match(/(\d+)\s*day/i), hr = t.match(/(\d+)\s*hour/i), m = t.match(/(\d+)\s*min/i);
@@ -3009,7 +3389,7 @@
           e.n++; e.teams.add(t); topics.set(k, e);
         }
         let active = '';
-        const rows = [...topics].sort((a, b) => b[1].n - a[1].n).slice(0, 5).map(([k, e]) => {
+        const rows = [...topics].filter(([, e]) => e.n >= 2).sort((a, b) => b[1].n - a[1].n).slice(0, 5).map(([k, e]) => {   // One person's remark isn't a topic
           const b = btn('div.ptp-st__ask', { title: 'Show Who Works On This' }, h('strong', {}, k), h('span.ptp-st__asktm', {}, [...e.teams].map((t) => pill(t, true))), h('small', {}, `${e.n} ${e.n === 1 ? 'Person' : 'People'}`));
           b.addEventListener('click', () => {
             active = active === k ? '' : k;
@@ -3074,6 +3454,8 @@
       .ptp-st--dir { display: grid; grid-template-columns: 240px minmax(0, 1fr); gap: 14px; align-items: start; }
       .ptp-st__rail { display: flex; flex-direction: column; gap: 3px; position: sticky; top: 12px; }
       .ptp-st__q { width: 100%; height: 34px; margin-bottom: 8px; box-sizing: border-box; }
+      :is(.ptp-st__it, .ptp-st__ask) { all: unset; box-sizing: border-box; margin: 0 !important; }
+      :is(.ptp-st__it, .ptp-st__ask):focus-visible { outline: 2px solid var(--accent, #c8a96a); outline-offset: 2px; }
       .ptp-st__it { display: flex; align-items: center; gap: 8px; height: 32px; padding: 0 10px; border-radius: 6px; color: var(--muted, #9b9a95); font-size: 13px; cursor: pointer; user-select: none; }
       .ptp-st__it > span { display: inline-flex; color: var(--c); } .ptp-st__it svg { width: 14px; height: 14px; }
       .ptp-st__it b { margin-left: auto; color: var(--faint, #62615d); font-weight: 500; font-size: 12px; }
@@ -3094,12 +3476,13 @@
       .ptp-st-contact textarea { width: 100% !important; box-sizing: border-box; min-height: 150px; }
       .ptp-st__fbtn { display: flex; justify-content: flex-end; gap: 8px; }
       .ptp-st__contact { display: grid; grid-template-columns: minmax(0, 1.4fr) minmax(280px, 1fr); gap: 16px; align-items: start; }
+      .ptp-st__form, .ptp-st__who { min-width: 0; }
       .ptp-st__form > h3.heading { margin: 0 0 10px; }
       .ptp-st__who { display: flex; flex-direction: column; gap: 6px; padding-left: 16px; border-left: 1px solid var(--hl); }
       .ptp-st__lab { margin: 4px 0 4px; } .ptp-st__lab.is-sub { margin-top: 10px; }
       .ptp-st__ask { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; padding: 9px 12px; border: 1px solid var(--hl); border-radius: 8px; background: rgba(255,255,255,.015);
         color: var(--text, #ecebe6); font-size: 12.5px; cursor: pointer; user-select: none; }
-      .ptp-st__ask:hover { border-color: var(--border-strong, #333); }
+      .ptp-st__ask:hover { border-color: var(--border-strong, #333); color: inherit; }
       .ptp-st__ask.is-on { border-color: color-mix(in srgb, var(--accent, #c8a96a) 50%, transparent); background: color-mix(in srgb, var(--accent, #c8a96a) 7%, transparent); }
       .ptp-st__ask strong { font-weight: 600; } .ptp-st__ask small { margin-left: auto; color: var(--faint, #62615d); font-size: 11.5px; }
       .ptp-st__asktm { display: inline-flex; flex-wrap: wrap; gap: 4px; }
@@ -3117,7 +3500,7 @@
       .ptp-st__open svg { width: 15px; height: 15px; }
       .ptp-st-contact.is-open .ptp-st__open { background: transparent !important; color: var(--text, #ecebe6) !important; border-color: var(--border-strong, #333); }
       @media (max-width: 900px) {
-        .ptp-st__contact, .ptp-st--dir { grid-template-columns: 1fr; } .ptp-st__who { padding: 14px 0 0; border: 0; border-top: 1px solid var(--hl); }
+        .ptp-st__contact, .ptp-st--dir { grid-template-columns: minmax(0, 1fr); } .ptp-st__sec { flex: 1 1 100%; min-width: 0; } .ptp-st__ask small { margin-left: 0; } .ptp-st__who { padding: 14px 0 0; border: 0; border-top: 1px solid var(--hl); }
         .ptp-st__rail { position: static; } .ptp-st__r { grid-template-columns: 1fr auto; } .ptp-st__r > :nth-child(2), .ptp-st__r > :nth-child(3) { display: none; }
         .ptp-st__frow { flex-wrap: wrap; } .ptp-st__frow #subject { flex-basis: 100%; }
       }
@@ -3216,16 +3599,27 @@
       const items = anchors.slice(0, 80).map((a) => {
         const lvl = (a.name.match(/\./g) || []).length;
         const link = h(`a.ptp-wk__ti${lvl ? '.is-sub' : ''}`, { href: '#' + a.name }, label(a));
-        link.addEventListener('click', (e) => { e.preventDefault(); (a.closest('.ptp-wk__rule, .ptp-wk__h') || a).scrollIntoView({ behavior: 'smooth', block: 'start' }); history.replaceState(null, '', '#' + a.name); });
+        link.addEventListener('click', (e) => { e.preventDefault(); (a.closest('.ptp-wk__rule, .ptp-wk__h') || a).scrollIntoView({ behavior: calm() ? 'auto' : 'smooth', block: 'start' }); history.replaceState(null, '', '#' + a.name); });
         return [a, link];
       });
       toc = h('div.ptp-wk__card', {}, h('div.ptp-wk__lab', {}, 'On This Page'), h('div.ptp-wk__toc', {}, items.map(([, l]) => l)));
+      let current = null;
       const spy = () => {
         let cur = items[0];
         for (const it of items) if ((it[0].closest('.ptp-wk__rule, .ptp-wk__h') || it[0]).getBoundingClientRect().top < 140) cur = it;
+        if (cur === current) return;
+        current = cur;
         items.forEach((it) => it[1].classList.toggle('is-on', it === cur));
       };
-      addEventListener('scroll', spy, { passive: true }); spy();
+      // Screen readers are told which section is current once scrolling has settled, not at every step of it
+      const settle = () => items.forEach((it) => { if (it === current) it[1].setAttribute('aria-current', 'true'); else it[1].removeAttribute('aria-current'); });
+      let tick = 0, rest = 0;
+      addEventListener('scroll', () => {
+        if (!tick) tick = requestAnimationFrame(() => { tick = 0; spy(); });   // At most once a frame
+        if (!('onscrollend' in window)) { clearTimeout(rest); rest = setTimeout(settle, 160); }
+      }, { passive: true });
+      if ('onscrollend' in window) addEventListener('scrollend', settle);
+      afterBuild.push(() => { spy(); settle(); });
     }
 
     // Right column: search, On This Page, details
@@ -3470,7 +3864,7 @@
       #random-search-form-container ul.list > li { margin: 0 !important; padding: 0 !important; width: auto !important; }
       #random-search-form-container ul.list label { display: inline-flex; align-items: center; gap: 6px; height: 28px; padding: 0 10px; border: 1px solid ${line}; border-radius: 6px; background: var(--raised, #181818);
         color: var(--muted, #9b9a95); font-size: 12.5px; cursor: pointer; white-space: nowrap; }
-      #random-search-form-container ul.list label > input { position: absolute; opacity: 0; pointer-events: none; }
+      #random-search-form-container ul.list label > input { position: absolute; opacity: 0; pointer-events: none; width: 1px !important; height: 1px !important; min-width: 0 !important; max-width: 1px !important; max-height: 1px !important; margin: 0 !important; padding: 0 !important; }
       #random-search-form-container ul.list label:has(input:focus-visible) { outline: 2px solid ${acc}; outline-offset: 1px; }
       #random-search-form-container ul.list label:has(input:checked) { border-color: color-mix(in srgb, ${acc} 45%, transparent); color: ${acc}; background: color-mix(in srgb, ${acc} 10%, transparent); }
       #random-search-form-container .search-form__footer { margin: 0 !important; padding: 10px 0 0 !important; border-top: 1px solid var(--hairline, rgba(255,255,255,.075)); }
@@ -3514,6 +3908,42 @@
     onPageChange(scan);
   });
 
+  // Small consistency fixes for text PTP writes itself
+  safe(function noirPolish() {
+    const path = location.pathname, q = new URLSearchParams(location.search);
+    // Tab rows PTP separates with a typed "|" get the same separator as the Upcoming panel's tabs
+    for (const a of $$('#content a.simple-tabs__link')) {
+      const n = a.nextSibling;
+      if (n?.nodeType === 3 && /^\s*\|\s*$/.test(n.textContent) && n.nextSibling?.matches?.('a.simple-tabs__link')) n.replaceWith(h('span.ptp-up-tabsep', { 'aria-hidden': 'true' }, '|'));
+    }
+    // "[Sticky]" and "[Locked]" typed in brackets become small tags
+    if (path === '/forums.php') {
+      for (const el of $$('#content :is(strong, b)')) {
+        const m = !el.children.length && !el.closest('.forum-post__bodyguard, .bbcode') && el.textContent.trim().match(/^\[(sticky|locked|poll)\]$/i);
+        if (m) { el.textContent = m[1][0].toUpperCase() + m[1].slice(1).toLowerCase(); el.classList.add('ptp-ftag'); }
+      }
+    }
+    // Page headings PTP writes in lower case ("Browse collections", "Friends list") get the capitals every other label has.
+    // Headings that are somebody's own words are left alone: a film, a thread, a collection, a wiki article, a person, a request, a message
+    const ownWords = (/^\/(torrents|collages|artist)\.php$/.test(path) && q.has('id')) || /^\/(wiki|forums)\.php$/.test(path)
+      || (path === '/requests.php' && q.get('action') === 'view') || (path === '/user.php' && q.has('id') && !q.has('action')) || q.get('action') === 'viewconv';
+    if (!ownWords) {
+      for (const t of $$('#content h2.page__title:not(.ptp-crumbs)')) {
+        for (const n of t.childNodes) {
+          // A word ending in 's at the start is a member's name ("name's seeding torrents"): its spelling is theirs
+          if (n.nodeType === 3 && /\p{Ll}/u.test(n.textContent)) n.textContent = n.textContent.replace(/(^|[\s(/-])(\p{Ll})(?!\S*['\u2019]s(\s|$))/gu, (m, a, b) => a + b.toUpperCase());
+        }
+      }
+    }
+    // A person's photo that fails to load leaves a broken-image mark in an otherwise empty card: the card goes instead
+    if (path === '/artist.php') {
+      for (const img of $$('#content .sidebar img.sidebar-cover-image')) {
+        const drop = () => { const box = img.closest('.panel'); const only = box && $$('.panel__body > *', box).length === 1; (only ? box : img).style.setProperty('display', 'none', 'important'); };
+        if (img.complete && !img.naturalWidth) drop(); else img.addEventListener('error', drop, { once: true });
+      }
+    }
+  });
+
   // Side lists: tag lists become chips with their counts, other top-ten lists become numbered rows with the count on the right.
   // On Bookmarks, the Stats card shows its numbers as tiles and its actions as a two-column chip menu
   safe(function noirSideLists() {
@@ -3537,7 +3967,7 @@
         const menu = h('div.ptp-sl-menu');
         for (const li of $$(':scope > li', ul)) {
           const a = $(':scope > a', li);
-          if (a) { const l = $('.ptp-lchip__l', a); const full = (l || a).textContent.trim(); const s = SHORT[full.toLowerCase()]; if (s && l) { l.textContent = s; a.title = full; } menu.append(a); }
+          if (a) { const l = $('.ptp-lchip__l', a); const full = (l || a).textContent.trim(); const s = SHORT[full.toLowerCase()]; if (s) { (l || a).textContent = s; a.title = full; } menu.append(a); }
           li.remove();
         }
         ul.replaceWith(tiles, menu);
@@ -3561,7 +3991,8 @@
       .ptp-sl-tile span { display: block; font-size: 10.5px; font-weight: 600; letter-spacing: .14em; text-transform: uppercase; color: var(--faint, #62615d); }
       .ptp-sl-tile b { display: block; font-size: 18px; font-weight: 600; color: var(--text, #ecebe6); }
       .ptp-sl-menu { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; margin-top: 8px; }
-      .ptp-sl-menu > a.ptp-lchip { width: 100%; margin: 0 !important; justify-content: flex-start; overflow: hidden; }
+      .ptp-sl-menu > a.ptp-lchip { width: 100%; min-width: 0; margin: 0 !important; justify-content: flex-start; overflow: hidden; }
+      .ptp-sl-menu > a.ptp-lchip .ptp-lchip__l { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
     `));
     scan();
     onPageChange(scan);
@@ -3771,7 +4202,7 @@
       .ptp-fs__seg { display: inline-flex; border: 1px solid var(--border-strong, #333); border-radius: 6px; overflow: hidden; }
       .ptp-fs__seg label { display: inline-flex; align-items: center; height: 34px; padding: 0 12px; margin: 0; cursor: pointer; color: var(--muted, #9b9a95); font-size: 12.5px; white-space: nowrap; }
       .ptp-fs__seg label + label { border-left: 1px solid var(--border, #222); }
-      .ptp-fs__seg input { position: absolute; opacity: 0; pointer-events: none; width: 1px; height: 1px; }
+      .ptp-fs__seg input { position: absolute; opacity: 0; pointer-events: none; width: 1px !important; height: 1px !important; min-width: 0 !important; max-width: 1px !important; max-height: 1px !important; margin: 0 !important; padding: 0 !important; }
       .ptp-fs__seg label:has(:checked) { color: var(--accent, #c8a96a); background: color-mix(in srgb, var(--accent, #c8a96a) 10%, transparent); }
       .ptp-fs__seg label:has(:focus-visible) { outline: 2px solid var(--accent, #c8a96a); outline-offset: -2px; }
       .ptp-fs__groups { display: grid; gap: 8px; }
@@ -3781,7 +4212,7 @@
       .ptp-fs__chips { display: flex; flex-wrap: wrap; gap: 6px; }
       .ptp-fs__chip { display: inline-flex; align-items: center; height: 26px; padding: 0 10px; margin: 0; border: 1px solid var(--border-strong, #333); border-radius: 6px; background: var(--raised, #181818); color: var(--muted, #9b9a95); font-size: 12px; cursor: pointer; user-select: none; }
       .ptp-fs__chip:hover { color: var(--text, #ecebe6); }
-      .ptp-fs__chip input { position: absolute; opacity: 0; pointer-events: none; width: 1px; height: 1px; }
+      .ptp-fs__chip input { position: absolute; opacity: 0; pointer-events: none; width: 1px !important; height: 1px !important; min-width: 0 !important; max-width: 1px !important; max-height: 1px !important; margin: 0 !important; padding: 0 !important; }
       .ptp-fs__chip:has(:checked) { color: var(--accent, #c8a96a); border-color: color-mix(in srgb, var(--accent, #c8a96a) 45%, transparent); background: color-mix(in srgb, var(--accent, #c8a96a) 10%, transparent); }
       .ptp-fs__chip:has(:focus-visible) { outline: 2px solid var(--accent, #c8a96a); outline-offset: 1px; }
       form:has(.ptp-fs) .search-form__footer { margin-top: 14px; }
@@ -3810,7 +4241,7 @@
       .ptp-ibs__seg { display: inline-flex; border: 1px solid var(--border-strong, #333); border-radius: 6px; overflow: hidden; }
       .ptp-ibs__seg label { display: inline-flex; align-items: center; height: 34px; padding: 0 12px; margin: 0; cursor: pointer; color: var(--muted, #9b9a95); font-size: 12.5px; }
       .ptp-ibs__seg label + label { border-left: 1px solid var(--border, #222); }
-      .ptp-ibs__seg input { position: absolute; opacity: 0; pointer-events: none; width: 1px; height: 1px; }
+      .ptp-ibs__seg input { position: absolute; opacity: 0; pointer-events: none; width: 1px !important; height: 1px !important; min-width: 0 !important; max-width: 1px !important; max-height: 1px !important; margin: 0 !important; padding: 0 !important; }
       .ptp-ibs__seg label:has(:checked) { color: var(--accent, #c8a96a); background: color-mix(in srgb, var(--accent, #c8a96a) 10%, transparent); }
       .ptp-ibs__seg label:has(:focus-visible) { outline: 2px solid var(--accent, #c8a96a); outline-offset: -2px; }
       a.ptp-ibs__unread { height: 34px !important; margin: 0 !important; }
@@ -3896,8 +4327,9 @@
       const sorted = [...data].sort((a, b) => b.day - a.day);
       const shown = sorted.slice(0, 8), rest = sorted.slice(8);
       const restDay = rest.reduce((s, d) => s + d.day, 0);
-      const maxDay = Math.max(...shown.map((d) => d.day), restDay, 0.0001);
-      const hbar = (name, day, href) => h('div.ptp-rates__hb', {}, href ? h('a', { href }, name) : h('span', {}, name), h('i', { style: `--w:${((day / maxDay) * 100).toFixed(0)}%` }), h('b', {}, fmt(day)));
+      // Bars compare single torrents with the best one. "Others" is a sum of many, so it gets its number but no bar
+      const maxDay = Math.max(...shown.map((d) => d.day), 0.0001);
+      const hbar = (name, day, href) => h('div.ptp-rates__hb', {}, href ? h('a', { href }, name) : h('span', {}, name), href ? h('i', { style: `--w:${Math.min(100, (day / maxDay) * 100).toFixed(0)}%` }) : h('i', { style: 'visibility:hidden' }), h('b', {}, fmt(day)));
       top = h('div.ptp-rates__card', {}, h('h3', {}, 'What Earns The Most'), h('p', {}, rows.length > 8 ? 'Points per day, top torrents on this page.' : 'Points per day from each torrent.'),
         shown.map((d) => hbar(d.name, d.day, d.href)), rest.length ? hbar(`Others (${rest.length})`, restDay) : '');
     }
@@ -4046,7 +4478,7 @@
       up: P('chevron-up'),
     };
     const RULES = [
-      [/^(remove|delete)\b/, 'trash'], [/^export|csv$/, 'dl'], [/^(new |create|add new)/, 'plus'], [/^my /, 'user'], [/voted|filled/, 'check'], [/subscri/, 'bell'], [/search/, 'search'], [/^edit|rename/, 'pen'],
+      [/^(remove|delete)\b/, 'trash'], [/^manage\b/, 'tool'], [/^export|csv$/, 'dl'], [/^(new |create|add new)/, 'plus'], [/^my /, 'user'], [/voted|filled/, 'check'], [/subscri/, 'bell'], [/search/, 'search'], [/^edit|rename/, 'pen'],
       [/history|log$/, 'clock'], [/bookmark/, 'mark'], [/profile film|film/, 'film'], [/request/, 'req'], [/^add|upload|format$/, 'add'],
       [/encode/, 'tool'], [/refresh|update/, 'refresh'], [/^report|^rp$/, 'flag'], [/quote/, 'quote'],
       [/delete|remove|trash/, 'trash'], [/rules/, 'book'], [/catch up|mark .*read/, 'check'], [/^dl$|download/, 'dl'],
@@ -4536,7 +4968,7 @@
         if (open?.card === card) return;   // Second click: follow the link
         e.preventDefault();
         show(card);
-        open?.el?.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+        open?.el?.scrollIntoView({ block: 'nearest', behavior: calm() ? 'auto' : 'smooth' });
       });
       document.addEventListener('keydown', (e) => { if (e.key === 'Escape') close(); });
     }
@@ -4905,7 +5337,7 @@
       html .ptp-acc__btn:hover { background: #262626; color: var(--text) !important; } html .ptp-acc__btn.is-out:hover { color: #e07a6a !important; }
       html.ptp-ul--account #nav_upload > a { padding: 0 13px !important; border-radius: 8px; background: ${brass}; color: #0a0a0a !important; font-weight: 600; }
       html.ptp-ul--account #nav_upload > a .ptp-nico { display: block; width: 14px; height: 14px; } html.ptp-ul--account #nav_upload > a:hover { background: var(--accent-hover, #dcc08a); }
-      html.ptp-ul--account .ptp-statpill { background: #181818; overflow: hidden; }
+      html.ptp-ul--account .ptp-statpill { flex: none; background: #181818; overflow: hidden; }   /* Never squeezed: on a narrow screen its row scrolls sideways instead */
       html.ptp-ul--account .ptp-statpill > li { display: flex !important; height: 100%; margin: 0 !important; padding: 0 !important; list-style: none; }
       html.ptp-ul--account .ptp-statpill > li + li { border-left: 1px solid #262626; }
       html.ptp-ul--account .ptp-statpill > li > a { padding: 0 11px !important; border-radius: 0; color: var(--muted) !important; font-size: 12.5px; }
@@ -5091,7 +5523,7 @@
   onPageChange(fixYouTube);
 
   if (CONFIG.alignSidebar) {
-    alignSidebar();
+    afterBuild.push(alignSidebar);
     window.addEventListener('load', alignSidebar);
     onResize(alignSidebar);
   }
@@ -5099,17 +5531,18 @@
   // Tables wider than the page (on phones and small windows) scroll sideways inside a frame instead of
   // pushing the whole page wider. Only tables that actually overflow get the frame.
   function fitTables() {
-    for (const t of $$('.thin table.table, .thin table.torrent_table, .thin table.mediainfo, #request_table')) {
+    for (const t of $$('.thin table.table, .thin table.torrent_table, .thin table.mediainfo, #request_table, table.ptp-rates__table')) {
       if (t.parentElement.classList.contains('ptp-xscroll') || !t.offsetParent) continue;
       const box = t.parentElement;
       if (t.scrollWidth > box.clientWidth + 2) {
-        const frame = h('div.ptp-xscroll');
+        const name = (t.caption || t.closest('.panel')?.querySelector('.panel__heading__title') || $('#content .page__title'))?.textContent.replace(/\s+/g, ' ').trim();
+        const frame = h('div.ptp-xscroll', { tabIndex: 0, role: 'region', 'aria-label': (name ? name + ': ' : '') + 'Table, Scrolls Sideways' });
         t.before(frame);
         frame.append(t);
       }
     }
   }
-  fitTables();
+  afterBuild.push(fitTables);
   window.addEventListener('load', fitTables);
   onResize(fitTables);
   onPageChange(fitTables);
@@ -5123,7 +5556,8 @@
       h('span.ptp-f-sep', {}, '|'),
       h('span.ptp-f-me', {}, 'Film Data From IMDb & TMDB'));
     const siteFooter = $('#footer');
-    if (siteFooter) siteFooter.before(footer); else document.body.append(footer);
+    // Inside the page frame either way: outside it, a short page would be one footer taller than the window and scroll
+    if (siteFooter) siteFooter.before(footer); else ($('#wrapper') || document.body).append(footer);
   }
 
   /* ==========================================================================
@@ -5319,7 +5753,7 @@
             image: src ? base + src.replace('/110/', '/300/') : null,
             rating: parseFloat(links[2]?.textContent) || null,
             formats: kind === 'physical'
-              ? ($('.celldiscs:last-child', cell)?.textContent.trim().split(/[\s ]{2,}/).filter(Boolean).map((f) => (f === 'Blu-ray' ? 'BD' : f)) || [])
+              ? ($('.celldiscs:last-child', cell)?.textContent.trim().split(/\s{2,}/).filter(Boolean).map((f) => (f === 'Blu-ray' ? 'BD' : f)) || [])
               : [],
           };
         }).filter(Boolean);
@@ -5747,7 +6181,7 @@
           card.classList.add('is-open');
           drawer.replaceChildren(...notes.map((n) => {
             const li = h('li');
-            li.innerHTML = sanitize(n.html);
+            setSafeHTML(li, n.html);
             if (n.spoiler) { li.classList.add('is-spoiler'); li.title = 'Spoiler: Click To Reveal'; li.addEventListener('click', () => li.classList.toggle('is-revealed')); }
             return li;
           }));
@@ -5998,6 +6432,7 @@
 
   const boot = () => {
     try { main(); } catch (e) { console.warn('[PTP Noir Suite]', e); }
+    for (const f of afterBuild.splice(0)) { try { f(); } catch (e) { console.warn('[PTP Noir Suite]', f.name, e); } }
     const root = document.documentElement;
     requestAnimationFrame(() => {
       root.classList.remove('ptp-boot');

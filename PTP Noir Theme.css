@@ -122,6 +122,8 @@ html {
 html { background: var(--bg); }
 body {
   margin: 0;
+  min-height: 100vh;
+  min-height: 100dvh;          /* Short pages: the backdrop still fills the window */
   background: radial-gradient(ellipse 150% 1400px at 50% -320px, #1d1d1d 0%, #131313 38%, var(--bg) 78%) no-repeat, var(--bg);
   color: var(--text);
   font-family: var(--font);
@@ -190,11 +192,18 @@ html.busy-cursor, html.busy-cursor * { cursor: wait !important; }
    ========================================================================== */
 #wrapper {
   container-type: inline-size;          /* lets the header measure the page (cqw) */
+  display: flex;                        /* a column, so the footer sits at the bottom of the window on short pages */
+  flex-direction: column;
+  min-height: 100vh;
+  min-height: 100dvh;
   margin: 0;
   padding: 0 0 24px;
   --hpad: max(var(--gutter), calc((100cqw - var(--page-max)) / 2 + var(--gutter)));
 }
+#wrapper > * { flex: none; }
+#wrapper > :is(#content, .page__main-content) { flex: 1 0 auto; }
 #wrapper > :not(#header) {
+  width: 100%;
   max-width: var(--page-max);
   margin-left: auto;
   margin-right: auto;
@@ -856,7 +865,7 @@ div.form__input:has(> ul.list--form-column) > :not(ul) { flex-basis: 100%; }
 /* Inbox: radios then the search field, on one line */
 .tabs__panel > .panel.search-form form > input[type="radio"] { margin: 0 -10px 0 0; }
 .tabs__panel > .panel.search-form form > span { flex: 1 1 260px; }
-.tabs__panel > .panel.search-form form > span input { width: 100% !important; }
+.tabs__panel > .panel.search-form form > span input:not([type="radio"], [type="checkbox"], [type="hidden"]) { width: 100% !important; }
 
 
 
@@ -887,9 +896,15 @@ div.form__input:has(> ul.list--form-column) > :not(ul) { flex-basis: 100%; }
 .search-form .grid > .grid__item:has(> .form__label) + .grid__item > input.form__input:is([type="text"], [type="search"], :not([type])) { flex: 1 1 320px; width: auto !important; margin: 0; }
 .search-form .grid > .grid__item:has(> .form__label) + .grid__item > select.form__input { width: auto; margin: 0; }
 .search-form .form__radio-label, .search-form .form__checkbox-label { display: inline-flex; align-items: center; gap: 8px; margin: 0; white-space: nowrap; }
-.search-form .grid > .grid__item > .form__input:has(> ul.list--form-column) { flex: 1; display: block; }
+.search-form .grid > .grid__item > .form__input:has(ul.list--form-column) { flex: 1; display: block; }
+/* Several short lists side by side (Trumpable reasons): one even grid, not a tall single column */
+.search-form .form__input > div:has(> ul.list--form-column) { display: grid; grid-template-columns: repeat(auto-fill, minmax(210px, 1fr)); gap: 8px 16px; }
+.search-form .form__input > div:has(> ul.list--form-column) > ul.list--form-column { display: contents; }
+.search-form .form__input > div:has(> ul.list--form-column) > :not(ul) { grid-column: 1 / -1; }
 .search-form ul.list--form-column { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 8px 16px; margin: 0; padding: 0; float: none; width: auto; }
 .search-form ul.list--form-column > li { margin: 0; }
+.search-form ul.list--form-column > li:has(> input) { display: flex; align-items: flex-start; gap: 8px; }   /* a long label wraps beside its box, not under it */
+.search-form ul.list--form-column > li:has(> input) > input { flex: none; margin-top: 2px; }
 .search-form ul.list--form-column label { display: inline-flex; align-items: center; gap: 8px; }
 .search-form__footer > .grid { display: grid; grid-template-columns: 150px minmax(0, 1fr); gap: 18px; align-items: center; }
 .search-form__footer > .grid > .grid__item { width: auto !important; padding: 0 !important; }
@@ -898,14 +913,21 @@ div.form__input:has(> ul.list--form-column) > :not(ul) { flex-basis: 100%; }
 }
 .search-form__advanced-basic-toggler { text-align: right; margin-bottom: 10px; font-size: 13px; }
 
+/* Upcoming Movies: PTP removes this page's side padding inline; it gets the same gutter as every other page */
+body#upcoming #wrapper > .page__main-content { padding-left: var(--gutter) !important; padding-right: var(--gutter) !important; }
+
+/* Upload/Download History: its small centred search box becomes a full-width bar like the other searches */
+#SnatchData .panel:has(> .panel__body > form input[type="text"]) { display: block !important; width: auto; max-width: none; margin: 0 0 var(--gap); }
+#SnatchData .panel > .panel__body > form:has(input[type="text"]) { display: flex; align-items: center; gap: 8px; }
+#SnatchData .panel > .panel__body > form > input[type="text"] { flex: 1; width: auto; min-width: 0; margin: 0; }
+
 /* Collapsible search ("[-] Search") */
 .toggleable-search-form { margin-bottom: var(--gap); }
 .toggleable-search-form__toggler-container {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  max-width: 920px;
-  margin: 0 auto 8px;
+  margin: 0 0 8px;             /* at the left edge, like the full-width search below it */
 }
 .toggleable-search-form__toggler { color: var(--muted); font-weight: 600; font-size: 13px; cursor: pointer; }
 .toggleable-search-form__toggler:hover { color: var(--text); }
@@ -1947,8 +1969,9 @@ a:not(.ptp-btn):hover { color: var(--accent) !important; }
   body { background: #fff; color: #000; }
 }
 
-/* Panel headings: the site's "Toggle" link is redundant next to the fold button, and title images stay heading-sized */
-.panel__heading:has(> .ptp-fold) > .panel__heading__toggler { display: none !important; }
+/* Panel headings: the site's "Toggle" link is redundant next to the fold button, and title images stay heading-sized. */
+/* Only when the suite added its own fold button: where it turned PTP's toggle into the fold button, that toggle must stay */
+.panel__heading:has(> button.ptp-fold) > .panel__heading__toggler:not(.ptp-fold) { display: none !important; }
 .panel__heading img.bbcode__image { max-height: 28px; width: auto; vertical-align: middle; }
 
 /* Very wide screens: the search fields move into the account row (below this they keep their own row, so they never get squeezed) */
