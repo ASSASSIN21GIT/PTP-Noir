@@ -151,7 +151,8 @@
     dnuOpen: true,                // Upload page: the Do Not Upload list starts open (false starts it folded)
     pageTitles: 'band',           // Page titles: 'band' (a slim bar with the section icon, the title, a line and the buttons) or 'classic' (PTP's large title)
     displayScale: 'auto',         // Everything grows a step at a time on very wide screens ('off' keeps one size everywhere)
-    uploadLayout: 'noir',         // Upload page: 'noir' (three columns, flag chips, switches) or 'off' (PTP's one long column)
+    uploadLayout: 'four',         // Upload page: 'four' (four columns that fit the window), 'three' (three columns, languages picked from a panel),
+                                  // 'noir' (three columns as one long page) or 'off' (PTP's one long column)
     threadsFromStart: true,       // Thread links in forum search results open at the first post, not your last read one
     backToTop: true,              // Scroll buttons that appear on long pages
     scrollButtons: 'pill',        // 'pill' (top over bottom), 'pair' (two round buttons) or 'smart' (one button that flips)
@@ -259,7 +260,7 @@
     staffLayout: [() => CONFIG.staffLayout, (v) => { if (['tiles', 'cards', 'directory', 'off'].includes(v)) CONFIG.staffLayout = v; }],
     dnuOpen: [() => CONFIG.dnuOpen, (v) => { CONFIG.dnuOpen = v; }],
     displayScale: [() => CONFIG.displayScale, (v) => { if (['auto', 'off'].includes(v)) CONFIG.displayScale = v; }],
-    uploadLayout: [() => CONFIG.uploadLayout, (v) => { if (['noir', 'off'].includes(v)) CONFIG.uploadLayout = v; }],
+    uploadLayout: [() => CONFIG.uploadLayout, (v) => { if (['four', 'three', 'noir', 'off'].includes(v)) CONFIG.uploadLayout = v; }],
     backToTop: [() => CONFIG.backToTop, (v) => { CONFIG.backToTop = v; }],
     scrollButtons: [() => CONFIG.scrollButtons, (v) => { CONFIG.scrollButtons = v; }],
     favicon: [() => CONFIG.favicon, (v) => { CONFIG.favicon = v; }],
@@ -435,7 +436,7 @@
   // Each part of the suite runs on its own, so one failing never stops the rest. How long each took is kept in `TIMES`
   // (and on window.ptpNoirTimes for reading from the console): that is how a slow part gets found on a real page
   // Which copy is installed. The version stays the same between test copies, so this is how to tell them apart
-  const BUILD = 'Dec 4 · 09';
+  const BUILD = 'Dec 4 · 10';
   try { document.documentElement.dataset.ptpNoirBuild = BUILD; } catch (e) { /* only a label */ }
   const TIMES = {};
   const safe = (fn) => {
@@ -2463,7 +2464,7 @@
             ['Forums', 'Open Threads At The Start', 'Forum search results open threads at the first post, not your last read one.', toggle('threadsFromStart')],
           ]),
           rows('Upload', '', [
-            ['up', 'Layout', 'Noir: three columns (the film, this release, the description), subtitles as flag chips, switches for the yes/no boxes. Off keeps PTP\'s one long column.', seg('uploadLayout', [['noir', 'Noir'], ['off', 'Off']])],
+            ['up', 'Layout', 'Four Columns: the film, this release, subtitles and the description side by side, sized to fit your window with no scrolling. Three Columns: the same, with subtitles picked from a panel. Long Page: three columns that scroll. Off keeps PTP\'s one long column.', seg('uploadLayout', [['four', 'Four Columns'], ['three', 'Three Columns'], ['noir', 'Long Page'], ['off', 'Off']])],
             ['shield', 'Do Not Upload List Starts Open', 'The list of releases PTP doesn\'t allow, at the top of the upload page. Off starts it folded.', toggle('dnuOpen')],
           ]),
           rows('Wiki And Rules', '', [
@@ -3249,6 +3250,190 @@
   // Upload page: PTP's one long column becomes three (the film, this release, the description), so the form fits in about one
   // screen on a wide window. Nothing is rebuilt: PTP's own rows and fields are moved and restyled, so its scripts, checks and
   // Auto-Fill keep working. Subtitles become flag chips, the yes/no boxes become switches, the file field a drop zone
+  // Four Columns and Three Columns: the upload form is sized to the window so the whole of it shows at once. Rows only move
+  // inside the form, so everything still submits. When the window is too short or narrow, or the Do Not Upload list is open,
+  // the page scrolls as it did; a column that runs long (many artists, edition details) scrolls on its own
+  function fitUpload(form, kind) {
+    const grid = $('.ptp-upl__grid', form);
+    const film = grid && $(':scope > .ptp-upl__card--film', grid), rel = grid && $(':scope > .ptp-upl__card--release', grid), descCard = grid && $(':scope > .ptp-upl__card--desc', grid);
+    if (!film || !rel || !descCard) return;   // The Add Format page keeps its two columns
+    form.classList.add('ptp-upl--fit', 'ptp-upl--' + kind);
+    // The synopsis is writing too: it goes above the description
+    const syn = $('.ptp-upl__f--synopsis', film), desc = $('.ptp-upl__f--desc', descCard);
+    if (syn && desc) { desc.before(syn); const t = $('.ptp-upl__h', descCard); if (t && t.lastChild.nodeType === 3) t.lastChild.textContent = 'Synopsis & Description'; }
+    // The NFO and the upload token are rarely needed: they wait in the bottom bar, next to Preview
+    const bar = $('.ptp-upl__foot', form), spot = bar && ($('.ptp-upl__must', bar) || $('#preview_button', bar));
+    if (spot) for (const r of [$('.ptp-upl__f--nfo', rel), $('.ptp-upl__f--token', rel)]) if (r) { r.classList.add('ptp-upl__inbar'); spot.before(r); }
+    const trump = $('.ptp-upl__f--trump', rel), subs = $('.ptp-upl__f--subs', rel), note = $('.ptp-upl__note', rel);
+    if (kind === 'four' && subs) {
+      // Subtitles get a column of their own, with Trumpable, which is about subtitles too
+      rel.after(h('section.ptp-upl__card.ptp-upl__card--subs', {}, h('div.ptp-upl__h', {}, h('span', { innerHTML: NSVG('captions') }), 'Subtitles'), subs, trump, note));
+    }
+    const extras = $('.ptp-upl__row--extras', rel);
+    if (extras && !extras.children.length) extras.remove();
+    if (kind === 'three' && subs) pickLanguages(subs);
+
+    // Do Not Upload and the announce bar share one line
+    const intro = $('.ptp-upl__intro'), dnu = $('details.ptp-dnu');
+    if (intro) {
+      const top = h('div.ptp-upl__top'); intro.before(top);
+      if (dnu) top.append(dnu);
+      top.append(intro);
+      const about = $('.ptp-upl__about', intro); if (about && !about.title) about.title = about.textContent.replace(/\s+/g, ' ').trim();
+    }
+
+    const footWrap = $('.ptp-upl__footwrap', form), wrapper = $('#wrapper');
+    const size = () => {
+      form.classList.remove('is-fit', 'is-roomy'); grid.style.removeProperty('height');
+      if (!matchMedia('(min-width: 1501px)').matches || dnu?.open) return;
+      const z = parseFloat(getComputedStyle(wrapper || document.body).zoom) || 1;
+      const top = grid.getBoundingClientRect().top + scrollY, foot = footWrap ? footWrap.getBoundingClientRect().height : 0;
+      const room = Math.floor((innerHeight - top - foot) / z - 26);
+      if (room < 460) return;   // Too short to hold it: the page scrolls
+      form.classList.add('is-fit'); form.classList.toggle('is-roomy', room >= 640);
+      grid.style.height = room + 'px';
+    };
+    size();
+    afterBuild.push(size);   // Again once the font is in
+    onResize(size);
+    dnu?.addEventListener('toggle', size);
+    fitUploadStyle();
+  }
+
+  // Three Columns: the languages picked so far show as chips; the full list opens in a panel over the page
+  function pickLanguages(subs) {
+    const box = $('.form__input', subs);
+    if (!box) return;
+    const chips = h('div.ptp-upl__picked');
+    const pick = h('button.ptp-upl__pick', { type: 'button' }, h('span', { innerHTML: NSVG('plus') }), 'Choose Languages');
+    const done = h('button.ptp-upl__pickdone', { type: 'button' }, 'Done');
+    const panel = h('div.ptp-upl__panel', { role: 'dialog', 'aria-label': 'Subtitles' }, h('div.ptp-upl__pickh', {}, h('b', {}, 'Subtitles'), done));
+    const shade = h('div.ptp-upl__shade');
+    box.before(chips, shade, panel); panel.append(box);
+    let seen = null;
+    const refresh = () => {
+      // Only when something changed: rebuilding the row under the pointer would swallow a click on it
+      const now = $$('input:checked', box).map((i) => i.id).join();
+      if (now === seen) return;
+      seen = now;
+      chips.replaceChildren();
+      if ($('.ptp-upl__none > input', box)?.checked) chips.append(h('span.ptp-upl__chip.is-none', {}, 'No Subtitles'));
+      for (const li of $$('li:not(.ptp-upl__none)', box)) {
+        const input = $(':scope > input', li);
+        if (!input?.checked) continue;
+        const x = h('button.ptp-upl__chipx', { type: 'button', title: 'Remove', 'aria-label': 'Remove ' + li.textContent.trim() }, '×');
+        x.addEventListener('click', () => { input.click(); refresh(); });
+        chips.append(h('span.ptp-upl__chip', {}, $('.ptp-flag', li)?.cloneNode(true), h('span', {}, li.textContent.trim()), x));
+      }
+      if (!chips.children.length) chips.append(h('span.ptp-upl__chipnone', {}, 'None Picked Yet'));
+      chips.append(pick);
+    };
+    const open = (on) => {
+      subs.classList.toggle('is-open', on);
+      if (on) (box.querySelector('input:checked') || box.querySelector('input'))?.focus({ preventScroll: true });
+      else { refresh(); pick.focus({ preventScroll: true }); }
+    };
+    pick.addEventListener('click', () => open(true));
+    done.addEventListener('click', () => open(false));
+    shade.addEventListener('click', () => open(false));
+    document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && subs.classList.contains('is-open')) { e.preventDefault(); open(false); } });
+    box.addEventListener('change', () => setTimeout(refresh));   // PTP's own script may untick others; read the boxes after it
+    // A script can tick a box without a click (the browser restoring the form, PTP filling it in): read them again before the chips are looked at
+    subs.closest('form')?.addEventListener('pointerover', () => { if (!subs.classList.contains('is-open')) refresh(); }, { passive: true });
+    afterBuild.push(refresh);
+    refresh();
+  }
+
+  function fitUploadStyle() {
+    if ($('#ptp-noir-upload-fit')) return;
+    document.head.append(h('style', { id: 'ptp-noir-upload-fit' }, `
+      /* Do Not Upload and the announce bar on one line; the list, once opened, takes the full width */
+      .ptp-upl__top { display: flex; flex-wrap: wrap; gap: 12px; align-items: stretch; margin: 0 0 12px; }
+      html .ptp-upl__top > details.ptp-dnu { flex: 0 1 auto; max-width: none; margin: 0 !important; }
+      html .ptp-upl__top > details.ptp-dnu[open] { flex-basis: 100%; }
+      html .ptp-upl__top > details.ptp-dnu > summary { height: 100%; box-sizing: border-box; }
+      html .ptp-upl__top > .ptp-upl__intro { flex: 1 1 520px; min-width: 0; margin: 0; }
+      html .ptp-upl__top .ptp-upl__about { flex: 1 1 auto; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+      @media (max-width: 900px) { html .ptp-upl__top .ptp-upl__about { white-space: normal; } }
+
+      /* Artists: the search box and both buttons on one line, Remove as a small cross */
+      html form.ptp-upl--fit #artistlist tr:not(#AddArtistRow) { grid-template-columns: minmax(0, 1fr) 118px minmax(0, .7fr) auto; }
+      html form.ptp-upl--fit #artistlist tr:not(#AddArtistRow) > td:last-child a { width: 34px; padding: 0; justify-content: center; font-size: 0; }
+      html form.ptp-upl--fit #artistlist tr:not(#AddArtistRow) > td:last-child a::before { content: "×"; font-size: 17px; line-height: 1; }
+      html form.ptp-upl--fit #artistlist tr#AddArtistRow > td { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; }
+      html form.ptp-upl--fit #artistlist tr#AddArtistRow > td > :not(input) { grid-column: 1 / -1; }
+      html form.ptp-upl--fit #artistlist tr#AddArtistRow input[type="text"] { min-width: 0; width: 100% !important; }
+      html form.ptp-upl--fit #artistlist tr#AddArtistRow input[type="button"] { padding-left: 12px !important; padding-right: 12px !important; font-size: 12.5px !important; letter-spacing: .02em !important; }
+
+      /* The NFO button and the upload token in the bottom bar */
+      html form.ptp-upl--fit .ptp-upl__foot .ptp-upl__inbar { display: flex; flex-direction: row; align-items: center; gap: 8px; margin: 0; }
+      html form.ptp-upl--fit .ptp-upl__foot .ptp-upl__inbar:first-of-type, html form.ptp-upl--fit .ptp-upl__foot .ptp-upl__inbar.ptp-upl__f--nfo { margin-left: auto; }
+      html form.ptp-upl--fit .ptp-upl__foot .ptp-upl__inbar.ptp-upl__f--nfo + .ptp-upl__inbar { margin-left: 4px; }
+      html form.ptp-upl--fit .ptp-upl__foot .ptp-upl__inbar > .grid__item { display: flex; align-items: center; gap: 8px; width: auto; padding: 0; }
+      html form.ptp-upl--fit .ptp-upl__foot .ptp-upl__f--nfo > .grid__item:first-child { display: none; }
+      html form.ptp-upl--fit .ptp-upl__foot .ptp-upl__f--token .form__label { margin: 0; font-size: 12px; font-weight: 400; color: var(--faint, #62615d); white-space: nowrap; }
+      html form.ptp-upl--fit .ptp-upl__foot .ptp-upl__f--token input { width: 210px !important; }
+      html form.ptp-upl--fit .ptp-upl__foot :is(.ptp-upl__f--nfo input, .ptp-upl__f--token input) { height: 34px; }
+      html form.ptp-upl--fit .ptp-upl__foot:has(.ptp-upl__inbar) .ptp-upl__must { margin-left: 4px; }
+
+      /* Four columns */
+      form.ptp-upl--four .ptp-upl__grid { grid-template-columns: minmax(0, 1.1fr) minmax(0, .82fr) minmax(0, 1.2fr) minmax(0, 1.1fr); }
+      form.ptp-upl--four .ptp-upl__card--release .ptp-upl__row--4 { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px 12px; }
+      form.ptp-upl--four .ptp-upl__card--release .ptp-upl__row--sw { grid-template-columns: minmax(0, 1fr); gap: 8px; }
+      html form.ptp-upl--four .ptp-upl__card--subs .ptp-upl__f--subs > .grid__item:first-child { display: none; }
+      html form.ptp-upl--four .ptp-upl__card--subs .ptp-upl__f--subs .form__input { grid-template-columns: repeat(auto-fill, minmax(116px, 1fr)); gap: 4px; padding: 0; border: 0; background: none; }
+      html form.ptp-upl--four .ptp-upl__card--subs .ptp-upl__f--subs li:not(.ptp-upl__none) > label { height: 26px; }
+      html form.ptp-upl--four .ptp-upl__card--subs .ptp-upl__f--trump { margin-top: auto; }
+      html form.ptp-upl--four .ptp-upl__card--subs .ptp-upl__f--trump > .grid__item:last-child { display: flex; flex-wrap: wrap; gap: 8px; }
+      html form.ptp-upl--four .ptp-upl__card--subs .ptp-upl__note { font-size: 12px; }
+      html form.ptp-upl--four .ptp-upl__card--subs > .ptp-upl__note:first-of-type:not(:only-of-type) { margin-top: auto; }
+      @media (max-width: 1500px) { form.ptp-upl--four .ptp-upl__grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } form.ptp-upl--four .ptp-upl__grid > .ptp-upl__card--desc { grid-column: auto; } }
+      @media (max-width: 900px) { form.ptp-upl--four .ptp-upl__grid { grid-template-columns: minmax(0, 1fr); } }
+
+      /* Three columns: the picked languages, and the panel with all of them */
+      .ptp-upl__picked { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; min-height: 36px; padding: 5px; border: 1px solid var(--hl); border-radius: 8px; background: rgba(255,255,255,.012); }
+      .ptp-upl__chip { display: inline-flex; align-items: center; gap: 7px; height: 26px; padding: 0 2px 0 7px; border: 1px solid color-mix(in srgb, var(--accent, #c8a96a) 55%, transparent); border-radius: 6px; background: color-mix(in srgb, var(--accent, #c8a96a) 10%, transparent); color: var(--text, #ecebe6); font-size: 12.5px; }
+      .ptp-upl__chip.is-none { padding-right: 9px; }
+      .ptp-upl__chip .ptp-flag { flex: 0 0 auto; }
+      html .ptp-upl__chipx { all: unset; display: inline-grid; place-items: center; width: 20px; height: 20px; border-radius: 4px; color: var(--faint, #62615d); font-size: 15px; line-height: 1; cursor: pointer; }
+      html .ptp-upl__chipx:hover { color: var(--text, #ecebe6); background: rgba(255,255,255,.06); }
+      .ptp-upl__chipnone { padding: 0 6px; font-size: 12.5px; color: var(--faint, #62615d); }
+      html .ptp-upl__pick { all: unset; display: inline-flex; align-items: center; gap: 6px; height: 26px; margin-left: auto; padding: 0 10px; border: 1px dashed #3a3a3a; border-radius: 6px; color: var(--muted, #9b9a95); font-size: 12.5px; cursor: pointer; }
+      html .ptp-upl__pick:hover { color: var(--text, #ecebe6); border-color: #555; }
+      html .ptp-upl__pick:focus-visible, html .ptp-upl__chipx:focus-visible { outline: 2px solid var(--accent, #c8a96a); outline-offset: 1px; }
+      .ptp-upl__pick svg { width: 14px; height: 14px; }
+      .ptp-upl__shade, .ptp-upl__panel { display: none; }
+      .ptp-upl__f--subs.is-open > .grid__item > .ptp-upl__shade { display: block; position: fixed; inset: 0; z-index: 1000; background: rgba(0,0,0,.55); }
+      .ptp-upl__f--subs.is-open > .grid__item > .ptp-upl__panel { display: flex; flex-direction: column; gap: 12px; position: fixed; z-index: 1001; left: 50%; top: 50%; width: min(780px, calc(100vw - 32px)); max-height: calc(100vh - 32px); overflow: auto; transform: translate(-50%, -50%); padding: 16px; border: 1px solid #2c2c2c; border-radius: 12px; background: #141414; box-shadow: 0 24px 60px rgba(0,0,0,.7); }
+      .ptp-upl__pickh { display: flex; align-items: center; justify-content: space-between; font-size: 11px; font-weight: 600; letter-spacing: .16em; text-transform: uppercase; color: var(--muted, #9b9a95); }
+      html .ptp-upl .ptp-upl__panel .form__input { grid-template-columns: repeat(auto-fill, minmax(160px, 1fr)); padding: 0; border: 0; background: none; }
+
+      /* Sized to the window */
+      html form.ptp-upl--fit.is-fit .ptp-upl__grid { align-items: stretch; }
+      html form.ptp-upl--fit.is-fit .ptp-upl__card { overflow: auto; gap: 9px; padding: 14px 16px 12px; scrollbar-width: thin; scrollbar-color: #2a2a2a transparent; }
+      html form.ptp-upl--three.is-fit .ptp-upl__card--release { overflow: visible; }
+      html form.ptp-upl--fit.is-fit .ptp-upl__h { margin: 0; }
+      html form.ptp-upl--fit.is-fit .ptp-upl__f { gap: 4px; }
+      html form.ptp-upl--fit.is-fit .ptp-upl__f--synopsis { flex: 0 0 auto; }
+      html form.ptp-upl--fit.is-fit .ptp-upl__f--synopsis textarea { height: 92px !important; min-height: 92px !important; }
+      html form.ptp-upl--fit.is-fit.is-roomy .ptp-upl__f--synopsis textarea { height: 132px !important; min-height: 132px !important; }
+      html form.ptp-upl--fit.is-fit .ptp-upl__card--desc { overflow: hidden; }
+      html form.ptp-upl--fit.is-fit .ptp-upl__card--desc :is(.ptp-upl__f--desc, .ptp-upl__f--desc > .grid__item, .ptp-upl__f--desc .form__input) { min-height: 0 !important; }
+      html form.ptp-upl--fit.is-fit .ptp-upl__f--desc .form__input { display: flex !important; flex-direction: column; flex: 1 1 0 !important; }
+      html form.ptp-upl--fit.is-fit .ptp-upl__f--desc textarea#release_desc { flex: 1 1 0 !important; min-height: 120px !important; height: auto !important; }
+      /* Tighter when the window is short */
+      html form.ptp-upl--fit.is-fit:not(.is-roomy) .ptp-upl__f--file > .grid__item:last-child { min-height: 44px !important; padding-top: 4px !important; padding-bottom: 4px !important; }
+      html form.ptp-upl--fit.is-fit:not(.is-roomy) .ptp-upl__f--file .ptp-upl__dropt { flex-direction: row; align-items: baseline; gap: 8px; min-width: 0; }
+      html form.ptp-upl--fit.is-fit:not(.is-roomy) .ptp-upl__f--file .ptp-upl__dropt > b { flex: 0 0 auto; }
+      html form.ptp-upl--fit.is-fit:not(.is-roomy) .ptp-upl__f--file .ptp-upl__dropt > small { min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+      html form.ptp-upl--fit.is-fit:not(.is-roomy) .ptp-upl__f--sw .form__input { min-height: 0; padding-top: 6px; padding-bottom: 6px; }
+      html form.ptp-upl--four.is-fit:not(.is-roomy) .ptp-upl__card--subs .ptp-upl__f--subs li:not(.ptp-upl__none) > label { height: 25px; }
+      /* Roomier when it isn't: languages get wide enough for their whole names */
+      html form.ptp-upl--four.is-fit.is-roomy .ptp-upl__card--subs .ptp-upl__f--subs .form__input { grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 5px; }
+      html form.ptp-upl--four.is-fit.is-roomy .ptp-upl__card--subs .ptp-upl__f--subs li:not(.ptp-upl__none) > label { height: 28px; }
+    `));
+  }
+
   safe(function noirUpload() {
     if (location.pathname !== '/upload.php' || CONFIG.uploadLayout === 'off') return;
     const form = $('form#upload_table');
@@ -3425,6 +3610,7 @@
     }
 
     uploadStyle();
+    if (['four', 'three'].includes(CONFIG.uploadLayout)) fitUpload(form, CONFIG.uploadLayout);
   });
 
   // Staff page: teams run from Producer down to Checkers, and Last Seen gets a dot (green inside the last hour, dashed when hidden).
