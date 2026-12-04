@@ -435,7 +435,7 @@
   // Each part of the suite runs on its own, so one failing never stops the rest. How long each took is kept in `TIMES`
   // (and on window.ptpNoirTimes for reading from the console): that is how a slow part gets found on a real page
   // Which copy is installed. The version stays the same between test copies, so this is how to tell them apart
-  const BUILD = 'Dec 4 · 04';
+  const BUILD = 'Dec 4 · 05';
   try { document.documentElement.dataset.ptpNoirBuild = BUILD; } catch (e) { /* only a label */ }
   const TIMES = {};
   const safe = (fn) => {
@@ -599,7 +599,11 @@
     if (!travel) { done?.(); return; }
     const t = foldTime(travel);
     const anims = [];
-    const run = (el, frames, opts) => { try { anims.push(el.animate(open ? frames : frames.slice().reverse(), { duration: t, easing: FOLD_EASE, fill: open ? 'none' : 'forwards', ...opts })); } catch (e) { /* Not animatable here: it simply jumps */ } };
+    // Every animation is made paused, holding its first frame, and they all start together two frames later. The browser needs
+    // a moment to get the moving pieces ready; started at once, the slide ran unseen through that moment and then jumped in
+    const run = (el, frames, opts) => { try { const a = el.animate(open ? frames : frames.slice().reverse(), { duration: t, easing: FOLD_EASE, fill: 'both', ...opts }); a.pause(); anims.push(a); } catch (e) { /* Not animatable here: it simply jumps */ } };
+    const hinted = [];   // Told ahead that they will move, so they are ready before the first frame
+    const hint = (el, what) => { hinted.push([el, el.style.getPropertyValue('will-change'), el.style.getPropertyPriority('will-change')]); el.style.setProperty('will-change', what); };
     hosts.forEach((b, i) => {
       if (!cuts[i]) return;
       const cs = getComputedStyle(b);
@@ -608,20 +612,25 @@
     });
     movers.forEach((m, i) => {
       const dy = (shutTop[i] - shownTop[i]) / scale;
-      if (Math.abs(dy) >= 0.5) run(m, [{ translate: `0 ${dy}px` }, { translate: `0 ${dy * rest}px` }]);
+      if (Math.abs(dy) >= 0.5) { hint(m, 'translate'); run(m, [{ translate: `0 ${dy}px` }, { translate: `0 ${dy * rest}px` }]); }
     });
-    // The contents stay readable the whole way, only a little dimmer at the closed end
-    els.forEach((el) => run(el, [{ opacity: 0.45 }, { opacity: 1 }], open ? { duration: t * 0.5, easing: 'ease-out' } : { easing: 'ease-out' }));
+    // A small box also dims a little at its closed end. A long one doesn't: fading it means preparing all of it, seen or not
+    if (!rest) els.forEach((el) => { if (el.offsetHeight < 900) run(el, [{ opacity: 0.45 }, { opacity: 1 }], open ? { duration: t * 0.5, easing: 'ease-out' } : { easing: 'ease-out' }); });
     let ended = false;
     const end = () => {
       if (ended) return;
       ended = true;
       if (!open) done?.();   // The caller hides the parts; the page is where the slide left it
       anims.forEach((a) => a.cancel());
+      hinted.forEach(([el, v, pr]) => (v ? el.style.setProperty('will-change', v, pr) : el.style.removeProperty('will-change')));
       if (open) done?.();
     };
-    Promise.allSettled(anims.map((a) => a.finished)).then(end);
-    setTimeout(end, t + 200);   // In case an animation never reports back
+    requestAnimationFrame(() => requestAnimationFrame(() => {
+      anims.forEach((a) => a.play());
+      Promise.allSettled(anims.map((a) => a.finished)).then(end);
+      setTimeout(end, t + 300);   // In case an animation never reports back
+    }));
+    setTimeout(end, t + 1500);   // In case the page never draws a frame (a tab in the background)
   }
 
   // The site's own panel toggles ("Toggle"): same chevron, same slide; PTP still saves the state
