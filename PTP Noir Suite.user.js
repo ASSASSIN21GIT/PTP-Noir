@@ -436,7 +436,7 @@
   // Each part of the suite runs on its own, so one failing never stops the rest. How long each took is kept in `TIMES`
   // (and on window.ptpNoirTimes for reading from the console): that is how a slow part gets found on a real page
   // Which copy is installed. The version stays the same between test copies, so this is how to tell them apart
-  const BUILD = 'Dec 4 · 12';
+  const BUILD = 'Dec 4 · 13';
   try { document.documentElement.dataset.ptpNoirBuild = BUILD; } catch (e) { /* only a label */ }
   const TIMES = {};
   const safe = (fn) => {
@@ -568,6 +568,8 @@
   // chevron fetches them, and they are there when the box opens
   const foldWarm = (els) => { for (const el of [].concat(els)) if (el) for (const img of $$('img[loading="lazy"]', el)) img.loading = 'eager'; };
   // After a box opens, the page scrolls just enough to show all of it. A box taller than the window stops with its heading at the top
+  // Folding it again scrolls back to where you were, unless you have scrolled elsewhere in the meantime
+  const revealed = new WeakMap();
   function reveal(box) {
     if (!box || !box.isConnected) return;
     requestAnimationFrame(() => {
@@ -576,8 +578,16 @@
       const over = r.bottom - (innerHeight - 16);
       if (over <= 0) return;
       const dy = Math.min(over, r.top - stuck - 16);
-      if (dy > 4) scrollBy({ top: dy, behavior: calm() ? 'auto' : 'smooth' });
+      if (dy <= 4) return;
+      revealed.set(box, { from: scrollY, to: Math.min(scrollY + dy, document.documentElement.scrollHeight - innerHeight) });
+      scrollBy({ top: dy, behavior: calm() ? 'auto' : 'smooth' });
     });
+  }
+  function unreveal(box) {
+    const at = box && revealed.get(box);
+    if (!at) return;
+    revealed.delete(box);
+    if (Math.abs(scrollY - at.to) < 48) scrollTo({ top: at.from, behavior: calm() ? 'auto' : 'smooth' });
   }
   // Fold-outs of every kind (Before You Upload, the Do Not Upload list, PTP's own spoilers and lists) do the same when you open them.
   // Only after a click or a key, so a box that starts open never moves the page
@@ -585,9 +595,28 @@
     let gesture = 0;
     const mark = () => { gesture = performance.now(); };
     addEventListener('pointerdown', mark, true); addEventListener('keydown', mark, true);
-    document.addEventListener('toggle', (e) => { const d = e.target; if (d.tagName === 'DETAILS' && d.open && performance.now() - gesture < 1500) reveal(d); }, true);
+    document.addEventListener('toggle', (e) => {
+      const d = e.target;
+      if (d.tagName !== 'DETAILS' || d.dataset.ptpSlide || performance.now() - gesture > 1500) return;   // Sliding ones are handled by their slide
+      if (d.open) reveal(d); else unreveal(d);
+    }, true);
   });
+  // The suite's own fold-outs (Do Not Upload, Before You Upload) slide open and shut like every other fold
+  function slideDetails(d) {
+    if (!d || d.dataset.ptpSlide) return;
+    d.dataset.ptpSlide = '1';
+    const sum = $(':scope > summary', d);
+    sum?.addEventListener('click', (e) => {
+      e.preventDefault();
+      if (d.dataset.busy) return;
+      d.dataset.busy = '1';
+      const body = [...d.children].filter((c) => c !== sum);
+      if (!d.open) { d.open = true; slide(body, true, () => { delete d.dataset.busy; }); }
+      else { d.classList.add('is-shutting'); slide(body, false, () => { d.open = false; d.classList.remove('is-shutting'); delete d.dataset.busy; }); }
+    });
+  }
   function slide(els, open, done) {
+    if (!open) { const first = [].concat(els).find(Boolean); unreveal(first && (first.closest('.panel, table, details, .forum-post, section') || first.parentElement)); }
     if (open) { const first = [].concat(els).find(Boolean), box = first && (first.closest('.panel, table, details, .forum-post, section') || first.parentElement), then = done; done = () => { then?.(); reveal(box); }; }
     // Only what is actually on screen slides: a twin in a hidden tab would never finish and would hold the others open
     els = [].concat(els).filter((el) => el && el.isConnected && el.getClientRects().length);
@@ -2994,6 +3023,7 @@
     box.before(card);
     head.style.setProperty('display', 'none', 'important');
     card.append(box);
+    slideDetails(card);
     // Two-column list: name and comment on one line, entries flowing into two columns across the full width
     const table = $('table', box);
     if (table) {
@@ -3022,7 +3052,7 @@
       .ptp-dnu__i, .ptp-dnu__c { display: inline-flex; color: var(--accent, #c8a96a); }
       .ptp-dnu__i svg, .ptp-dnu__c svg { width: 18px; height: 18px; }
       .ptp-dnu__c { color: var(--muted, #9b9a95); transition: transform .2s; }
-      details.ptp-dnu[open] .ptp-dnu__c { transform: rotate(180deg); }
+      details.ptp-dnu[open]:not(.is-shutting) .ptp-dnu__c { transform: rotate(180deg); }
       .ptp-dnu__n { height: 22px; padding: 0 8px; display: inline-flex; align-items: center; border: 1px solid var(--border-strong, #333); border-radius: 4px; color: var(--muted, #9b9a95); font-size: 11.5px; }
       .ptp-dnu__sp { flex: 1; }
       details.ptp-dnu > div { padding: 0 16px 16px; width: auto !important; max-width: none !important; margin: 0 !important; }
@@ -3053,7 +3083,7 @@
       .ptp-upl__about { min-width: 0; line-height: 1.45; }
       .ptp-upl__ann { display: flex; align-items: center; gap: 10px; margin-left: auto; flex: none; }
       .ptp-upl__ann em { font-style: normal; font-size: 10.5px; font-weight: 600; letter-spacing: .14em; text-transform: uppercase; color: var(--faint, #62615d); white-space: nowrap; }
-      html .ptp-upl__ann input[type="text"] { width: 440px !important; max-width: 34vw; height: 28px; margin: 0; padding: 0 10px; font: 12px ui-monospace, Menlo, Consolas, monospace; color: var(--muted, #9b9a95); }
+      html .ptp-upl__ann input[type="text"] { width: calc(var(--ptp-ann, 60) * 1ch + 22px) !important; max-width: 46vw;   /* The whole link shows */ height: 28px; margin: 0; padding: 0 10px; font: 12px ui-monospace, Menlo, Consolas, monospace; color: var(--muted, #9b9a95); }
       .ptp-upl__copy { all: unset; box-sizing: border-box; display: inline-flex; align-items: center; gap: 6px; height: 28px; padding: 0 10px; border: 1px solid var(--border-strong, #333); border-radius: 6px; background: var(--raised, #181818); color: var(--muted, #9b9a95); font-size: 12px; cursor: pointer; white-space: nowrap; }
       .ptp-upl__copy:hover { color: var(--text, #ecebe6); border-color: color-mix(in srgb, var(--accent, #c8a96a) 45%, transparent); } .ptp-upl__copy:focus-visible { outline: 2px solid var(--accent, #c8a96a); outline-offset: 2px; }
       .ptp-upl__copy span { display: inline-flex; } .ptp-upl__copy svg { width: 13px; height: 13px; } .ptp-upl__copy b { font-weight: 500; }
@@ -3186,7 +3216,7 @@
       .ptp-upl__rules > summary { display: flex; align-items: center; gap: 10px; cursor: pointer; list-style: none; } .ptp-upl__rules > summary::-webkit-details-marker { display: none; }
       .ptp-upl__rules > summary > span:first-child { display: inline-flex; flex: none; color: var(--accent, #c8a96a); } .ptp-upl__rules > summary svg { width: 16px; height: 16px; }
       .ptp-upl__rules > summary b { flex: none; font-weight: 600; color: var(--text, #ecebe6); } .ptp-upl__rules > summary > span:nth-of-type(2) { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-      .ptp-upl__rules > summary i { display: inline-flex; flex: none; color: var(--faint, #62615d); transition: transform .2s; } .ptp-upl__rules[open] > summary i { transform: rotate(180deg); } .ptp-upl__rules[open] > summary > span:nth-of-type(2) { visibility: hidden; }
+      .ptp-upl__rules > summary i { display: inline-flex; flex: none; color: var(--faint, #62615d); transition: transform .2s; } .ptp-upl__rules[open]:not(.is-shutting) > summary i { transform: rotate(180deg); } .ptp-upl__rules[open] > summary > span:nth-of-type(2) { visibility: hidden; }
       .ptp-upl__rules > summary:focus-visible { outline: 2px solid var(--accent, #c8a96a); outline-offset: 3px; border-radius: 4px; }
       .ptp-upl__rules > div { padding: 8px 0 2px 26px; line-height: 1.55; } .ptp-upl__rules > div p { margin: 0 0 6px; } html .ptp-upl .ptp-upl__rules a { color: var(--accent, #c8a96a); }
       .ptp-upl__must { margin-left: auto; color: var(--faint, #62615d); font-size: 12px; white-space: nowrap; }
@@ -3604,6 +3634,7 @@
         must ? h('span.ptp-upl__must', { title: must.textContent.trim() }, 'Preview First To Unlock Upload') : null,
         preview, post);
       foot.replaceChildren(bar);
+      slideDetails($('.ptp-upl__rules', bar));
       foot.classList.add('ptp-upl__footwrap');
     }
 
@@ -3618,7 +3649,7 @@
         const done = (ok) => { $('b', copy).textContent = ok ? 'Copied' : 'Press Ctrl+C'; if (!ok) ann.select(); setTimeout(() => { $('b', copy).textContent = 'Copy'; }, 1600); };
         navigator.clipboard?.writeText(ann.value).then(() => done(true), () => done(false)) ?? done(false);
       });
-      if (ann) { ann.readOnly = true; ann.removeAttribute('size'); }
+      if (ann) { ann.readOnly = true; ann.removeAttribute('size'); ann.style.setProperty('--ptp-ann', String(ann.value.length)); }
       const strip = h('div.ptp-upl__intro', {}, h('span.ptp-upl__introi', { innerHTML: NSVG('file-info') }), about ? h('span.ptp-upl__about', {}, [...about.childNodes]) : null,
         ann ? h('span.ptp-upl__ann', {}, h('em', {}, 'Your Announce URL'), ann, copy) : null);
       [...olds][0].before(strip);
