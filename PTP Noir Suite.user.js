@@ -151,6 +151,7 @@
     dnuOpen: true,                // Upload page: the Do Not Upload list starts open (false starts it folded)
     pageTitles: 'band',           // Page titles: 'band' (a slim bar with the section icon, the title, a line and the buttons) or 'classic' (PTP's large title)
     displayScale: 'auto',         // Everything grows a step at a time on very wide screens ('off' keeps one size everywhere)
+    foldMemory: 'kind',           // A folded box stays folded on every page of its kind ('kind'), or only on the movie, profile or thread you folded it on ('page')
     uploadLayout: 'four',         // Upload page: 'four' (four columns that fit the window), 'three' (three columns, languages picked from a panel),
                                   // 'noir' (three columns as one long page) or 'off' (PTP's one long column)
     threadsFromStart: true,       // Thread links in forum search results open at the first post, not your last read one
@@ -260,6 +261,7 @@
     staffLayout: [() => CONFIG.staffLayout, (v) => { if (['tiles', 'cards', 'directory', 'off'].includes(v)) CONFIG.staffLayout = v; }],
     dnuOpen: [() => CONFIG.dnuOpen, (v) => { CONFIG.dnuOpen = v; }],
     displayScale: [() => CONFIG.displayScale, (v) => { if (['auto', 'off'].includes(v)) CONFIG.displayScale = v; }],
+    foldMemory: [() => CONFIG.foldMemory, (v) => { if (['kind', 'page'].includes(v)) CONFIG.foldMemory = v; }],
     uploadLayout: [() => CONFIG.uploadLayout, (v) => { if (['four', 'three', 'noir', 'off'].includes(v)) CONFIG.uploadLayout = v; }],
     backToTop: [() => CONFIG.backToTop, (v) => { CONFIG.backToTop = v; }],
     scrollButtons: [() => CONFIG.scrollButtons, (v) => { CONFIG.scrollButtons = v; }],
@@ -442,7 +444,7 @@
   // Each part of the suite runs on its own, so one failing never stops the rest. How long each took is kept in `TIMES`
   // (and on window.ptpNoirTimes for reading from the console): that is how a slow part gets found on a real page
   // Which copy is installed. The version stays the same between test copies, so this is how to tell them apart
-  const BUILD = 'Dec 4 · 18';
+  const BUILD = 'Dec 4 · 20';
   try { document.documentElement.dataset.ptpNoirBuild = BUILD; } catch (e) { /* only a label */ }
   const TIMES = {};
   const safe = (fn) => {
@@ -735,14 +737,41 @@
   wireSiteToggles();
   onPageChange(wireSiteToggles);
 
-  // Every other box gets the same chevron, so all of them fold; each one remembers its state per kind of page
+  // Every other box gets the same chevron, so all of them fold, and each one remembers whether it was folded.
+  // Folds are kept in Tampermonkey's storage, so clearing PTP's site data or moving to another browser with Tampermonkey sync keeps
+  // them. Remembering per page and keeping boxes with the same heading apart are ideas from PTP Toggler by takeheed
+  // (forums.php?action=viewthread&threadid=47412&postid=2643910)
   const FOLD_KEY = 'ptp-noir-folds';
+  const foldStore = {
+    read() {
+      let all = null;
+      try { all = typeof GM_getValue === 'function' ? GM_getValue('noirFolds', null) : null; } catch (e) { all = null; }
+      if (all && typeof all === 'object') return all;
+      // First run: bring over what the browser kept before
+      try { all = JSON.parse(localStorage.getItem(FOLD_KEY) || '{}') || {}; } catch (e) { all = {}; }
+      this.write(all);
+      return all;
+    },
+    write(all) {
+      try { if (typeof GM_setValue === 'function') { GM_setValue('noirFolds', all); return; } } catch (e) { /* falls back below */ }
+      try { localStorage.setItem(FOLD_KEY, JSON.stringify(all)); } catch (e) { /* private mode */ }
+    },
+    set(name, open) { const all = this.read(); if (open) delete all[name]; else all[name] = 0; this.write(all); },
+  };
+  // This Page Only: the page's own number (a movie, profile or thread) is part of the name; the page of results or the post you came in on is not
+  const foldPage = () => {
+    const kind = location.pathname.replace(/^\/|\.php$/g, '') || 'index';
+    if (CONFIG.foldMemory !== 'page') return kind;
+    const q = new URLSearchParams(location.search), id = q.get('id') || q.get('threadid') || q.get('userid');
+    return id ? `${kind}?${q.get('action') ? q.get('action') + '&' : ''}${id}` : kind;
+  };
   function foldEveryBox() {
-    let saved = {};
-    try { saved = JSON.parse(localStorage.getItem(FOLD_KEY) || '{}') || {}; } catch (e) { saved = {}; }
-    const page = (location.pathname.replace(/^\/|\.php$/g, '') || 'index');
+    const saved = foldStore.read();
+    const page = foldPage();
+    const seenNames = new Map();   // Two boxes with the same heading each keep their own state: the second is "name:2"
     for (const box of $$('.panel, table.table--panel-like, #reply_box')) {
-      if (box.dataset.ptpFoldBox || box.classList.contains('ptp-panel') || box.classList.contains('box_albumart')) continue;
+      if (box.dataset.ptpFoldName) { seenNames.set(box.dataset.ptpFoldBase, (seenNames.get(box.dataset.ptpFoldBase) || 0) + 1); continue; }
+      if (box.classList.contains('ptp-panel') || box.classList.contains('box_albumart')) continue;
       if (box.matches('#torrent-table, .torrent_table')) continue;   // The torrent list has Reveal All / Close All instead
       if (box.tagName === 'TABLE' && box.tHead?.rows[0]?.cells.length !== 1) continue;   // Only card-like tables with one heading cell, not lists with columns
       if (box.parentElement.closest('.panel, table')) continue;   // Boxes inside boxes follow their parent
@@ -752,7 +781,11 @@
       const parts = () => (isTable ? [...box.tBodies, box.tFoot] : [...box.children].filter((c) => c !== head && c.tagName !== 'SCRIPT')).filter(Boolean);
       if (!parts().length) continue;
       box.dataset.ptpFoldBox = '1';
-      const name = page + ':' + (box.id || (isTable ? box.tHead : head).textContent.replace(/\(.*?\)|\d[\d,.]*/g, '').replace(/\s+/g, ' ').trim().slice(0, 40));
+      const base = page + ':' + (box.id || (isTable ? box.tHead : head).textContent.replace(/\(.*?\)|\d[\d,.]*/g, '').replace(/\s+/g, ' ').trim().slice(0, 40));
+      const nth = (seenNames.get(base) || 0) + 1;
+      seenNames.set(base, nth);
+      const name = nth > 1 ? `${base}:${nth}` : base;   // The first keeps the name it always had, so folds saved before still apply
+      box.dataset.ptpFoldBase = base; box.dataset.ptpFoldName = name;
       let open = saved[name] !== 0;
       box.classList.add('ptp-foldbox');
       box.classList.toggle('is-collapsed', !open);
@@ -763,7 +796,7 @@
         fold.dataset.busy = '1';
         open = !open;
         foldPaint(fold, open);
-        try { const all = JSON.parse(localStorage.getItem(FOLD_KEY) || '{}') || {}; if (open) delete all[name]; else all[name] = 0; localStorage.setItem(FOLD_KEY, JSON.stringify(all)); } catch (e) { /* private mode */ }
+        foldStore.set(name, open);
         if (!open) slide(parts(), false, () => { box.classList.add('is-collapsed'); delete fold.dataset.busy; });
         else { box.classList.remove('is-collapsed'); slide(parts(), true, () => { delete fold.dataset.busy; }); }
       };
@@ -2513,6 +2546,7 @@
             ['tab', 'Noir Tab Icon', 'The film-frame P in your browser tab.', toggle('favicon')],
             ['award', 'Icons', 'Noir draws every icon and PTP badge in one line style; Classic keeps the earlier icons and PTP\'s own badges.', seg('iconSet', [['noir', 'Noir'], ['classic', 'Classic']])],
             ['align', 'Line Up Side Cards', 'Side cards start level with the posters and panels beside them.', toggle('alignSidebar')],
+            ['list', 'Remember Folded Boxes', 'Everywhere: a box you fold stays folded on every page of its kind, say every profile. This Page Only: just on the movie, profile or thread where you folded it.', seg('foldMemory', [['kind', 'Everywhere'], ['page', 'This Page Only']])],
           ]),
           rows('Forums', 'Animated images show one still frame. Hover over one to play it.', [
             ['pause', 'Freeze Animated Avatars', 'Profile pictures beside forum posts and comments.', toggle('freezeAvatars')],
@@ -3666,6 +3700,39 @@
 
     uploadStyle();
     if (['four', 'three'].includes(CONFIG.uploadLayout)) fitUpload(form, CONFIG.uploadLayout);
+  });
+
+  // Browse, list view: the Bookmark link is a bookmark icon, filled in brass once the movie is bookmarked. The words stay as its tooltip,
+  // and for screen readers. PTP rewrites the link when you click it; the page watcher repaints it
+  safe(function listBookmarks() {
+    if (!$('.basic-movie-list')) return;
+    const paint = () => {
+      for (const a of $$('.basic-movie-list__movie__bookmark a')) {
+        const label = a.textContent.trim();
+        if (!label || (a.dataset.ptpBm === label && $('svg', a))) continue;
+        const on = /^remove/i.test(label), was = a.dataset.ptpBm;
+        a.dataset.ptpBm = label;
+        a.classList.add('ptp-bm'); a.classList.toggle('is-on', on);
+        a.title = on ? 'Remove From Bookmarks' : 'Add To Bookmarks';
+        a.setAttribute('aria-label', a.title);
+        a.innerHTML = NSVG('bookmark') + '<span class="ptp-bm__t"></span>';
+        a.lastChild.textContent = label;
+        if (was !== undefined && was !== label && !calm()) { a.classList.remove('is-pop'); void a.offsetWidth; a.classList.add('is-pop'); }
+      }
+    };
+    paint();
+    onPageChange(paint);
+    if (!$('#ptp-noir-bm')) document.head.append(h('style', { id: 'ptp-noir-bm' }, `
+      html a.ptp-bm { display: inline-grid; place-items: center; width: 28px; height: 28px; margin: -6px -6px 0 0; border-radius: 6px; color: var(--faint, #62615d); transition: color .2s, background-color .2s; }
+      html a.ptp-bm:hover { color: var(--accent, #c8a96a); background: rgba(255,255,255,.05); }
+      html a.ptp-bm:focus-visible { outline: 2px solid var(--accent, #c8a96a); outline-offset: 1px; }
+      html a.ptp-bm svg { width: 17px; height: 17px; }
+      html a.ptp-bm.is-on { color: var(--accent, #c8a96a); }
+      html a.ptp-bm.is-on svg path { fill: currentColor; }
+      .ptp-bm__t { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+      html a.ptp-bm.is-pop svg { animation: ptp-bm-pop .34s cubic-bezier(.3, 1.4, .5, 1); }
+      @keyframes ptp-bm-pop { 40% { transform: scale(1.25); } }
+    `));
   });
 
   // Staff page: teams run from Producer down to Checkers, and Last Seen gets a dot (green inside the last hour, dashed when hidden).
