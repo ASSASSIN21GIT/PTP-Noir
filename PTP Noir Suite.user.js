@@ -445,7 +445,7 @@
   // Each part of the suite runs on its own, so one failing never stops the rest. How long each took is kept in `TIMES`
   // (and on window.ptpNoirTimes for reading from the console): that is how a slow part gets found on a real page
   // Which copy is installed. The version stays the same between test copies, so this is how to tell them apart
-  const BUILD = 'Dec 4 · 23';
+  const BUILD = 'Dec 4 · 26';
   try { document.documentElement.dataset.ptpNoirBuild = BUILD; } catch (e) { /* only a label */ }
   const TIMES = {};
   const safe = (fn) => {
@@ -6504,7 +6504,11 @@
           .replace('{Title}', movieName).replace('{Year}', movieYear)
           .replace('{Resolution}', isUHD ? H.uhdRes : H.hdRes)
           .replace('{Type}', isDisc ? H.discType : H.remuxType)
-          .replace('{Group}', row.dataset.releasegroup || 'Unknown');
+          .replace('{Group}', row.dataset.releasegroup || 'Unknown')
+          // Characters a file name can't have (< > : " / \ | ? *) become a space: "Mission: Impossible" → "Mission Impossible",
+          // "Face/Off" → "Face Off". One space at a time, and no dot or space at the very end, which Windows refuses too
+          .replace(/[<>:"/\\|?*\u0000-\u001f]/g, ' ')
+          .replace(/\s{2,}/g, ' ').replace(/^\s+|[\s.]+$/g, '');
         const copy = h('a.ptp-hlb.ptp-hlb--copy', { title: fileName }, 'Copy');
         copy.addEventListener('click', (e) => {
           e.preventDefault(); e.stopPropagation();
