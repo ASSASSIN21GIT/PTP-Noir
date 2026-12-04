@@ -162,6 +162,7 @@
     linkStyle: 'account',         // Your links beside the search: 'account', 'icons', 'capsules', 'caps' or 'classic'
     stylesheetView: 'cards',      // Stylesheet settings page: 'cards' or 'rows' (switch on the page; it remembers)
     profileCard: true,            // Profile pages: header card, stat tiles, ranking bars (false keeps PTP's layout)
+    movieTitle: 'facts',          // Movie pages: 'facts' (the title with its year, and the director, runtime, language and IMDb rating on a line below) or 'classic'
     commentStyle: 'rail',         // Comments on movie pages: 'rail' (vote in its own column), 'badge', 'meter' or 'thread'
     cardHover: 'expand',          // Movie cards in the cover grid: 'expand', 'lift', 'drawer' (opens on click), 'peek' or 'ptp' (the site's own)
 
@@ -249,6 +250,7 @@
     posterLinks: [() => CONFIG.upcoming.posterLinks, (v) => { CONFIG.upcoming.posterLinks = v; }],
     menuStyle: [() => CONFIG.menuStyle, (v) => { if (['icons', 'capsule', 'caps', 'tiles', 'underline', 'classic'].includes(v)) CONFIG.menuStyle = v; }],
     linkStyle: [() => CONFIG.linkStyle, (v) => { if (['account', 'icons', 'capsules', 'caps', 'classic'].includes(v)) CONFIG.linkStyle = v; }],
+    movieTitle: [() => CONFIG.movieTitle, (v) => { if (['facts', 'classic'].includes(v)) CONFIG.movieTitle = v; }],
     commentStyle: [() => CONFIG.commentStyle, (v) => { if (['rail', 'badge', 'meter', 'thread'].includes(v)) CONFIG.commentStyle = v; }],
     cardHover: [() => CONFIG.cardHover, (v) => { if (['expand', 'lift', 'drawer', 'peek', 'ptp'].includes(v)) CONFIG.cardHover = v; }],
     iconSet: [() => CONFIG.iconSet, (v) => { if (['noir', 'classic'].includes(v)) CONFIG.iconSet = v; }],
@@ -444,7 +446,7 @@
   // Each part of the suite runs on its own, so one failing never stops the rest. How long each took is kept in `TIMES`
   // (and on window.ptpNoirTimes for reading from the console): that is how a slow part gets found on a real page
   // Which copy is installed. The version stays the same between test copies, so this is how to tell them apart
-  const BUILD = 'Dec 4 · 20';
+  const BUILD = 'Dec 4 · 21';
   try { document.documentElement.dataset.ptpNoirBuild = BUILD; } catch (e) { /* only a label */ }
   const TIMES = {};
   const safe = (fn) => {
@@ -2521,6 +2523,7 @@
             ['x', 'Hide Forced Subtitles', '', toggle('subsForced'), 'subtitles'],
           ]),
           rows('Movie Details', 'Panels added from IMDb.', [
+            ['film', 'Title', 'Facts: the title with its year, and the director, runtime, language and IMDb rating on a line below. Classic keeps PTP\'s one line.', seg('movieTitle', [['facts', 'Facts'], ['classic', 'Classic']])],
             ['users', 'Cast Photos', 'Photos for the cast, in billing order.', toggle('castPhotos')],
             ['grid', 'Main Cast Rows', 'Rows shown before Supporting Cast.', seg('castRows', [['1', '1'], ['2', '2'], ['all', 'All']]), 'castPhotos'],
             ['shield', 'Ratings & Parents Guide', 'Severity bars with notes you can open.', toggle('parentsGuide')],
@@ -3732,6 +3735,58 @@
       .ptp-bm__t { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
       html a.ptp-bm.is-pop svg { animation: ptp-bm-pop .34s cubic-bezier(.3, 1.4, .5, 1); }
       @keyframes ptp-bm-pop { 40% { transform: scale(1.25); } }
+    `));
+  });
+
+  // Movie pages: the title with its year, and a line of facts below: the director, runtime, language and IMDb rating, each taken from
+  // the page itself. Anything the page doesn't have is left out, and a title this can't read stays as PTP wrote it
+  safe(function noirMovieTitle() {
+    if (CONFIG.movieTitle === 'classic' || location.pathname !== '/torrents.php' || !new URLSearchParams(location.search).get('id')) return;
+    const head = $('#content .thin > h2.page__title');
+    if (!head || head.classList.contains('ptp-mt') || !$('#movie-ratings-table, .sidebar')) return;
+    const people = $$(':scope > a.artist-info-link', head);
+    const lead = [...head.childNodes].filter((n) => !people.includes(n) && !(n.nodeType === 1 && n.matches('a.artist-info-link'))).map((n) => n.textContent).join('').replace(/\s+/g, ' ').trim();
+    const m = lead.match(/^(.+?)\s*\((\d{4})\)\s*(?:by\b[\s,&and]*)?$/i);
+    if (!m) return;
+    const [, title, year] = m;
+    // The Movie Info card: "Runtime: 1h 49mn", "Language: English"
+    const info = (label) => {
+      const row = $$('.sidebar .panel__body > div').find((d) => new RegExp(`^\\s*${label}s?:`, 'i').test(d.textContent));
+      return row ? row.textContent.replace(/^[^:]*:\s*/, '').replace(/\s+/g, ' ').trim() : '';
+    };
+    const runtime = info('Runtime').replace(/(\d+)\s*mn\b/i, '$1m').replace(/(\d+)\s*min\b/i, '$1m');
+    const langs = info('Language').split(/\s*,\s*/).filter(Boolean);
+    const imdbLink = $('#imdb-title-link');
+    const rating = imdbLink?.closest('td')?.nextElementSibling?.querySelector('span.rating')?.textContent.trim();
+    const facts = h('div.ptp-mt__facts');
+    const fact = (key, ...value) => facts.append(h('span.ptp-mt__f', {}, key ? h('span.ptp-mt__k', {}, key) : null, ...value));
+    if (people.length) {
+      const who = h('span.ptp-mt__who');
+      people.forEach((a, i) => { if (i) who.append(i === people.length - 1 ? ' & ' : ', '); who.append(a); });   // The same links, moved: their pop-ups keep working
+      fact(people.length > 1 ? 'Directors' : 'Director', who);
+    }
+    if (/\d/.test(runtime)) fact('', runtime);
+    if (langs.length) fact('', langs.slice(0, 3).join(', ') + (langs.length > 3 ? ` +${langs.length - 3}` : ''));
+    if (rating && /\d/.test(rating)) {
+      const v = h('span.ptp-mt__imdb', {}, rating);
+      fact('IMDb', imdbLink?.getAttribute('href') ? h('a.ptp-mt__imdbl', { href: imdbLink.href, target: '_blank', rel: 'noopener', title: 'Open On IMDb' }, v) : v);
+    }
+    head.replaceChildren(h('span.ptp-mt__t', {}, title), ' ', h('span.ptp-mt__y', {}, `(${year})`));
+    head.classList.add('ptp-mt');
+    if (facts.children.length) head.after(facts);
+    if (!$('#ptp-noir-mt')) document.head.append(h('style', { id: 'ptp-noir-mt' }, `
+      html #content h2.page__title.ptp-mt { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 14px; margin: 4px 0 0 !important; line-height: 1.15; }
+      .ptp-mt__t { font-size: 34px; font-weight: 700; letter-spacing: -.01em; color: var(--text, #ecebe6); }
+      .ptp-mt__y { font-size: 25px; font-weight: 300; color: var(--faint, #62615d); font-variant-numeric: tabular-nums; }
+      .ptp-mt__facts { display: flex; flex-wrap: wrap; align-items: baseline; row-gap: 4px; margin: 8px 0 16px; font-size: 14px; font-weight: 500; color: var(--text, #ecebe6); }
+      .ptp-mt__f { display: inline-flex; align-items: baseline; gap: 7px; padding: 0 14px; border-left: 1px solid #2c2c2c; }
+      .ptp-mt__f:first-child { padding-left: 0; border-left: 0; }
+      .ptp-mt__k { font-size: 10.5px; font-weight: 600; letter-spacing: .14em; text-transform: uppercase; color: var(--faint, #62615d); }
+      html .ptp-mt__who a { color: var(--text, #ecebe6) !important; font-weight: 600; }
+      html .ptp-mt__who a:hover, html a.ptp-mt__imdbl:hover .ptp-mt__imdb { color: var(--accent, #c8a96a) !important; text-decoration: underline; text-underline-offset: 3px; }
+      .ptp-mt__imdb { color: var(--accent, #c8a96a); font-weight: 700; }
+      html #content h2.page__title.ptp-mt + .ptp-mt__facts + .linkbox { margin-top: 0; }
+      @media (max-width: 700px) { .ptp-mt__t { font-size: 24px; } .ptp-mt__y { font-size: 18px; } .ptp-mt__facts { font-size: 13px; } .ptp-mt__f { padding: 0 10px; } }
     `));
   });
 
