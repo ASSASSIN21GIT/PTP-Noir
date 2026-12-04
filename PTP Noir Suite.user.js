@@ -436,7 +436,7 @@
   // Each part of the suite runs on its own, so one failing never stops the rest. How long each took is kept in `TIMES`
   // (and on window.ptpNoirTimes for reading from the console): that is how a slow part gets found on a real page
   // Which copy is installed. The version stays the same between test copies, so this is how to tell them apart
-  const BUILD = 'Dec 4 · 11';
+  const BUILD = 'Dec 4 · 12';
   try { document.documentElement.dataset.ptpNoirBuild = BUILD; } catch (e) { /* only a label */ }
   const TIMES = {};
   const safe = (fn) => {
@@ -567,7 +567,28 @@
   // Pictures in a closed box are only fetched when it opens, so they used to pop in after the slide. Reaching for the
   // chevron fetches them, and they are there when the box opens
   const foldWarm = (els) => { for (const el of [].concat(els)) if (el) for (const img of $$('img[loading="lazy"]', el)) img.loading = 'eager'; };
+  // After a box opens, the page scrolls just enough to show all of it. A box taller than the window stops with its heading at the top
+  function reveal(box) {
+    if (!box || !box.isConnected) return;
+    requestAnimationFrame(() => {
+      const r = box.getBoundingClientRect();
+      const head = $('#header'), stuck = head && /sticky|fixed/.test(getComputedStyle(head).position) ? head.getBoundingClientRect().bottom : 0;
+      const over = r.bottom - (innerHeight - 16);
+      if (over <= 0) return;
+      const dy = Math.min(over, r.top - stuck - 16);
+      if (dy > 4) scrollBy({ top: dy, behavior: calm() ? 'auto' : 'smooth' });
+    });
+  }
+  // Fold-outs of every kind (Before You Upload, the Do Not Upload list, PTP's own spoilers and lists) do the same when you open them.
+  // Only after a click or a key, so a box that starts open never moves the page
+  safe(function revealOnOpen() {
+    let gesture = 0;
+    const mark = () => { gesture = performance.now(); };
+    addEventListener('pointerdown', mark, true); addEventListener('keydown', mark, true);
+    document.addEventListener('toggle', (e) => { const d = e.target; if (d.tagName === 'DETAILS' && d.open && performance.now() - gesture < 1500) reveal(d); }, true);
+  });
   function slide(els, open, done) {
+    if (open) { const first = [].concat(els).find(Boolean), box = first && (first.closest('.panel, table, details, .forum-post, section') || first.parentElement), then = done; done = () => { then?.(); reveal(box); }; }
     // Only what is actually on screen slides: a twin in a hidden tab would never finish and would hold the others open
     els = [].concat(els).filter((el) => el && el.isConnected && el.getClientRects().length);
     const set = (el, k, v) => el.style.setProperty(k, v, 'important');
@@ -3273,24 +3294,18 @@
     if (extras && !extras.children.length) extras.remove();
     if (kind === 'three' && subs) pickLanguages(subs);
 
-    // Do Not Upload and the announce bar share one line
-    const intro = $('.ptp-upl__intro'), dnu = $('details.ptp-dnu');
-    if (intro) {
-      const top = h('div.ptp-upl__top'); intro.before(top);
-      if (dnu) top.append(dnu);
-      top.append(intro);
-      const about = $('.ptp-upl__about', intro); if (about && !about.title) about.title = about.textContent.replace(/\s+/g, ' ').trim();
-    }
+    const dnu = $('details.ptp-dnu');
 
     const footWrap = $('.ptp-upl__footwrap', form), wrapper = $('#wrapper');
     const size = () => {
-      form.classList.remove('is-fit', 'is-roomy'); grid.style.removeProperty('height');
-      if (!matchMedia('(min-width: 1501px)').matches || dnu?.open) return;
+      form.classList.remove('is-roomy'); grid.style.removeProperty('height');
+      if (!matchMedia('(min-width: 1501px)').matches || dnu?.open) { form.classList.remove('is-fit'); return; }
+      form.classList.add('is-fit');   // Measured with the slimmer bars it will have
       const z = parseFloat(getComputedStyle(wrapper || document.body).zoom) || 1;
       const top = grid.getBoundingClientRect().top + scrollY, foot = footWrap ? footWrap.getBoundingClientRect().height : 0;
-      const room = Math.floor((innerHeight - top - foot) / z - 26);
-      if (room < 460) return;   // Too short to hold it: the page scrolls
-      form.classList.add('is-fit'); form.classList.toggle('is-roomy', room >= 640);
+      const room = Math.floor((innerHeight - top - foot) / z - 24);
+      if (room < 440) { form.classList.remove('is-fit'); return; }   // Too short to hold it: the page scrolls
+      form.classList.toggle('is-roomy', room >= 640);
       grid.style.height = room + 'px';
     };
     size();
@@ -3347,14 +3362,12 @@
   function fitUploadStyle() {
     if ($('#ptp-noir-upload-fit')) return;
     document.head.append(h('style', { id: 'ptp-noir-upload-fit' }, `
-      /* Do Not Upload and the announce bar on one line; the list, once opened, takes the full width */
-      .ptp-upl__top { display: flex; flex-wrap: wrap; gap: 12px; align-items: stretch; margin: 0 0 12px; }
-      html .ptp-upl__top > details.ptp-dnu { flex: 0 1 auto; max-width: none; margin: 0 !important; }
-      html .ptp-upl__top > details.ptp-dnu[open] { flex-basis: 100%; }
-      html .ptp-upl__top > details.ptp-dnu:not([open]) > summary { height: 100%; box-sizing: border-box; }   /* Folded, it matches the announce bar's height. Open, the heading keeps its own height: stretched, it pushed the list out over the form */
-      html .ptp-upl__top > .ptp-upl__intro { flex: 1 1 520px; min-width: 0; margin: 0; }
-      html .ptp-upl__top .ptp-upl__about { flex: 1 1 auto; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-      @media (max-width: 900px) { html .ptp-upl__top .ptp-upl__about { white-space: normal; } }
+      /* Fitting the window: the bars above and below the form are a little slimmer */
+      html:has(form.ptp-upl--fit.is-fit) details.ptp-dnu { margin-bottom: 10px; }
+      html:has(form.ptp-upl--fit.is-fit) details.ptp-dnu:not([open]) > summary { padding-top: 8px; padding-bottom: 8px; }
+      html:has(form.ptp-upl--fit.is-fit) .ptp-upl__intro { margin-bottom: 10px; padding-top: 5px; padding-bottom: 5px; }
+      html form.ptp-upl--fit.is-fit .ptp-upl__footwrap { margin-top: 10px; }
+      html form.ptp-upl--fit.is-fit .ptp-upl__foot { padding-top: 7px; padding-bottom: 7px; }
 
       /* Artists: the search box and both buttons on one line, Remove as a small cross */
       html form.ptp-upl--fit #artistlist tr:not(#AddArtistRow) { grid-template-columns: minmax(0, 1fr) 118px minmax(0, .7fr) auto; }
@@ -3410,7 +3423,7 @@
 
       /* Sized to the window */
       html form.ptp-upl--fit.is-fit .ptp-upl__grid { align-items: stretch; }
-      html form.ptp-upl--fit.is-fit .ptp-upl__card { overflow: auto; gap: 9px; padding: 14px 16px 12px; scrollbar-width: thin; scrollbar-color: #2a2a2a transparent; }
+      html form.ptp-upl--fit.is-fit .ptp-upl__card { overflow: auto; gap: 9px; padding: 14px 16px 12px; scrollbar-width: thin; scrollbar-color: #3a3a3a transparent; }
       html form.ptp-upl--three.is-fit .ptp-upl__card--release { overflow: visible; }
       html form.ptp-upl--fit.is-fit .ptp-upl__h { margin: 0; }
       html form.ptp-upl--fit.is-fit .ptp-upl__f { gap: 4px; }
@@ -3427,7 +3440,10 @@
       html form.ptp-upl--fit.is-fit:not(.is-roomy) .ptp-upl__f--file .ptp-upl__dropt > b { flex: 0 0 auto; }
       html form.ptp-upl--fit.is-fit:not(.is-roomy) .ptp-upl__f--file .ptp-upl__dropt > small { min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
       html form.ptp-upl--fit.is-fit:not(.is-roomy) .ptp-upl__f--sw .form__input { min-height: 0; padding-top: 6px; padding-bottom: 6px; }
-      html form.ptp-upl--four.is-fit:not(.is-roomy) .ptp-upl__card--subs .ptp-upl__f--subs li:not(.ptp-upl__none) > label { height: 25px; }
+      html form.ptp-upl--four.is-fit:not(.is-roomy) .ptp-upl__card--subs .ptp-upl__f--subs li:not(.ptp-upl__none) > label { height: 24px; }
+      html form.ptp-upl--four.is-fit:not(.is-roomy) .ptp-upl__card--subs .ptp-upl__f--subs .form__input { gap: 3px; }
+      html form.ptp-upl--four.is-fit:not(.is-roomy) .ptp-upl__card--subs .ptp-upl__f--trump label.form__checkbox-label { min-height: 0 !important; height: 30px !important; padding-top: 0 !important; padding-bottom: 0 !important; display: inline-flex !important; align-items: center; }
+      html form.ptp-upl--four.is-fit:not(.is-roomy) .ptp-upl__card--subs { gap: 8px; }
       /* Roomier when it isn't: languages get wide enough for their whole names */
       html form.ptp-upl--four.is-fit.is-roomy .ptp-upl__card--subs .ptp-upl__f--subs .form__input { grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 5px; }
       html form.ptp-upl--four.is-fit.is-roomy .ptp-upl__card--subs .ptp-upl__f--subs li:not(.ptp-upl__none) > label { height: 28px; }
