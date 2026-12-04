@@ -434,6 +434,9 @@
   // Each part of the suite runs on its own, so one that breaks (say, after PTP changes a page) doesn't stop the rest
   // Each part of the suite runs on its own, so one failing never stops the rest. How long each took is kept in `TIMES`
   // (and on window.ptpNoirTimes for reading from the console): that is how a slow part gets found on a real page
+  // Which copy is installed. The version stays the same between test copies, so this is how to tell them apart
+  const BUILD = 'Dec 4 · 04';
+  try { document.documentElement.dataset.ptpNoirBuild = BUILD; } catch (e) { /* only a label */ }
   const TIMES = {};
   const safe = (fn) => {
     const t0 = performance.now();
@@ -2489,7 +2492,7 @@
         h('div.cn-mid', {}, nav, body),
         h('div.cn-foot', {},
           h('button.cn-btn.cn-btn--ghost', { type: 'button', onclick: () => save({}) }, svg('reset', 15), 'Reset To Defaults'),
-          h('span.cn-note', {}, 'Saved in Tampermonkey · carries over updates'),
+          h('span.cn-note', {}, `Saved in Tampermonkey · carries over updates · Build ${BUILD}`),
           h('button.cn-btn.cn-btn--primary', { type: 'button', onclick: () => save(diff()) }, 'Save & Reload')));
       dlg.addEventListener('change', deps);
       dlg.addEventListener('click', (e) => { if (e.target === dlg) dlg.close(); });
