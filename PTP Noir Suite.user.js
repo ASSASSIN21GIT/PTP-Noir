@@ -18,6 +18,7 @@
 // @connect      www.themoviedb.org
 // @connect      dvdsreleasedates.com
 // @connect      www.dvdsreleasedates.com
+// @connect      raw.githubusercontent.com
 // @grant        GM_xmlhttpRequest
 // @grant        GM_getValue
 // @grant        GM_setValue
@@ -131,6 +132,7 @@
     largestCountsDiscs: false,    // true = full discs can be the largest too
     foldSDWhen1080p: true,
     foldHDWhenUHDBluray: true,
+    revealAll: 'everything',      // Reveal All on a movie page: 'everything' opens folded sections too, 'unfolded' leaves folded sections shut
 
     subtitles: {
       enabled: true,
@@ -151,6 +153,7 @@
     dnuOpen: true,                // Upload page: the Do Not Upload list starts open (false starts it folded)
     pageTitles: 'band',           // Page titles: 'band' (a slim bar with the section icon, the title, a line and the buttons) or 'classic' (PTP's large title)
     displayScale: 'auto',         // Everything grows a step at a time on very wide screens ('off' keeps one size everywhere)
+    whatsNew: 'corner',           // After an update to the suite or the theme: 'corner' (a card in the corner), 'center' (a dialog in the middle) or 'off'
     foldMemory: 'kind',           // A folded box stays folded on every page of its kind ('kind'), or only on the movie, profile or thread you folded it on ('page')
     uploadLayout: 'four',         // Upload page: 'four' (four columns that fit the window), 'three' (three columns, languages picked from a panel),
                                   // 'noir' (three columns as one long page) or 'off' (PTP's one long column)
@@ -220,6 +223,7 @@
     highlight: [() => CONFIG.highlight.enabled, (v) => { CONFIG.highlight.enabled = v; }],
     markLargest: [() => CONFIG.markLargest, (v) => { CONFIG.markLargest = v; }],
     foldSD: [() => CONFIG.foldSDWhen1080p, (v) => { CONFIG.foldSDWhen1080p = v; }],
+    revealAll: [() => CONFIG.revealAll, (v) => { if (['everything', 'unfolded'].includes(v)) CONFIG.revealAll = v; }],
     foldHD: [() => CONFIG.foldHDWhenUHDBluray, (v) => { CONFIG.foldHDWhenUHDBluray = v; }],
     largestDiscs: [() => CONFIG.largestCountsDiscs, (v) => { CONFIG.largestCountsDiscs = v; }],
     recentDays: [() => String(CONFIG.time.recentDays), (v) => { CONFIG.time.recentDays = Math.max(1, +v || 7); }],
@@ -263,6 +267,7 @@
     staffLayout: [() => CONFIG.staffLayout, (v) => { if (['tiles', 'cards', 'directory', 'off'].includes(v)) CONFIG.staffLayout = v; }],
     dnuOpen: [() => CONFIG.dnuOpen, (v) => { CONFIG.dnuOpen = v; }],
     displayScale: [() => CONFIG.displayScale, (v) => { if (['auto', 'off'].includes(v)) CONFIG.displayScale = v; }],
+    whatsNew: [() => CONFIG.whatsNew, (v) => { if (['corner', 'center', 'off'].includes(v)) CONFIG.whatsNew = v; }],
     foldMemory: [() => CONFIG.foldMemory, (v) => { if (['kind', 'page'].includes(v)) CONFIG.foldMemory = v; }],
     uploadLayout: [() => CONFIG.uploadLayout, (v) => { if (['four', 'three', 'noir', 'off'].includes(v)) CONFIG.uploadLayout = v; }],
     backToTop: [() => CONFIG.backToTop, (v) => { CONFIG.backToTop = v; }],
@@ -445,7 +450,7 @@
   // Each part of the suite runs on its own, so one failing never stops the rest. How long each took is kept in `TIMES`
   // (and on window.ptpNoirTimes for reading from the console): that is how a slow part gets found on a real page
   // Which copy is installed. The version stays the same between test copies, so this is how to tell them apart
-  const BUILD = 'Dec 4 · 26';
+  const BUILD = 'Dec 4 · 28';
   try { document.documentElement.dataset.ptpNoirBuild = BUILD; } catch (e) { /* only a label */ }
   const TIMES = {};
   const safe = (fn) => {
@@ -1452,7 +1457,7 @@
   let CN_MINI_CACHE = null;
   const cnMini = () => (CN_MINI_CACHE ||= CN_MINI_DATA());
   const CN_MINI_CSS = "#ptp-cn .cm-m{position:absolute;left:0;top:0;transform-origin:0 0;font:500 12px/1.3 var(--font,sans-serif);color:#ecebe6;background:#0c0c0c;overflow:hidden}\n#ptp-cn .cm-m .cm-r{display:flex;align-items:center;gap:12px;padding:0 14px;white-space:nowrap}\n#ptp-cn .cm-m .cm-lg{font:700 12px var(--font,sans-serif);letter-spacing:.2em}\n#ptp-cn .cm-m .cm-mu{color:#9b9a95}\n#ptp-cn .cm-m .cm-fa{color:#62615d}\n#ptp-cn .cm-m .cm-br{color:var(--accent)}\n#ptp-cn .cm-m .cm-b{font-weight:600}\n#ptp-cn .cm-m .cm-hb{border-bottom:1px solid #ffffff14}\n#ptp-cn .cm-m .cm-f{display:flex;align-items:center;gap:7px;height:28px;padding:0 9px;border:1px solid #333;border-radius:5px;background:#0a0a0a;color:#62615d;flex:none}\n#ptp-cn .cm-m .cm-f.cm-on{border-color:var(--accent);box-shadow:0 0 0 2px color-mix(in srgb,var(--accent) 12%,transparent)}\n#ptp-cn .cm-m .cm-sc{display:flex;align-items:center;gap:5px;color:#ecebe6;font-weight:600;padding-right:8px;border-right:1px solid #333;height:100%}\n#ptp-cn .cm-m .cm-kb{margin-left:auto;border:1px solid #333;border-radius:3px;padding:0 4px;font-size:9px;color:#62615d}\n#ptp-cn .cm-m .cm-menu{position:absolute;background:#121212;border:1px solid #ffffff1c;border-radius:6px;padding:4px;box-shadow:0 10px 24px rgba(0,0,0,.6)}\n#ptp-cn .cm-m .cm-mi{display:flex;align-items:center;gap:8px;height:24px;padding:0 8px;border-radius:4px;color:#9b9a95}\n#ptp-cn .cm-m .cm-mi.cm-on{background:color-mix(in srgb,var(--accent) 10%,transparent);color:#ecebe6}\n#ptp-cn .cm-m .cm-mi.cm-on svg:first-child{color:var(--accent)}\n#ptp-cn .cm-m .cm-tabs{display:flex;gap:2px;margin-left:auto}\n#ptp-cn .cm-m .cm-tabs span{padding:3px 7px;border-radius:4px;color:#9b9a95;font-size:11px}\n#ptp-cn .cm-m .cm-tabs span.cm-on{background:#262626;color:#ecebe6}\n#ptp-cn .cm-m .cm-chip{display:inline-flex;align-items:center;gap:4px;height:22px;padding:0 8px;border:1px solid #333;border-radius:5px;color:#9b9a95;font-size:11px;flex:none}\n#ptp-cn .cm-m .cm-chip.cm-on{border-color:color-mix(in srgb,var(--accent) 50%,transparent);background:color-mix(in srgb,var(--accent) 9%,transparent);color:var(--accent)}\n#ptp-cn .cm-m .cm-btn{display:inline-flex;align-items:center;justify-content:center;height:28px;padding:0 12px;border-radius:5px;background:var(--accent);color:#0a0a0a;font-weight:600;flex:none}\n#ptp-cn .cm-m .cm-gb{display:inline-flex;align-items:center;gap:5px;height:24px;padding:0 9px;border:1px solid #333;border-radius:5px;font-size:11px;color:#ecebe6;flex:none}\n#ptp-cn .cm-m .cm-gb.cm-on{border-color:color-mix(in srgb,var(--accent) 50%,transparent);background:color-mix(in srgb,var(--accent) 9%,transparent);color:var(--accent)}\n#ptp-cn .cm-m .cm-n{display:inline-grid;place-items:center;min-width:14px;height:14px;border-radius:7px;background:var(--accent);color:#0a0a0a;font-size:9px;font-weight:700;padding:0 3px}\n#ptp-cn .cm-m .cm-lb{font:600 8.5px var(--font,sans-serif);letter-spacing:.12em;text-transform:uppercase;color:#62615d}\n#ptp-cn .cm-m .cm-sel{display:flex;align-items:center;justify-content:space-between;height:24px;padding:0 8px;border:1px solid #333;border-radius:5px;color:#ecebe6;font-size:11px;background:#0a0a0a}\n#ptp-cn .cm-m .cm-inp{display:flex;align-items:center;height:24px;padding:0 8px;border:1px solid #333;border-radius:5px;color:#62615d;font-size:11px;background:#0a0a0a}\n#ptp-cn .cm-m .cm-pair{display:flex;height:24px;border:1px solid #333;border-radius:5px;overflow:hidden;font-size:11px}\n#ptp-cn .cm-m .cm-pair span{display:flex;align-items:center;padding:0 7px;color:#62615d}\n#ptp-cn .cm-m .cm-pair span:first-child{background:#ffffff08;color:#9b9a95;font-weight:600;border-right:1px solid #333}\n#ptp-cn .cm-m .cm-ul{border-bottom:1px solid #444;color:#62615d;padding:3px 0;font-size:11px}\n#ptp-cn .cm-m .cm-tok{display:inline-flex;align-items:center;gap:4px;height:22px;padding:0 4px 0 8px;border:1px solid #333;border-radius:5px;background:#181818;font-size:11px;color:#9b9a95}\n#ptp-cn .cm-m .cm-tok b{color:#ecebe6}\n#ptp-cn .cm-m .cm-cb{display:inline-flex;align-items:center;gap:3px;font-size:10.5px;color:#ecebe6}\n#ptp-cn .cm-m .cm-cb i{width:9px;height:9px;border-radius:2px;background:var(--accent);display:inline-block}\n#ptp-cn .cm-w{position:absolute;background:#262626;border-radius:3px}\n#ptp-cn .cm-wl{position:absolute;height:5px;background:#2e2e2e;border-radius:3px}\n#ptp-cn .cm-wa{background:var(--accent)!important}\n#ptp-cn .cm-wf{position:absolute;border:1px solid #3a3a3a;border-radius:4px;background:#111}";
-  const CN_ICON = {"brush": "<path d=\"M18.5 3.5l2 2-9 9-3-1-1-3z\"/><path d=\"M8 14c-2 0-3.5 1.5-3.5 3.5 0 1-.5 2-1.5 2.5 3.5 1 7-1 7-4\"/>", "search": "<circle cx=\"11\" cy=\"11\" r=\"6.5\"/><path d=\"M20 20l-4.2-4.2\"/>", "film": "<rect x=\"3.5\" y=\"5\" width=\"17\" height=\"14\" rx=\"2\"/><path d=\"M7.5 5v14M16.5 5v14M3.5 9.7h4M3.5 14.3h4M16.5 9.7h4M16.5 14.3h4\"/>", "list": "<path d=\"M8 6h12M8 12h12M8 18h12M4 6h.01M4 12h.01M4 18h.01\"/>", "home": "<path d=\"M4 11l8-6.5 8 6.5V20H4z\"/><path d=\"M10 20v-5h4v5\"/>", "spark": "<path d=\"M12 3v4M12 17v4M3 12h4M17 12h4M6 6l2.5 2.5M15.5 15.5L18 18M6 18l2.5-2.5M15.5 8.5L18 6\"/>", "users": "<circle cx=\"9\" cy=\"9\" r=\"3\"/><path d=\"M3.5 19.5c.6-3 2.8-4.7 5.5-4.7s4.9 1.7 5.5 4.7\"/><circle cx=\"16.5\" cy=\"8\" r=\"2.5\"/><path d=\"M16.5 13.3c2.2.1 3.7 1.6 4.2 4\"/>", "shield": "<path d=\"M12 3l7 3v6c0 4-3 7-7 9-4-2-7-5-7-9V6z\"/>", "award": "<circle cx=\"12\" cy=\"9\" r=\"5\"/><path d=\"M8.5 13l-1.5 8 5-3 5 3-1.5-8\"/>", "music": "<path d=\"M9 18V5l11-2v13\"/><circle cx=\"6.5\" cy=\"18\" r=\"2.5\"/><circle cx=\"17.5\" cy=\"16\" r=\"2.5\"/>", "tag": "<path d=\"M3.5 12.5V4.5h8l9 9-8 8z\"/><circle cx=\"8\" cy=\"9\" r=\"1.3\"/>", "grid": "<rect x=\"4\" y=\"4\" width=\"7\" height=\"7\" rx=\"1\"/><rect x=\"13\" y=\"4\" width=\"7\" height=\"7\" rx=\"1\"/><rect x=\"4\" y=\"13\" width=\"7\" height=\"7\" rx=\"1\"/><rect x=\"13\" y=\"13\" width=\"7\" height=\"7\" rx=\"1\"/>", "clock": "<circle cx=\"12\" cy=\"12\" r=\"8\"/><path d=\"M12 8v4l3 2\"/>", "star": "<path d=\"M12 4l2.4 5 5.6.8-4 3.9 1 5.5L12 16.6 7 19.2l1-5.5-4-3.9 5.6-.8z\"/>", "disc": "<circle cx=\"12\" cy=\"12\" r=\"8\"/><circle cx=\"12\" cy=\"12\" r=\"2.5\"/>", "size": "<path d=\"M4 20h16M7 16V9M12 16V5M17 16v-4\"/>", "fold": "<path d=\"M6 9l6 6 6-6\"/>", "cc": "<rect x=\"3.5\" y=\"6\" width=\"17\" height=\"12\" rx=\"2\"/><path d=\"M10 10.5a2 2 0 1 0 0 3M16 10.5a2 2 0 1 0 0 3\"/>", "x": "<path d=\"M7 7l10 10M17 7L7 17\"/>", "reset": "<path d=\"M4.5 12a7.5 7.5 0 1 0 2.2-5.3\"/><path d=\"M4.5 4.5v4h4\"/>", "up": "<path d=\"M6 14l6-6 6 6\"/>", "credit": "<path d=\"M5 4h14v16l-7-4-7 4z\"/>", "tab": "<rect x=\"3.5\" y=\"5\" width=\"17\" height=\"14\" rx=\"2\"/><path d=\"M3.5 9h17\"/>", "align": "<path d=\"M4 4v16M8 7h12M8 12h8M8 17h11\"/>", "cal": "<rect x=\"4\" y=\"5\" width=\"16\" height=\"15\" rx=\"2\"/><path d=\"M4 10h16M9 3v4M15 3v4\"/>", "globe": "<circle cx=\"12\" cy=\"12\" r=\"8\"/><path d=\"M4 12h16M12 4c2.5 2.5 2.5 13.5 0 16M12 4c-2.5 2.5-2.5 13.5 0 16\"/>", "link": "<path d=\"M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1\"/>", "Movies": "<rect x=\"3.5\" y=\"5\" width=\"17\" height=\"14\" rx=\"2\"/><path d=\"M7.5 5v14M16.5 5v14M3.5 9.7h4M3.5 14.3h4M16.5 9.7h4M16.5 14.3h4\"/>", "People": "<circle cx=\"12\" cy=\"8.5\" r=\"3.5\"/><path d=\"M5 20c.8-3.6 3.6-5.5 7-5.5s6.2 1.9 7 5.5\"/>", "Collections": "<rect x=\"7.5\" y=\"7.5\" width=\"12.5\" height=\"12.5\" rx=\"2\"/><path d=\"M4 16.5V6a2 2 0 0 1 2-2h10.5\"/>", "Requests": "<path d=\"M4 9.5v5h3l7.5 4.5v-14L7 9.5H4z\"/><path d=\"M18 9a4 4 0 0 1 0 6\"/>", "Forums": "<path d=\"M3.5 5h11v8H8l-4.5 3.5z\"/><path d=\"M14.5 9h6v8.5L17 15h-6v-2\"/>", "chev": "<path d=\"M6 9l6 6 6-6\"/>", "check": "<path d=\"M5 12.5l4.5 4.5L19 7.5\"/>", "tune": "<path d=\"M4 7h9M17 7h3M4 17h3M11 17h9\"/><circle cx=\"15\" cy=\"7\" r=\"2\"/><circle cx=\"9\" cy=\"17\" r=\"2\"/>"};
+  const CN_ICON = {"brush": "<path d=\"M18.5 3.5l2 2-9 9-3-1-1-3z\"/><path d=\"M8 14c-2 0-3.5 1.5-3.5 3.5 0 1-.5 2-1.5 2.5 3.5 1 7-1 7-4\"/>", "search": "<circle cx=\"11\" cy=\"11\" r=\"6.5\"/><path d=\"M20 20l-4.2-4.2\"/>", "film": "<rect x=\"3.5\" y=\"5\" width=\"17\" height=\"14\" rx=\"2\"/><path d=\"M7.5 5v14M16.5 5v14M3.5 9.7h4M3.5 14.3h4M16.5 9.7h4M16.5 14.3h4\"/>", "list": "<path d=\"M8 6h12M8 12h12M8 18h12M4 6h.01M4 12h.01M4 18h.01\"/>", "home": "<path d=\"M4 11l8-6.5 8 6.5V20H4z\"/><path d=\"M10 20v-5h4v5\"/>", "spark": "<path d=\"M12 3v4M12 17v4M3 12h4M17 12h4M6 6l2.5 2.5M15.5 15.5L18 18M6 18l2.5-2.5M15.5 8.5L18 6\"/>", "users": "<circle cx=\"9\" cy=\"9\" r=\"3\"/><path d=\"M3.5 19.5c.6-3 2.8-4.7 5.5-4.7s4.9 1.7 5.5 4.7\"/><circle cx=\"16.5\" cy=\"8\" r=\"2.5\"/><path d=\"M16.5 13.3c2.2.1 3.7 1.6 4.2 4\"/>", "shield": "<path d=\"M12 3l7 3v6c0 4-3 7-7 9-4-2-7-5-7-9V6z\"/>", "award": "<circle cx=\"12\" cy=\"9\" r=\"5\"/><path d=\"M8.5 13l-1.5 8 5-3 5 3-1.5-8\"/>", "music": "<path d=\"M9 18V5l11-2v13\"/><circle cx=\"6.5\" cy=\"18\" r=\"2.5\"/><circle cx=\"17.5\" cy=\"16\" r=\"2.5\"/>", "tag": "<path d=\"M3.5 12.5V4.5h8l9 9-8 8z\"/><circle cx=\"8\" cy=\"9\" r=\"1.3\"/>", "grid": "<rect x=\"4\" y=\"4\" width=\"7\" height=\"7\" rx=\"1\"/><rect x=\"13\" y=\"4\" width=\"7\" height=\"7\" rx=\"1\"/><rect x=\"4\" y=\"13\" width=\"7\" height=\"7\" rx=\"1\"/><rect x=\"13\" y=\"13\" width=\"7\" height=\"7\" rx=\"1\"/>", "clock": "<circle cx=\"12\" cy=\"12\" r=\"8\"/><path d=\"M12 8v4l3 2\"/>", "star": "<path d=\"M12 4l2.4 5 5.6.8-4 3.9 1 5.5L12 16.6 7 19.2l1-5.5-4-3.9 5.6-.8z\"/>", "disc": "<circle cx=\"12\" cy=\"12\" r=\"8\"/><circle cx=\"12\" cy=\"12\" r=\"2.5\"/>", "size": "<path d=\"M4 20h16M7 16V9M12 16V5M17 16v-4\"/>", "fold": "<path d=\"M6 9l6 6 6-6\"/>", "cc": "<rect x=\"3.5\" y=\"6\" width=\"17\" height=\"12\" rx=\"2\"/><path d=\"M10 10.5a2 2 0 1 0 0 3M16 10.5a2 2 0 1 0 0 3\"/>", "x": "<path d=\"M7 7l10 10M17 7L7 17\"/>", "reset": "<path d=\"M4.5 12a7.5 7.5 0 1 0 2.2-5.3\"/><path d=\"M4.5 4.5v4h4\"/>", "up": "<path d=\"M6 14l6-6 6 6\"/>", "credit": "<path d=\"M5 4h14v16l-7-4-7 4z\"/>", "tab": "<rect x=\"3.5\" y=\"5\" width=\"17\" height=\"14\" rx=\"2\"/><path d=\"M3.5 9h17\"/>", "align": "<path d=\"M4 4v16M8 7h12M8 12h8M8 17h11\"/>", "cal": "<rect x=\"4\" y=\"5\" width=\"16\" height=\"15\" rx=\"2\"/><path d=\"M4 10h16M9 3v4M15 3v4\"/>", "globe": "<circle cx=\"12\" cy=\"12\" r=\"8\"/><path d=\"M4 12h16M12 4c2.5 2.5 2.5 13.5 0 16M12 4c-2.5 2.5-2.5 13.5 0 16\"/>", "link": "<path d=\"M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1\"/>", "Movies": "<rect x=\"3.5\" y=\"5\" width=\"17\" height=\"14\" rx=\"2\"/><path d=\"M7.5 5v14M16.5 5v14M3.5 9.7h4M3.5 14.3h4M16.5 9.7h4M16.5 14.3h4\"/>", "People": "<circle cx=\"12\" cy=\"8.5\" r=\"3.5\"/><path d=\"M5 20c.8-3.6 3.6-5.5 7-5.5s6.2 1.9 7 5.5\"/>", "Collections": "<rect x=\"7.5\" y=\"7.5\" width=\"12.5\" height=\"12.5\" rx=\"2\"/><path d=\"M4 16.5V6a2 2 0 0 1 2-2h10.5\"/>", "Requests": "<path d=\"M4 9.5v5h3l7.5 4.5v-14L7 9.5H4z\"/><path d=\"M18 9a4 4 0 0 1 0 6\"/>", "Forums": "<path d=\"M3.5 5h11v8H8l-4.5 3.5z\"/><path d=\"M14.5 9h6v8.5L17 15h-6v-2\"/>", "chev": "<path d=\"M6 9l6 6 6-6\"/>", "check": "<path d=\"M5 12.5l4.5 4.5L19 7.5\"/>", "tune": "<path d=\"M4 7h9M17 7h3M4 17h3M11 17h9\"/><circle cx=\"15\" cy=\"7\" r=\"2\"/><circle cx=\"9\" cy=\"17\" r=\"2\"/>", "bell": "<path d=\"M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9\"/><path d=\"M10.3 21a1.94 1.94 0 0 0 3.4 0\"/>"};
   CN_ICON.book = NI('book-open');
   CN_ICON.pause = NI('pause');   // Freeze rows had no icon
   if (!CLASSIC_ICONS) for (const [k, n] of Object.entries({"brush": "brush", "search": "magnifier", "film": "film", "list": "list", "home": "house", "spark": "sparkle", "users": "people", "shield": "shield", "award": "medal", "music": "music", "tag": "tag", "grid": "grid", "clock": "clock", "star": "star", "disc": "disc", "size": "bars", "fold": "chevron-down", "cc": "captions", "x": "x", "reset": "rotate-ccw", "up": "arrow-up", "credit": "bookmark", "tab": "window", "align": "align", "cal": "calendar", "globe": "globe", "link": "link", "Movies": "film", "People": "person", "Collections": "stack", "Requests": "megaphone", "Forums": "chat-bubbles", "chev": "chevron-down", "check": "check", "tune": "sliders"})) CN_ICON[k] = NI(n);
@@ -2512,6 +2517,7 @@
             ['disc', 'Full Discs Count Too', 'Let full Blu-ray discs be the largest.', toggle('largestDiscs'), 'markLargest'],
             ['fold', 'Fold SD When 1080p Exists', 'Standard Definition starts folded.', toggle('foldSD')],
             ['fold', 'Fold HD When A UHD Blu-ray Exists', 'High Definition starts folded.', toggle('foldHD')],
+            ['list', 'Reveal All Opens', 'Everything: folded sections open too, and Close All folds them again. Unfolded Only: folded sections stay shut.', seg('revealAll', [['everything', 'Everything'], ['unfolded', 'Unfolded Only']])],
           ]),
           rows('Remux And Full Discs', 'In the HD and UHD sections.', [
             ['star', 'Highlight Remux And Discs', 'Accent marks on those rows, with a Copy File Name button.', toggle('highlight')],
@@ -2551,6 +2557,7 @@
             ['tab', 'Noir Tab Icon', 'The film-frame P in your browser tab.', toggle('favicon')],
             ['award', 'Icons', 'Noir draws every icon and PTP badge in one line style; Classic keeps the earlier icons and PTP\'s own badges.', seg('iconSet', [['noir', 'Noir'], ['classic', 'Classic']])],
             ['align', 'Line Up Side Cards', 'Side cards start level with the posters and panels beside them.', toggle('alignSidebar')],
+            ['bell', 'What\'s New', 'After an update to the suite or the theme, what changed. Corner: a card you can leave open while you browse. Center: a dialog in the middle of the page. Off: never.', h('span.cn-inline', {}, seg('whatsNew', [['corner', 'Corner'], ['center', 'Center'], ['off', 'Off']]), h('button.cn-mini-btn', { type: 'button', onclick: () => window.dispatchEvent(new CustomEvent('ptp-noir-whatsnew')) }, 'Show'))],
             ['list', 'Remember Folded Boxes', 'Everywhere: a box you fold stays folded on every page of its kind, say every profile. This Page Only: just on the movie, profile or thread where you folded it.', seg('foldMemory', [['kind', 'Everywhere'], ['page', 'This Page Only']])],
           ]),
           rows('Forums', 'Animated images show one still frame. Hover over one to play it.', [
@@ -2716,6 +2723,9 @@
       .cn-tg input:checked + span::after { left: 19px; background: #0a0a0a; }
       .cn-tg input:focus-visible + span { outline: 2px solid var(--accent); outline-offset: 2px; }
       .cn-seg { display: inline-flex; padding: 3px; border: 1px solid var(--border-strong, #333); border-radius: 6px; background: #0c0c0c; }
+      .cn-inline { display: inline-flex; align-items: center; gap: 8px; }
+      html .cn-mini-btn { all: unset; box-sizing: border-box; height: 32px; padding: 0 12px; border: 1px solid var(--border-strong, #333); border-radius: 6px; color: var(--muted, #9b9a95); font-size: 12.5px; line-height: 30px; cursor: pointer; }
+      html .cn-mini-btn:hover { color: var(--text, #ecebe6); border-color: #555; } html .cn-mini-btn:focus-visible { outline: 2px solid var(--accent, #c8a96a); outline-offset: 1px; }
       .cn-seg label { position: relative; margin: 0; cursor: pointer; }
       .cn-seg span { display: block; padding: 4px 11px; border-radius: 4px; color: var(--muted); font-size: 12px; line-height: 1.4; transition: background-color .15s, color .15s; }
       .cn-seg label:hover span { color: var(--text); }
@@ -3801,6 +3811,97 @@
       .ptp-mt__imdb { color: var(--accent, #c8a96a); font-weight: 700; }
       @media (max-width: 700px) { .ptp-mt__t { font-size: 24px; } .ptp-mt__y { font-size: 18px; } .ptp-mt__facts { font-size: 13px; } .ptp-mt__f { padding: 0 10px; } }
     `));
+  });
+
+  // What's New: after the suite or the theme is updated, a card lists what changed. The notes come from changelog.json in the
+  // repository and are fetched only when a new version turns up. A first install shows nothing; after that every update shows
+  // once, until it is dismissed. The theme's version is a line in the theme itself (--noir-theme-version), so a theme-only update counts too
+  const NOTES_URL = 'https://raw.githubusercontent.com/ASSASSIN21GIT/PTP-Noir/main/changelog.json';
+  const verNum = (v) => String(v || '0').split('.').map((n) => parseInt(n, 10) || 0);
+  const verCmp = (a, b) => { const x = verNum(a), y = verNum(b); for (let i = 0; i < Math.max(x.length, y.length); i++) { const d = (x[i] || 0) - (y[i] || 0); if (d) return d; } return 0; };
+  const themeVersion = () => getComputedStyle(document.documentElement).getPropertyValue('--noir-theme-version').replace(/["'\s]/g, '');
+  const suiteVersion = () => { try { return GM_info.script.version; } catch (e) { return ''; } };
+  function fetchNotes() {
+    return new Promise((ok, fail) => {
+      const url = NOTES_URL + '?t=' + Math.floor(Date.now() / 36e5);   // At most an hour old
+      if (typeof GM_xmlhttpRequest === 'function') {
+        GM_xmlhttpRequest({ method: 'GET', url, timeout: 15000, onload: (r) => { try { ok(JSON.parse(r.responseText)); } catch (e) { fail(e); } }, onerror: fail, ontimeout: fail });
+      } else fetch(url).then((r) => r.json()).then(ok, fail);
+    });
+  }
+  function showWhatsNew(notes, since, now, { forced = false } = {}) {
+    if (document.querySelector('.ptp-wn')) return;
+    const center = CONFIG.whatsNew === 'center';
+    // The entries newer than what was seen, up to what is installed now. "Show" in Customize Noir shows the latest of each
+    const pick = (part) => (Array.isArray(notes?.[part]) ? notes[part] : [])
+      .filter((e) => e && e.version && Array.isArray(e.notes) && verCmp(e.version, now[part] || '0') <= 0 && (forced ? true : verCmp(e.version, since[part] || '0') > 0))
+      .sort((a, b) => verCmp(b.version, a.version)).slice(0, forced ? 1 : 6);
+    const parts = [['suite', 'Suite'], ['theme', 'Theme']].map(([k, label]) => [label, pick(k)]).filter(([, list]) => list.length);
+    const changed = [['suite', 'Suite'], ['theme', 'Theme']].filter(([k]) => now[k] && verCmp(now[k], since[k] || '0') > 0).map(([k, l]) => `${l} ${now[k]}`);
+    const top = [now.suite, now.theme].filter(Boolean).sort(verCmp).pop() || '';
+    const body = h('div.ptp-wn__body');
+    for (const [label, list] of parts) for (const e of list) {
+      body.append(h('div.ptp-wn__sec', {}, h('div.ptp-wn__sh', {}, h('span.ptp-wn__tag', {}, label), h('span.ptp-wn__ver', {}, e.version), e.date ? h('span.ptp-wn__date', {}, e.date) : null),
+        h('ul', {}, e.notes.map((n) => h('li', {}, String(n))))));
+    }
+    if (!body.children.length) body.append(h('p.ptp-wn__plain', {}, changed.length ? `Updated to ${changed.join(' and ')}.` : 'No notes for this version yet.'));
+    const close = () => { box.classList.add('is-going'); setTimeout(() => { (box.tagName === 'DIALOG' && box.open) && box.close(); box.remove(); }, calm() ? 0 : 200); };
+    const ok = h('button.ptp-wn__ok', { type: 'button', onclick: close }, 'Got It');
+    const box = h(center ? 'dialog.ptp-wn.ptp-wn--center' : 'div.ptp-wn.ptp-wn--corner', { role: center ? null : 'dialog', 'aria-label': 'What\'s New In PTP Noir' },
+      h('div.ptp-wn__head', {}, h('div.ptp-wn__eye', {}, 'What\'s New'), h('div.ptp-wn__title', {}, `PTP Noir ${top}`),
+        h('button.ptp-wn__x', { type: 'button', 'aria-label': 'Dismiss', title: 'Dismiss', onclick: close }, '×')),
+      body,
+      h('div.ptp-wn__foot', {}, h('a.ptp-wn__link', { href: 'https://github.com/ASSASSIN21GIT/PTP-Noir/blob/main/changelog.json', target: '_blank', rel: 'noopener' }, 'Full Changelog'), ok));
+    box.addEventListener('keydown', (e) => { if (e.key === 'Escape') { e.preventDefault(); close(); } });
+    if (center) box.addEventListener('click', (e) => { if (e.target === box) close(); });   // A click on the dimmed page around it
+    document.body.append(box);
+    // The corner card leaves focus where it was, so typing carries on; the dialog starts on Got It
+    if (center) { box.showModal(); ok.focus(); }
+    if (!$('#ptp-noir-wn')) document.head.append(h('style', { id: 'ptp-noir-wn' }, `
+      .ptp-wn { z-index: 2147483000; margin: 0; padding: 0; color: var(--text, #ecebe6); font-size: 13.5px; background: #121212; border: 1px solid #2a2a2a; border-radius: 12px; box-shadow: 0 24px 60px rgba(0,0,0,.65); }
+      .ptp-wn--corner { position: fixed; right: 24px; bottom: 24px; width: min(380px, calc(100vw - 32px)); animation: ptp-wn-in .3s var(--out, cubic-bezier(.2,.7,.2,1)); }
+      .ptp-wn--center { margin: auto; width: min(520px, calc(100vw - 32px)); max-height: calc(100vh - 48px); animation: ptp-wn-pop .3s var(--out, cubic-bezier(.2,.7,.2,1)); }
+      .ptp-wn--center::backdrop { background: rgba(0,0,0,.55); }
+      .ptp-wn.is-going { opacity: 0; transform: translateY(8px); transition: opacity .2s, transform .2s; }
+      @keyframes ptp-wn-in { from { opacity: 0; transform: translateY(14px); } }
+      @keyframes ptp-wn-pop { from { opacity: 0; transform: scale(.97); } }
+      .ptp-wn__head { position: relative; padding: 16px 48px 12px 18px; border-bottom: 1px solid #222; }
+      .ptp-wn--center .ptp-wn__head { padding: 22px 52px 16px 24px; }
+      .ptp-wn__eye { font-size: 10.5px; font-weight: 600; letter-spacing: .2em; text-transform: uppercase; color: var(--accent, #c8a96a); }
+      .ptp-wn__title { margin-top: 4px; font-size: 17px; font-weight: 700; }
+      .ptp-wn--center .ptp-wn__title { font-size: 22px; }
+      html .ptp-wn__x { all: unset; position: absolute; right: 10px; top: 10px; display: grid; place-items: center; width: 28px; height: 28px; border-radius: 6px; color: var(--faint, #62615d); font-size: 18px; cursor: pointer; }
+      html .ptp-wn__x:hover { color: var(--text, #ecebe6); background: rgba(255,255,255,.06); }
+      .ptp-wn__body { padding: 6px 18px 4px; max-height: min(320px, 50vh); overflow: auto; scrollbar-width: thin; }
+      .ptp-wn--center .ptp-wn__body { padding: 10px 24px 6px; max-height: 60vh; }
+      .ptp-wn__sec { padding: 10px 0; } .ptp-wn__sec + .ptp-wn__sec { border-top: 1px solid #1d1d1d; }
+      .ptp-wn__sh { display: flex; align-items: center; gap: 8px; margin-bottom: 6px; }
+      .ptp-wn__tag { padding: 2px 7px; border: 1px solid #2c2c2c; border-radius: 999px; font-size: 11px; font-weight: 600; letter-spacing: .06em; text-transform: uppercase; color: var(--muted, #9b9a95); }
+      .ptp-wn__ver, .ptp-wn__date { font-size: 12px; color: var(--faint, #62615d); font-variant-numeric: tabular-nums; }
+      .ptp-wn__date { margin-left: auto; }
+      .ptp-wn ul { margin: 0; padding: 0 0 0 16px; } .ptp-wn li { margin: 4px 0; line-height: 1.45; color: #d8d7d2; } .ptp-wn li::marker { color: var(--accent, #c8a96a); }
+      .ptp-wn__plain { margin: 10px 0; color: var(--muted, #9b9a95); }
+      .ptp-wn__foot { display: flex; align-items: center; justify-content: space-between; padding: 12px 18px 14px; border-top: 1px solid #222; }
+      .ptp-wn--center .ptp-wn__foot { padding: 14px 24px 18px; }
+      html a.ptp-wn__link { font-size: 12.5px; color: var(--muted, #9b9a95); } html a.ptp-wn__link:hover { color: var(--accent, #c8a96a); }
+      html .ptp-wn__ok { all: unset; height: 32px; padding: 0 16px; border-radius: 7px; background: var(--accent, #c8a96a); color: #111; font-weight: 600; font-size: 13px; line-height: 32px; cursor: pointer; }
+      html .ptp-wn__ok:hover { filter: brightness(1.08); } html .ptp-wn__ok:focus-visible, html .ptp-wn__x:focus-visible { outline: 2px solid var(--accent, #c8a96a); outline-offset: 2px; }
+      @media (prefers-reduced-motion: reduce) { .ptp-wn { animation: none !important; } }
+    `));
+  }
+  safe(function whatsNew() {
+    const now = { suite: suiteVersion(), theme: themeVersion() };
+    const seen = GM_getValue('noirSeenVersions', null);
+    // "Show" in Customize Noir: the latest notes, whatever was seen
+    window.addEventListener('ptp-noir-whatsnew', () => fetchNotes().then((n) => showWhatsNew(n, {}, now, { forced: true }), () => showWhatsNew(null, {}, now, { forced: true })));
+    if (!seen || typeof seen !== 'object') { GM_setValue('noirSeenVersions', now); return; }   // First install: nothing to tell yet
+    const newer = ['suite', 'theme'].some((k) => now[k] && verCmp(now[k], seen[k] || '0') > 0);
+    // Whatever happens next, this version counts as seen, so the card shows once (and not at all while it is turned off)
+    const remember = () => GM_setValue('noirSeenVersions', { suite: now.suite || seen.suite, theme: now.theme || seen.theme });
+    if (!newer) { if (now.suite !== seen.suite || now.theme !== seen.theme) remember(); return; }
+    if (CONFIG.whatsNew === 'off') { remember(); return; }
+    const show = (notes) => { remember(); afterBuild.push(() => showWhatsNew(notes, seen, now)); setTimeout(() => showWhatsNew(notes, seen, now), 1200); };
+    fetchNotes().then(show, () => show(null));
   });
 
   // Staff page: teams run from Producer down to Checkers, and Last Seen gets a dot (green inside the last hour, dashed when hidden).
@@ -6576,11 +6677,17 @@
     .map((header) => ({ header, link: $('a.torrent-info-link', header), details: header.nextElementSibling }))
     .filter((p) => p.link && p.details?.classList.contains('torrent_info_row'));
   const button = (label, title, fn) => h('button', { type: 'button', title, onclick: (e) => { e.preventDefault(); e.stopPropagation(); fn(); } }, label);
+  const opened = new Set();   // Sections Reveal All unfolded, folded again by Close All
+  const revealEverything = CONFIG.revealAll !== 'unfolded';
   const bar = h('span', { id: 'ptp-rca-bar' },
-    button('Reveal All', 'Expand Every Visible Torrent', () => torrentPairs().forEach(({ header, link, details }) => {
-      if (header.offsetParent && details.classList.contains('hidden')) link.click();
-    })),
-    button('Close All', 'Collapse Every Torrent', () => torrentPairs().forEach(({ details }) => details.classList.add('hidden'))));
+    button('Reveal All', revealEverything ? 'Expand Every Torrent, Folded Sections Too' : 'Expand Every Torrent In The Open Sections', () => {
+      if (revealEverything) for (const sec of sections) if (sec.row.classList.contains('is-folded')) { setFolded(sec, false); opened.add(sec); }
+      torrentPairs().forEach(({ header, link, details }) => { if (header.offsetParent && details.classList.contains('hidden')) link.click(); });
+    }),
+    button('Close All', 'Collapse Every Torrent', () => {
+      torrentPairs().forEach(({ details }) => details.classList.add('hidden'));
+      opened.forEach((sec) => setFolded(sec, true)); opened.clear();
+    }));
   const headCell = $('thead th', table);
   if (headCell) headCell.append(bar); else table.before(bar);
 
