@@ -446,7 +446,7 @@
   // Each part of the suite runs on its own, so one failing never stops the rest. How long each took is kept in `TIMES`
   // (and on window.ptpNoirTimes for reading from the console): that is how a slow part gets found on a real page
   // Which copy is installed. The version stays the same between test copies, so this is how to tell them apart
-  const BUILD = 'Dec 4 · 21';
+  const BUILD = 'Dec 4 · 22';
   try { document.documentElement.dataset.ptpNoirBuild = BUILD; } catch (e) { /* only a label */ }
   const TIMES = {};
   const safe = (fn) => {
@@ -3758,7 +3758,7 @@
     const langs = info('Language').split(/\s*,\s*/).filter(Boolean);
     const imdbLink = $('#imdb-title-link');
     const rating = imdbLink?.closest('td')?.nextElementSibling?.querySelector('span.rating')?.textContent.trim();
-    const facts = h('div.ptp-mt__facts');
+    const facts = h('span.ptp-mt__facts');
     const fact = (key, ...value) => facts.append(h('span.ptp-mt__f', {}, key ? h('span.ptp-mt__k', {}, key) : null, ...value));
     if (people.length) {
       const who = h('span.ptp-mt__who');
@@ -3771,21 +3771,20 @@
       const v = h('span.ptp-mt__imdb', {}, rating);
       fact('IMDb', imdbLink?.getAttribute('href') ? h('a.ptp-mt__imdbl', { href: imdbLink.href, target: '_blank', rel: 'noopener', title: 'Open On IMDb' }, v) : v);
     }
-    head.replaceChildren(h('span.ptp-mt__t', {}, title), ' ', h('span.ptp-mt__y', {}, `(${year})`));
+    // The facts go inside the heading: the movie page is a grid with a place for the title, and anything put beside it ends up at the bottom
+    head.replaceChildren(h('span.ptp-mt__t', {}, title), ' ', h('span.ptp-mt__y', {}, `(${year})`), facts.children.length ? facts : '');
     head.classList.add('ptp-mt');
-    if (facts.children.length) head.after(facts);
     if (!$('#ptp-noir-mt')) document.head.append(h('style', { id: 'ptp-noir-mt' }, `
-      html #content h2.page__title.ptp-mt { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 14px; margin: 4px 0 0 !important; line-height: 1.15; }
+      html #content h2.page__title.ptp-mt { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 14px; margin: 4px 0 16px !important; line-height: 1.15; }
       .ptp-mt__t { font-size: 34px; font-weight: 700; letter-spacing: -.01em; color: var(--text, #ecebe6); }
       .ptp-mt__y { font-size: 25px; font-weight: 300; color: var(--faint, #62615d); font-variant-numeric: tabular-nums; }
-      .ptp-mt__facts { display: flex; flex-wrap: wrap; align-items: baseline; row-gap: 4px; margin: 8px 0 16px; font-size: 14px; font-weight: 500; color: var(--text, #ecebe6); }
+      .ptp-mt__facts { display: flex; flex-wrap: wrap; flex-basis: 100%; align-items: baseline; row-gap: 4px; margin-top: 9px; font-size: 14px; font-weight: 500; line-height: 1.4; letter-spacing: 0; text-transform: none; color: var(--text, #ecebe6); }
       .ptp-mt__f { display: inline-flex; align-items: baseline; gap: 7px; padding: 0 14px; border-left: 1px solid #2c2c2c; }
       .ptp-mt__f:first-child { padding-left: 0; border-left: 0; }
       .ptp-mt__k { font-size: 10.5px; font-weight: 600; letter-spacing: .14em; text-transform: uppercase; color: var(--faint, #62615d); }
       html .ptp-mt__who a { color: var(--text, #ecebe6) !important; font-weight: 600; }
       html .ptp-mt__who a:hover, html a.ptp-mt__imdbl:hover .ptp-mt__imdb { color: var(--accent, #c8a96a) !important; text-decoration: underline; text-underline-offset: 3px; }
       .ptp-mt__imdb { color: var(--accent, #c8a96a); font-weight: 700; }
-      html #content h2.page__title.ptp-mt + .ptp-mt__facts + .linkbox { margin-top: 0; }
       @media (max-width: 700px) { .ptp-mt__t { font-size: 24px; } .ptp-mt__y { font-size: 18px; } .ptp-mt__facts { font-size: 13px; } .ptp-mt__f { padding: 0 10px; } }
     `));
   });
