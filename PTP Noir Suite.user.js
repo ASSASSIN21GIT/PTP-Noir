@@ -442,11 +442,10 @@
     return el;
   }
 
-  // Each part of the suite runs on its own, so one that breaks (say, after PTP changes a page) doesn't stop the rest
   // Each part of the suite runs on its own, so one failing never stops the rest. How long each took is kept in `TIMES`
   // (and on window.ptpNoirTimes for reading from the console): that is how a slow part gets found on a real page
   // Which copy is installed. The version stays the same between test copies, so this is how to tell them apart
-  const BUILD = 'Dec 4 · 22';
+  const BUILD = 'Dec 4 · 23';
   try { document.documentElement.dataset.ptpNoirBuild = BUILD; } catch (e) { /* only a label */ }
   const TIMES = {};
   const safe = (fn) => {
@@ -1597,7 +1596,7 @@
       .ptp-foot { display: flex !important; flex-wrap: wrap; align-items: center; gap: 10px; margin: 0 !important; padding: 14px 0 0 !important; border-top: 1px solid var(--hairline, var(--border)); }
       .ptp-foot > :first-child { margin-right: auto; color: var(--muted); font-size: 13px; }
       .ptp-foot .search-form__footer__buttons { display: flex; align-items: center; gap: 6px; }
-      html .ptp-form .ptp-foot select { width: 150px !important; color: var(--muted) !important; }
+      html .ptp-form .ptp-foot select { width: 150px !important; height: 30px !important; min-height: 0 !important; padding-top: 0 !important; padding-bottom: 0 !important; color: var(--muted) !important; }   /* As tall as the buttons beside them */
       html .ptp-old { display: none !important; }
       html .search-form:has(.ptp-form) { max-width: none !important; }
       html .toggleable-search-form:has(.ptp-form) .toggleable-search-form__toggler-container { max-width: none !important; }
@@ -1741,6 +1740,8 @@
         html.ptp-hdr .ptp-ubar__side { display: flex; align-items: center; min-width: 0; gap: 0; }
         html.ptp-hdr .ptp-ubar__side--l { margin-left: -7px; }
         html.ptp-hdr .ptp-ubar__side--r { margin-right: -7px; }
+        /* Pills and buttons have a box of their own: the box lines up with the page, not the words inside it */
+        html.ptp-hdr:not(.ptp-hdr--classic) .ptp-ubar__side--l { margin-left: 0; }
         html.ptp-hdr .ptp-ubar__side > :is(#userinfo_username, #userinfo_major, #userinfo_minor) { display: contents !important; }
         html.ptp-hdr .ptp-ubar__side .user-info-bar__item { margin: 0 !important; }
         html.ptp-hdr .ptp-ubar__side .user-info-bar__link { padding-left: 7px !important; padding-right: 7px !important; white-space: nowrap; }
@@ -1981,7 +1982,8 @@
           countEl.textContent = n || ''; countEl.hidden = !n;
           return n;
         };
-        const setOpen = (on) => { drawer.classList.toggle('is-open', on); toggle.setAttribute('aria-expanded', String(on)); toggle.classList.toggle('is-on', on); };
+        const setOpen = (on) => { drawer.classList.toggle('is-open', on); drawer.inert = !on;   // Closed, its fields are out of reach of Tab too
+           toggle.setAttribute('aria-expanded', String(on)); toggle.classList.toggle('is-on', on); };
         toggle.addEventListener('click', () => { const on = !drawer.classList.contains('is-open'); setOpen(on); store.set('advOpen', on); });
         grid.addEventListener('input', count); grid.addEventListener('change', count);
         const row2 = h('div.ptp-adv__row', {}, types, h('span.ptp-adv__spacer'), toggle, order ? h('div.ptp-adv__sort', {}, order) : null);
@@ -2684,6 +2686,7 @@
       .cn-card input, .cn-sw input, .cn-seg input { position: absolute; opacity: 0; pointer-events: none; width: 1px !important; height: 1px !important; min-width: 0 !important; max-width: 1px !important; max-height: 1px !important; margin: 0 !important; padding: 0 !important; }
       .cn-thumb { position: relative; height: 96px; overflow: hidden; background: #0b0b0b; border-bottom: 1px solid var(--hairline, #222); }
       .cn-thumb .cm-m { position: absolute; left: 0; top: 0; transform-origin: 0 0; }
+      .cn-thumb .cm-m span { text-overflow: ellipsis; }
       .cn-thumb[data-wire="1"] .cm-m { background: transparent; }
       .cn-cap { display: flex; align-items: center; gap: 8px; padding: 9px 11px 10px; }
       .cn-cap b { font-size: 12.5px; font-weight: 600; color: var(--text); }
@@ -3737,6 +3740,17 @@
       @keyframes ptp-bm-pop { 40% { transform: scale(1.25); } }
     `));
   });
+
+  // The film's name and year from the page title, whether it still reads "Name (2025) by Director" or has been split up below.
+  // The year is the one in brackets, so a name like "2001: A Space Odyssey (1968)" keeps its own number
+  function pageMovie() {
+    const t = $('#content h2.page__title');
+    if (!t) return { title: '', year: '' };
+    if (t.classList.contains('ptp-mt')) return { title: $('.ptp-mt__t', t)?.textContent.trim() || '', year: ($('.ptp-mt__y', t)?.textContent.match(/\d{4}/) || [''])[0] };
+    const text = t.textContent.replace(/\s+/g, ' ').trim();
+    const m = text.match(/^(.*?)\s*[([](\d{4})[)\]]/);
+    return m ? { title: m[1].trim(), year: m[2] } : { title: text.replace(/\s+by\s+.*$/, '').trim(), year: '' };
+  }
 
   // Movie pages: the title with its year, and a line of facts below: the director, runtime, language and IMDb rating, each taken from
   // the page itself. Anything the page doesn't have is left out, and a title this can't read stays as PTP wrote it
@@ -6137,7 +6151,7 @@
       if (t.parentElement.classList.contains('ptp-xscroll') || !t.offsetParent) continue;
       const box = t.parentElement;
       if (t.scrollWidth > box.clientWidth + 2) {
-        const name = (t.caption || t.closest('.panel')?.querySelector('.panel__heading__title') || $('#content .page__title'))?.textContent.replace(/\s+/g, ' ').trim();
+        const name = (t.caption || t.closest('.panel')?.querySelector('.panel__heading__title'))?.textContent.replace(/\s+/g, ' ').trim() || pageMovie().title;
         const frame = h('div.ptp-xscroll', { tabIndex: 0, role: 'region', 'aria-label': (name ? name + ': ' : '') + 'Table, Scrolls Sideways' });
         t.before(frame);
         frame.append(t);
@@ -6470,9 +6484,9 @@
   // Remux and full Blu-ray discs in HD / UHD, with a Copy File Name button
   if (CONFIG.highlight.enabled) {
     const H = CONFIG.highlight;
-    const pageTitle = $('.page__title')?.textContent || '';
-    const movieName = pageTitle.match(/(.+?)\s*(?:\(|\[|\d{4})/)?.[1].trim() || 'Movie';
-    const movieYear = pageTitle.match(/\d{4}/)?.[0] || 'Year';
+    const film = pageMovie();
+    const movieName = film.title || 'Movie';
+    const movieYear = film.year || 'Year';
 
     for (const sec of sections) {
       if (sec.sub !== 'High Definition' && sec.sub !== 'Ultra High Definition') continue;
@@ -6990,7 +7004,7 @@
   function soundtrackPanel(edges, names) {
     const songs = edges.map((e) => e.node).filter((n) => n?.text);
     if (!songs.length) return null;
-    const movie = ($('.page__title')?.textContent || '').split(/[([]/)[0].trim();
+    const movie = pageMovie().title;
     const p = panel('ptp-soundtrack', `Soundtrack (${songs.length})`, { collapsible: true, open: false });
     p.right.append(chip('YouTube', { href: `https://www.youtube.com/results?search_query=${encodeURIComponent(movie + ' soundtrack')}` }),
       chip('IMDb', { href: `https://www.imdb.com/title/${ttId}/soundtrack/` }));
