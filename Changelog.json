@@ -1,0 +1,8 @@
+{
+  "suite": [
+    { "version": "1.0", "date": "29 November 2026", "notes": ["First release"] }
+  ],
+  "theme": [
+    { "version": "1.0", "date": "29 November 2026", "notes": ["First release"] }
+  ]
+}
