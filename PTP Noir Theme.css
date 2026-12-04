@@ -630,7 +630,8 @@ th.small { width: 1%; }
 .tabs__panel { display: none; }
 .tabs__panel--active { display: block; animation: ptp-noir-rise 0.3s var(--glide); }
 @keyframes ptp-noir-rise { from { opacity: 0; transform: translateY(6px); } }
-:is(button, input[type="button"], input[type="submit"], input[type="reset"]):active:not(:disabled) { transform: scale(0.97); }
+/* Shrinks with `scale`, not `transform`: a button that is placed with a transform keeps its place while pressed */
+:is(button, input[type="button"], input[type="submit"], input[type="reset"]):active:not(:disabled) { scale: 0.97; }
 
 /* Simple tabs used in panel headings ("Latest Torrents | Golden Popcorn …") */
 .simple-tabs__link { color: var(--faint) !important; font-weight: 600; }
