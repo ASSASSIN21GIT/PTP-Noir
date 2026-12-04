@@ -436,7 +436,7 @@
   // Each part of the suite runs on its own, so one failing never stops the rest. How long each took is kept in `TIMES`
   // (and on window.ptpNoirTimes for reading from the console): that is how a slow part gets found on a real page
   // Which copy is installed. The version stays the same between test copies, so this is how to tell them apart
-  const BUILD = 'Dec 4 · 10';
+  const BUILD = 'Dec 4 · 11';
   try { document.documentElement.dataset.ptpNoirBuild = BUILD; } catch (e) { /* only a label */ }
   const TIMES = {};
   const safe = (fn) => {
@@ -3351,7 +3351,7 @@
       .ptp-upl__top { display: flex; flex-wrap: wrap; gap: 12px; align-items: stretch; margin: 0 0 12px; }
       html .ptp-upl__top > details.ptp-dnu { flex: 0 1 auto; max-width: none; margin: 0 !important; }
       html .ptp-upl__top > details.ptp-dnu[open] { flex-basis: 100%; }
-      html .ptp-upl__top > details.ptp-dnu > summary { height: 100%; box-sizing: border-box; }
+      html .ptp-upl__top > details.ptp-dnu:not([open]) > summary { height: 100%; box-sizing: border-box; }   /* Folded, it matches the announce bar's height. Open, the heading keeps its own height: stretched, it pushed the list out over the form */
       html .ptp-upl__top > .ptp-upl__intro { flex: 1 1 520px; min-width: 0; margin: 0; }
       html .ptp-upl__top .ptp-upl__about { flex: 1 1 auto; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
       @media (max-width: 900px) { html .ptp-upl__top .ptp-upl__about { white-space: normal; } }
