@@ -1,0 +1,33 @@
+# Clears jsDelivr's copy of every file a push to main changes, so the theme link on PTP
+# serves the new version within a minute instead of up to 12 hours later.
+name: Purge jsDelivr Cache
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:   # Run it by hand from the Actions tab to purge the theme and suite any time
+
+jobs:
+  purge:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 2
+
+      - name: Purge changed files
+        shell: bash
+        run: |
+          set -euo pipefail
+          if [ "${{ github.event_name }}" = "push" ] && git rev-parse -q --verify HEAD~1 >/dev/null; then
+            mapfile -t files < <(git diff --name-only --diff-filter=AM HEAD~1 HEAD)
+          else
+            files=("PTP Noir Theme.css" "PTP Noir Suite.user.js")
+          fi
+          for f in "${files[@]}"; do
+            [ -n "$f" ] || continue
+            path=$(python3 -c 'import sys, urllib.parse; print(urllib.parse.quote(sys.argv[1]))' "$f")
+            echo "Purging $f"
+            curl -fsS --retry 3 --retry-delay 5 "https://purge.jsdelivr.net/gh/${{ github.repository }}@main/$path" | head -c 400
+            echo
+          done

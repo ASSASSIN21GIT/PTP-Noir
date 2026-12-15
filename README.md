@@ -1,0 +1,61 @@
+<p align="center"><img src="assets/Noir-Favicon-512.png" alt="PTP Noir" width="128"></p>
+
+<h1 align="center">PTP Noir</h1>
+
+<p align="center">A dark theme for PassThePopcorn, and a userscript that finishes the job.</p>
+
+<p align="center">
+  <a href="#install"><b>Install</b></a> &nbsp;·&nbsp; <a href="#whats-in-it"><b>What's In It</b></a> &nbsp;·&nbsp; <a href="#customize"><b>Customize</b></a> &nbsp;·&nbsp; <a href="#files"><b>Files</b></a>
+</p>
+
+## Install
+
+**Theme:** In your PTP settings, choose an external stylesheet and paste:
+
+```
+https://cdn.jsdelivr.net/gh/ASSASSIN21GIT/PTP-Noir@main/PTP%20Noir%20Theme.css
+```
+
+**Suite (optional):** With [Tampermonkey](https://www.tampermonkey.net/) installed, open [`PTP Noir Suite.user.js`](https://github.com/ASSASSIN21GIT/PTP-Noir/raw/main/PTP%20Noir%20Suite.user.js) and click **Install**.
+
+The theme works on its own. The suite adds the smart search, release tags, IMDb extras and the Customize Noir panel, and both update themselves.
+
+## What's In It
+
+| Area | What You Get |
+| --- | --- |
+| **Search** | One header field for movies, people, collections, requests, forums, log and users. |
+| **Torrent List** | Readable tags, a Time column, highlighted Remux and discs, subtitle languages. |
+| **Movie Pages** | Parents Guide, cast photos, specs, box office and awards, all from IMDb. |
+| **Everywhere** | Slide-to-fold boxes, a Coming Soon panel, still frames for animated avatars. |
+
+## Customize
+
+Open **Customize Noir** from the sliders button at the end of your stats row on PTP, or from the Tampermonkey menu. Every choice comes with a picture, and your picks survive updates.
+
+| Appearance | Search |
+| --- | --- |
+| ![Appearance](assets/customize-appearance.png) | ![Search](assets/customize-search.png) |
+
+| Movie Pages | Home & Extras |
+| --- | --- |
+| ![Movie Pages](assets/customize-movie-pages.png) | ![Home & Extras](assets/customize-home-extras.png) |
+
+## Files
+
+| File | What It Is |
+| --- | --- |
+| `PTP Noir Theme.css` | The stylesheet. This is the link you paste into PTP. |
+| `PTP Noir Suite.user.js` | The Tampermonkey userscript. |
+| `changelog.json` | The notes the suite shows under What's New after an update. |
+| `assets/` | The icon and the screenshots on this page. |
+
+<details>
+<summary><b>Scripts This Replaces</b></summary>
+
+PTP Torrent Table Helpers · Blu-ray Highlighter · PTP Improved Tags · PTP Subtitle Tags · Time Column · Cast Photos · iMDB Combined Script · Parents Guide from PTP Suite · IMDb Technical Info
+</details>
+
+---
+
+<p align="center"><sub>Made by ASSASSIN21 · Not affiliated with PassThePopcorn, IMDb or TMDB · MIT License</sub></p>
