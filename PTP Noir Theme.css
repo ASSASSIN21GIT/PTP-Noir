@@ -9,7 +9,7 @@
 }
 
 /* ==========================================================================
-   PassThatPopcorn — Noir · Version 1.0
+   PassThatPopcorn — Noir · Version 1.05
    A black-and-silver theme for PassThePopcorn, built on PassThatPopcorn v7.
    One typeface throughout: Inter.
    This is the complete stylesheet: upload this one file on its own.
@@ -19,8 +19,8 @@
    ========================================================================== */
 :root {
   /* — Version — the suite reads this to tell you what changed after an update */
-  --noir-theme-version: "1.0";
-  --noir-theme-stamp: "2026-12-17 53";   /* Changes with every edit */
+  --noir-theme-version: "1.05";
+  --noir-theme-stamp: "2026-12-19 56";   /* Changes with every edit */
 
   /* — Colours — */
   /* Background level "Black" */
@@ -812,6 +812,7 @@ input[type="checkbox"] + label, input[type="radio"] + label { margin-right: 10px
 /* ---- Forms (site grid) ----------------------------------------------- */
 .grid { display: flex; flex-wrap: wrap; align-items: center; margin: 0 -6px 10px; }
 .grid:last-child { margin-bottom: 0; }
+.grid:has(> .grid__item:first-child table):has(> .grid__item:first-child + .grid__item table) { align-items: flex-start; }   /* Two tables side by side (Top 10 → Rippers) start level, whatever their lengths */
 .grid__item { padding: 0 6px; min-width: 0; }
 .grid-u-1, .grid-u-1-1 { width: 100%; }
 .grid-u-1-2 { width: 50%; } .grid-u-1-3 { width: 33.333%; } .grid-u-2-3 { width: 66.666%; }
@@ -832,6 +833,12 @@ input.grid-u-1, select.grid-u-1, textarea.grid-u-1 { width: 100%; }
 div.form__input:has(> input):not(:has(> input:is([type="checkbox"], [type="radio"]))) { display: flex; flex-wrap: wrap; gap: 8px; height: auto; padding: 0; border: 0; background: none; box-shadow: none; }
 div.form__input:has(> input):not(:has(> input:is([type="checkbox"], [type="radio"]))) > input[type="text"] { flex: 1 1 120px; min-width: 0; margin: 0; }
 div.form__input:has(> input):not(:has(> input:is([type="checkbox"], [type="radio"]))) > :is(input[type="button"], input[type="submit"]) { margin: 0; }
+/* The same field with a note in it (a line break, a link, bold or italic words): the controls come first and the note reads as text under them, instead of being scattered as loose pieces */
+div.form__input:has(> input):not(:has(> input:is([type="checkbox"], [type="radio"]))):has(> :is(br, strong, b, em, i, a)) { display: block; color: var(--muted); font-size: 12.5px; line-height: 1.6; }
+div.form__input:has(> input):not(:has(> input:is([type="checkbox"], [type="radio"]))):has(> :is(br, strong, b, em, i, a)) > :is(input[type="text"], input[type="password"], input[type="email"], input[type="url"], input[type="button"], input[type="submit"], select) { flex: none; margin: 0 8px 6px 0; vertical-align: middle; }
+div.form__input:has(> input):not(:has(> input:is([type="checkbox"], [type="radio"]))):has(> :is(br, strong, b, em, i, a)) > input:is([type="text"], [type="url"]):first-child:has(+ br) { width: 100%; margin-right: 0; }
+div.form__input:has(> input):not(:has(> input:is([type="checkbox"], [type="radio"]))):has(> :is(br, strong, b, em, i, a)) > :is(strong, b) { color: var(--text); }
+div.form__input:has(> input):not(:has(> input:is([type="checkbox"], [type="radio"]))):has(> :is(br, strong, b, em, i, a)) > a { color: var(--accent); }
 /* Freeleech Pot: the amount, Preview and Add on one row, with Add as the main (brass) button */
 #freeleech_pot div.form__input { flex-wrap: nowrap; }
 #freeleech_pot div.form__input > input[type="text"] { flex: 1 1 auto; width: auto; min-width: 0; }
@@ -844,7 +851,7 @@ div.form__input:has(> input):not(:has(> input:is([type="checkbox"], [type="radio
 .form__input { font-size: 13.5px; }
 /* Upload: subtitle languages in columns instead of one long list */
 /* Rows of checkboxes (Collections categories and similar): each box stays with its label */
-div.form__input:has(> input[type="checkbox"] + label):not(:has(> :not(input, label, br))) { display: grid; grid-template-columns: repeat(auto-fill, 16px 160px); align-items: center; gap: 6px 6px; }
+div.form__input:has(> input[type="checkbox"] + label):not(:has(> :not(input, label, br))) { display: grid; grid-template-columns: repeat(auto-fill, 16px 160px); align-items: center; gap: 6px 6px; width: 100%; }
 div.form__input:has(> input[type="checkbox"] + label):not(:has(> :not(input, label, br))) > input { margin: 0; }
 div.form__input:has(> input[type="checkbox"] + label):not(:has(> :not(input, label, br))) > label { margin: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 div.form__input:has(> input[type="checkbox"] + label):not(:has(> :not(input, label, br))) > br { display: none; }
@@ -873,6 +880,8 @@ div.form__input:has(> ul.list--form-column) > :not(ul) { flex-basis: 100%; }
 .generic-form__footer--right-aligned, .search-form__footer--right-aligned { justify-content: flex-end; }
 .generic-form__footer--no-border, .search-form__footer--no-border { border-top: 0; padding-top: 0; }
 .search-form__footer > .grid { flex: 1; margin-bottom: 0; }
+/* The button row is as wide as the form, so a button PTP offsets by the label column (Save Profile, Add Subtitle, Create Collection) lines up with the fields above it */
+.generic-form__footer > .grid { flex: 1 1 100%; margin-bottom: 0; }
 .search-form__footer__results { margin-right: auto; color: var(--muted); font-size: 13px; }
 .search-form__footer__buttons { display: inline-flex; flex-wrap: wrap; gap: 6px; align-items: center; }
 /* Simple search panels (Collections, Top 10, Inbox): one full-width bar on top instead of a centred box */
@@ -921,6 +930,117 @@ div.form__input:has(> ul.list--form-column) > :not(ul) { flex-basis: 100%; }
 .page__title.ptp-crumbs--bottom { align-items: center; margin: 16px 0 0; padding: 10px 14px; border: 1px solid var(--hairline); border-radius: var(--radius); background: rgba(255, 255, 255, 0.015); font-size: 14px; font-weight: 600; }
 .page__title.ptp-crumbs--bottom > a:not(.ptp-lchip), .ptp-crumbs--bottom .ptp-crumbs__sep { font-size: 13px; }
 .page__title.ptp-crumbs--bottom > .ptp-crumbs__back { margin: 0 6px 0 0; }
+
+/* Bonus shop: Profile Film. The current film sits in a narrow column beside the purchase row instead of filling the page */
+#content > div:has(> form[action*="take_remove_profile_film"]) { display: grid; grid-template-columns: 260px minmax(0, 1fr); gap: 20px; align-items: start; }
+form[action*="take_remove_profile_film"] .sidebar { float: none !important; width: auto !important; max-width: none !important; margin: 0 !important; }
+form[action*="take_remove_profile_film"] .panel { margin: 0; }
+form[action*="take_remove_profile_film"] .panel__body > br { display: none; }
+form[action*="take_remove_profile_film"] .sidebar-cover-image { display: block; width: 100%; height: auto; border-radius: var(--radius-sm); }
+form[action*="take_remove_profile_film"] .text--center { margin-top: 12px; }
+form[action*="take_remove_profile_film"] .text--center input { width: 100%; }
+#content > div:has(> form[action*="take_remove_profile_film"]) > .main-column { float: none !important; width: auto !important; margin: 0 !important; }
+a#profileFilmPurchase { display: inline-flex; align-items: center; justify-content: center; height: 32px; padding: 0 16px; border: 1px solid var(--border-strong); border-radius: var(--radius-sm); color: var(--text) !important; font-weight: 600; text-decoration: none !important; }
+a#profileFilmPurchase:hover { border-color: var(--accent); background: var(--accent); color: #0a0a0a !important; }
+@media (max-width: 760px) { #content > div:has(> form[action*="take_remove_profile_film"]) { grid-template-columns: minmax(0, 1fr); } form[action*="take_remove_profile_film"] .sidebar-cover-image { max-width: 260px; } }
+
+/* Bonus shop: Custom Title. The field, Preview and Purchase share one row, and the preview gets a labelled line of its own */
+form[id^="quickpreview"] .panel__body { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; gap: 10px; align-items: center; }
+form[id^="quickpreview"] .panel__body > br { display: none; }
+form[id^="quickpreview"] .panel__body > input[type="text"] { width: auto !important; min-width: 0; margin: 0; }
+form[id^="quickpreview"] .panel__body > input[type="button"], form[id^="quickpreview"] .panel__body > input[type="submit"] { margin: 0; }
+form[id^="quickpreview"] .panel__body > input[type="submit"] { border-color: var(--accent); background: var(--accent); color: #0a0a0a; }
+form[id^="quickpreview"] .panel__body > [id^="contentpreview"] { grid-column: 1 / -1; display: flex; align-items: center; gap: 10px; min-height: 34px; padding: 8px 12px; border: 1px dashed var(--hairline); border-radius: var(--radius-sm); }
+form[id^="quickpreview"] .panel__body > [id^="contentpreview"]::before { content: "Preview"; color: var(--faint); font-size: 10.5px; font-weight: 600; letter-spacing: 0.14em; text-transform: uppercase; }
+form[id^="quickpreview"] .panel__body > [id^="contentpreview"]:empty { display: none; }
+
+/* Bonus shop: Party Hats. Days, the two ticks, Purchase and the total sit on one line */
+td[id^="basebp-"] + td > table { width: auto !important; margin: 0; border-collapse: collapse; }
+td[id^="basebp-"] + td > table td { width: auto !important; padding: 0 18px 0 0 !important; white-space: nowrap; vertical-align: middle; background: none !important; }
+td[id^="basebp-"] + td > table td br { display: none; }
+td[id^="basebp-"] + td > table td label { margin-right: 14px; }
+td[id^="basebp-"] + td > table input.daysmult { width: 64px !important; margin-right: 6px; }
+td[id^="basebp-"] + td > table td:last-child { color: var(--muted); font-variant-numeric: tabular-nums; }
+td[id^="basebp-"] + td > table td:last-child span { color: var(--text); font-weight: 600; }
+tr:has(> td[id^="basebp-"]) > td { vertical-align: middle; }
+
+/* Bonus shop: Freeleech. The address, the points and the two buttons share one row; the preview appears under it */
+#quickpreview8 > .grid { display: block; margin: 0; }
+#quickpreview8 > .grid > .grid__item { width: auto; padding: 0; }
+#quickpreview8 > .grid > .grid__item:first-child { display: flex; align-items: center; gap: 10px; }
+#quickpreview8 > .grid > .grid__item:first-child > div:first-child { flex: 2 1 0; min-width: 0; }
+#quickpreview8 > .grid > .grid__item:first-child > div.form__input { flex: 1.2 1 0; flex-wrap: nowrap; min-width: 0; margin: 0; }
+#quickpreview8 input[name="points"] { flex: 1 1 auto; width: auto; min-width: 0; }
+#quickpreview8 input[type="submit"] { border-color: var(--accent); background: var(--accent); color: var(--accent-text); font-weight: 600; }
+#quickpreview8 #contentpreview8:not(:empty) { margin-top: 10px; padding: 8px 12px; border: 1px dashed var(--hairline); border-radius: var(--radius-sm); }
+@media (max-width: 760px) { #quickpreview8 > .grid > .grid__item:first-child { flex-wrap: wrap; } #quickpreview8 > .grid > .grid__item:first-child > div { flex-basis: 100% !important; } }
+td:has(> span[hiddentitle]) { white-space: nowrap; }   /* A size never breaks across two lines */
+
+/* Invites: one tidy column of labelled fields instead of loose boxes of three different widths */
+form:has(> input[name="action"][value="takeinvite"]) { max-width: 720px; }
+form:has(> input[name="action"][value="takeinvite"]) > br, form:has(> input[name="action"][value="takeinvite"]) #inviteform br { display: none; }
+form:has(> input[name="action"][value="takeinvite"]) > div:not(.generic-form__footer):not(#inviteform), form:has(> input[name="action"][value="takeinvite"]) #inviteform > div { display: flex; flex-direction: column; align-items: stretch; gap: 6px; margin: 0 0 16px; }
+form:has(> input[name="action"][value="takeinvite"]) label { color: var(--muted); font-size: 12.5px; font-weight: 600; }
+form:has(> input[name="action"][value="takeinvite"]) #inviteform input:not([type="checkbox"]):not([type="submit"]) { width: 100%; margin: 0; }
+form:has(> input[name="action"][value="takeinvite"]) select { align-self: flex-start; min-width: 240px; margin: 0; }
+form:has(> input[name="action"][value="takeinvite"]) .generic-form__footer { display: block; }
+form:has(> input[name="action"][value="takeinvite"]) .generic-form__footer .grid { margin: 0; }
+form:has(> input[name="action"][value="takeinvite"]) .generic-form__footer .grid__item { padding: 0; color: var(--muted); line-height: 1.6; }
+form:has(> input[name="action"][value="takeinvite"]) .generic-form__footer br { display: none; }
+form:has(> input[name="action"][value="takeinvite"]) #terms_submit { display: block; margin: 14px 0 0; }
+
+/* Notification filters: each saved filter is a row, with its name on the left and Delete and Show on the right */
+h3.heading:has(> a[href*="notify_delete"]) { display: flex; align-items: center; gap: 10px; margin: 0 0 10px; padding: 10px 14px; border: 1px solid var(--hairline); border-radius: var(--radius); background: rgba(255, 255, 255, 0.015); font-size: 14px; }
+h3.heading:has(> a[href*="notify_delete"]) > a[href*="notify_delete"] { margin-left: auto; }
+h3.heading:has(> a[href*="notify_delete"]) > a:not(:has(img)):not(.ptp-lchip) { color: var(--muted); font-size: 12.5px; font-weight: 500; }
+h3.heading:has(> a[href*="notify_delete"]) > a.ptp-lchip { margin-top: 0; margin-bottom: 0; }
+
+/* The button that carries a form out is brass, wherever the form is; and every button label is capitalised */
+:is(.generic-form__footer, .search-form__footer) input[type="submit"]:not(:disabled):not([value*="elete"]):not([value*="emove"]),
+.search-form input[type="submit"]:not(:disabled)[value^="Search"] { border-color: var(--accent); background: var(--accent); color: var(--accent-text); font-weight: 600; }
+:is(.generic-form__footer, .search-form__footer) input[type="submit"]:not(:disabled):not([value*="elete"]):not([value*="emove"]):hover,
+.search-form input[type="submit"]:not(:disabled)[value^="Search"]:hover { border-color: var(--accent-hover); background: var(--accent-hover); color: var(--accent-text); }
+input:is([type="submit"], [type="button"], [type="reset"]) { text-transform: capitalize; }
+
+/* PTP's graphs (profile statistics, donation status): Noir's colours and font instead of the charting library's own */
+.highcharts-container, .highcharts-container text { font-family: var(--font) !important; }
+.highcharts-background, .highcharts-plot-background { fill: transparent; }
+.highcharts-grid-line { stroke: var(--hairline); }
+.highcharts-axis-line, .highcharts-tick { stroke: var(--border); }
+.highcharts-axis-labels text { fill: var(--muted) !important; color: var(--muted) !important; }
+.highcharts-title { fill: var(--text) !important; font-size: 12px !important; font-weight: 600; letter-spacing: 0.14em; text-transform: uppercase; }
+.highcharts-series .highcharts-graph { stroke: var(--accent); }
+.highcharts-column-series .highcharts-point { fill: var(--accent); stroke: transparent; }
+.highcharts-markers .highcharts-point, .highcharts-halo { fill: var(--accent); }
+.highcharts-tooltip-box { fill: var(--raised); stroke: var(--border-strong); }
+.highcharts-tooltip text { fill: var(--text) !important; }
+.highcharts-crosshair { stroke: var(--border-strong); }
+.highcharts-credits { display: none; }
+/* Profile → Stats: the four graphs of a period sit two by two instead of in one very long column */
+.panel__body:has(> .chartbox) { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; }
+.panel__body:has(> .chartbox) > br { display: none; }
+.panel__body > .chartbox { min-width: 0; height: 300px !important; margin: 0; padding: 10px 8px 4px; border: 1px solid var(--hairline); border-radius: var(--radius-sm); background: rgba(255, 255, 255, 0.012); }
+@media (max-width: 900px) { .panel__body:has(> .chartbox) { grid-template-columns: minmax(0, 1fr); } }
+
+/* Upcoming Movies: a month bar, each day as a heading on the left, posters in an even grid */
+body#upcoming .page__title { text-transform: capitalize; }
+body#upcoming #torrents-movie-view > div > div:first-child { display: flex; align-items: center; justify-content: center; min-height: 34px; margin: 6px 0 20px; padding: 0 0 14px; border-bottom: 1px solid var(--hairline); }
+body#upcoming #torrents-movie-view > div > div:first-child > a:first-child { color: var(--text); font-size: 15px; font-weight: 600; letter-spacing: 0.14em; text-transform: uppercase; }
+body#upcoming #torrents-movie-view > div > div:first-child > a[style*="absolute"] { top: 0; display: inline-flex; align-items: center; height: 32px; padding: 0 12px; border: 1px solid var(--border); border-radius: var(--radius-sm); color: var(--muted); font-size: 12.5px; font-weight: 600; }
+body#upcoming #torrents-movie-view > div > div:first-child > a[style*="left"] { left: 0 !important; }
+body#upcoming #torrents-movie-view > div > div:first-child > a[style*="right"] { right: 0 !important; }
+body#upcoming #torrents-movie-view > div > div:first-child > a[style*="absolute"]:hover { border-color: color-mix(in srgb, var(--accent) 45%, transparent); color: var(--text); }
+body#upcoming #torrents-movie-view > div > div[style*="clear"] { display: grid; grid-template-columns: repeat(auto-fill, minmax(188px, 1fr)); gap: 18px 14px; margin: 0 0 28px; text-align: left; }
+body#upcoming #torrents-movie-view > div > div[style*="clear"] > h3 { grid-column: 1 / -1; margin: 0; padding: 0 0 8px; border-bottom: 1px solid var(--hairline); color: var(--muted); font-size: 11.5px; font-weight: 600; letter-spacing: 0.14em; text-transform: uppercase; text-align: left; }
+body#upcoming #torrents-movie-view > div > div[style*="clear"] > .cover-movie-list__movie { display: block !important; width: auto !important; margin: 0 !important; padding: 0; border: 0; background: none; }
+body#upcoming #torrents-movie-view > div .cover-movie-list__movie img { display: block; width: 100% !important; height: auto !important; aspect-ratio: 176 / 246; object-fit: cover; border-radius: var(--radius-sm); }
+body#upcoming #torrents-movie-view > div .cover-movie-list__movie__undercover { margin-top: 8px !important; padding: 0 !important; }
+body#upcoming #torrents-movie-view > div .cover-movie-list__movie__title-row { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+body#upcoming #torrents-movie-view > div .cover-movie-list__movie__title-row br { display: none; }
+body#upcoming #torrents-movie-view > div .cover-movie-list__movie__title { flex: 0 0 100%; margin: 0 0 2px; }
+body#upcoming #torrents-movie-view > div .cover-movie-list__movie__rating { margin: 0 !important; }
+body#upcoming #torrents-movie-view > div .cover-movie-list__movie__title-row > .ptp-lchip { margin: 0; }
+body#upcoming #torrents-movie-view > div .cover-movie-list__movie__title-row > .cover-movie-list__movie__rating + .ptp-lchip { margin-left: auto; }
 
 /* Search forms with labelled rows (Missing, Forum Search, Requests…): labels in a narrow left column, fields fill the rest */
 .search-form .grid:has(> .grid__item > .form__label) { display: grid; grid-template-columns: 150px minmax(0, 1fr); align-items: center; gap: 8px 18px; margin: 0 0 10px; }
@@ -1146,6 +1266,11 @@ body.lightbox__scroll-lock { position: fixed; inset: 0; overflow: hidden; width:
 .poll__bar--no-margin { margin-bottom: 0; }
 .poll__bar__left, .poll__bar__right { display: none; }
 .poll__bar__center { height: 100%; background: var(--accent); border-radius: var(--radius); }
+/* A bar with its percentage written inside it (a movie's Ratings page): the number sits beside the bar instead of being cut off */
+.poll__bar:has(> span[style*="float"]) { align-items: center; gap: 8px; height: auto; margin: 0; background: none; overflow: visible; }
+.poll__bar:has(> span[style*="float"]) > .poll__bar__center { flex: none; height: 8px; min-width: 2px; }
+.poll__bar:has(> span[style*="float"]) > .poll__bar__center[style*="width: 0px"], .poll__bar:has(> span[style*="float"]) > .poll__bar__center[style*="width:0px"] { min-width: 0; }
+.poll__bar:has(> span[style*="float"]) > span[style*="float"] { float: none !important; margin: 0 !important; color: var(--muted); font-size: 12.5px; font-variant-numeric: tabular-nums; }
 
 /* ==========================================================================
    4. Browse (torrents.php) — list view
@@ -1260,11 +1385,17 @@ table.basic-movie-list > thead > tr > th:nth-child(3) { width: var(--bl-time); }
 table.basic-movie-list > thead > tr > th:nth-child(4) { width: var(--bl-size); }
 table.basic-movie-list > thead > tr > th:nth-child(n+5) { width: var(--bl-num); }
 table.basic-movie-list > thead > tr > th:nth-child(n+3) > a { color: var(--muted) !important; }
-table.basic-movie-list > thead > tr > th:nth-child(n+3) > a :is(img, svg, .ptp-badge) { display: none !important; }
-table.basic-movie-list > thead > tr > th:nth-child(3) > a::after { content: "Time"; }
-table.basic-movie-list > thead > tr > th:nth-child(5) > a::after { content: "Snatches"; }
-table.basic-movie-list > thead > tr > th:nth-child(6) > a::after { content: "Seeders"; }
-table.basic-movie-list > thead > tr > th:nth-child(7) > a::after { content: "Leechers"; }
+/* Each icon heading gives way to its name, read off the icon itself, so a column says what it holds whatever the table's layout
+   (Need For Seed has Request and Upload times and no Seeders; the narrow lists on Bookmarks and person pages have no Time) */
+table.basic-movie-list > thead > tr > th:nth-child(n+3) > a :is(img, svg) { display: none !important; }
+table.basic-movie-list > thead > tr > th:nth-child(n+3) > a > .ptp-badge { display: inline !important; width: auto; height: auto; margin: 0; padding: 0; border: 0; background: none; color: inherit; font: inherit; vertical-align: baseline; }
+table.basic-movie-list > thead > tr > th:nth-child(n+3) > a > .ptp-badge::after { content: attr(aria-label); }
+table.basic-movie-list > thead > tr > th:nth-child(n+3) > a:has(> img[src*="time"])::after { content: " Time"; }
+table.basic-movie-list > thead > tr > th:nth-child(n+3) > a:has(> img[src*="snatched"])::after { content: "Snatches"; }
+table.basic-movie-list > thead > tr > th:nth-child(n+3) > a:has(> img[src*="seeders"])::after { content: "Seeders"; }
+table.basic-movie-list > thead > tr > th:nth-child(n+3) > a:has(> img[src*="leechers"])::after { content: "Leechers"; }
+table.basic-movie-list--narrow > thead > tr > th:nth-child(3) { width: var(--bl-size); }
+table.basic-movie-list--narrow > thead > tr > th:nth-child(n+4) { width: var(--bl-num); }
 
 /* Each movie: poster, title, ratings */
 table.basic-movie-list > tbody > tr.basic-movie-list__details-row > td[rowspan] { width: calc(var(--list-cover) + 32px); padding: 16px !important; vertical-align: top; }
@@ -1878,8 +2009,6 @@ body#user .sidebar .panel__body .list > li { margin: 0; padding: 4px 0; border-b
 body#user .sidebar .panel__body .list > li:last-child { border-bottom: 0; }
 body#user .sidebar .panel__body .list { padding-left: 0; list-style: none; }
 .chartbox { margin-bottom: 12px; }
-.highcharts-background { fill: transparent; }
-.highcharts-grid-line { stroke: var(--border); }
 .award { display: inline-block; margin: 2px; }
 
 #inbox label { vertical-align: middle; }

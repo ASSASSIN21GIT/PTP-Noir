@@ -1,8 +1,47 @@
 {
   "suite": [
-    { "version": "1.0", "date": "29 November 2026", "notes": ["First release"] }
+    {
+      "version": "1.05",
+      "date": "19 December 2026",
+      "notes": [
+        "Releases From Other Trackers On Movie Pages: Blutopia And 18 Other UNIT3D Trackers, With Your API Keys In Customize Noir",
+        "Larger Comment Avatars, In Three Sizes",
+        "One-Row Breadcrumbs, In Six Looks",
+        "Party Hats Shop As Cards",
+        "Posters And Film Titles On Top 10 Torrents, Need For Seed And Trumpable",
+        "A Link To One Torrent Opens Its Folded Section",
+        "Qualities On A Movie Card Link Straight To That Torrent",
+        "Favicon Beside The Title In The Header, With Four Hover Effects",
+        "Tracker Icons In The Key List, And Optionally In The Torrent List"
+      ]
+    },
+    {
+      "version": "1.0",
+      "date": "15 December 2026",
+      "notes": [
+        "First release"
+      ]
+    }
   ],
   "theme": [
-    { "version": "1.0", "date": "29 November 2026", "notes": ["First release"] }
+    {
+      "version": "1.05",
+      "date": "19 December 2026",
+      "notes": [
+        "Restyled Bonus Pages: Custom Title, Profile Film, Freeleech Shop",
+        "Upcoming Movies, Invites And Encode History Tidied",
+        "Notes Sit Under Their Fields On Forms",
+        "Column Headings Name The Right Columns",
+        "Graphs In Noir's Colours",
+        "Fixed Party Hats Sitting Off Heads"
+      ]
+    },
+    {
+      "version": "1.0",
+      "date": "15 December 2026",
+      "notes": [
+        "First release"
+      ]
+    }
   ]
 }
