@@ -1,10 +1,35 @@
 {
   "suite": [
     {
+      "version": "1.10",
+      "date": "22 December 2026",
+      "notes": [
+        "Releases From BeyondHD And HDBits, With Your Browser's Sign-In Instead Of A Key",
+        "Links In Posts Stand Out, In Four Looks",
+        "Selected Text Is Easier To Read, In Three Colours",
+        "Releases From Other Trackers Sit Inside PTP's Own Sections, And Matching Ones Become A Chip On PTP's Row, In Five Layouts",
+        "Releases From Other Trackers Open To A Short Bar With A Button To Their Own Page, And Have PL Links",
+        "Optional Note For What You Are Seeding On Other Trackers",
+        "Want A Tracker Added? And Report A Problem Buttons In Noir Suite",
+        "Opened Torrents Are Easier To Tell Apart, In Three Looks",
+        "New Main Menu Hover Effects, With Festive Versions",
+        "Full Names On Cast Cards, And Easier To Select",
+        "Screenshots Inside Centred Or Quoted Descriptions Join The Gallery",
+        "Request Seeding Help, Show And Other Buttons Sit Where They Belong",
+        "Festive Mode: A Popcorn Garland, Festoon Or Light String In The Header, With Light Snow. On By Itself From 20 December To 2 January",
+        "A Festive Hover For The Title And Its Favicon",
+        "Advent Calendar Shortcut Beside The Header Icons In December",
+        "Movie Cards No Longer Slide Sideways While You Scroll",
+        "Merge And Subscribe Beside Post Reply Look Like Buttons, With A Switch For Merge",
+        "The Version Shows In The Footer",
+        "Customize Noir Is Now Called Noir Suite"
+      ]
+    },
+    {
       "version": "1.05",
       "date": "19 December 2026",
       "notes": [
-        "Releases From Other Trackers On Movie Pages: Blutopia And 18 Other UNIT3D Trackers, With Your API Keys In Customize Noir",
+        "Releases From Other Trackers On Movie Pages: Blutopia And 18 Other UNIT3D Trackers, With Your API Keys In Noir Suite",
         "Larger Comment Avatars, In Three Sizes",
         "One-Row Breadcrumbs, In Six Looks",
         "Party Hats Shop As Cards",
@@ -24,6 +49,17 @@
     }
   ],
   "theme": [
+    {
+      "version": "1.10",
+      "date": "22 December 2026",
+      "notes": [
+        "Links In Posts Stand Out From The Text",
+        "Selected Text Is Easier To Read",
+        "Opened Torrents Are Easier To Tell Apart",
+        "Tidier Spacing Around Buttons On Requests And Collections",
+        "Preview, Post And Cancel No Longer Touch When You Edit A Post"
+      ]
+    },
     {
       "version": "1.05",
       "date": "19 December 2026",

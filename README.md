@@ -18,7 +18,7 @@ https://cdn.jsdelivr.net/gh/ASSASSIN21GIT/PTP-Noir@main/PTP%20Noir%20Theme.css
 
 **Suite (optional):** With [Tampermonkey](https://www.tampermonkey.net/) installed, open [`PTP Noir Suite.user.js`](https://github.com/ASSASSIN21GIT/PTP-Noir/raw/main/PTP%20Noir%20Suite.user.js) and click **Install**.
 
-The theme works on its own. The suite adds the smart search, release tags, IMDb extras and the Customize Noir panel, and both update themselves.
+The theme works on its own. The suite adds the smart search, release tags, IMDb extras and the Noir Suite panel, and both update themselves.
 
 ## What's In It
 
@@ -27,11 +27,12 @@ The theme works on its own. The suite adds the smart search, release tags, IMDb 
 | **Search** | One header field for movies, people, collections, requests, forums, log and users. |
 | **Torrent List** | Readable tags, a Time column, highlighted Remux and discs, subtitle languages. |
 | **Movie Pages** | Parents Guide, cast photos, specs, box office and awards, all from IMDb. |
+| **Other Trackers** | Releases from 21 other trackers in the same list, with your own API keys or your browser's sign-in. |
 | **Everywhere** | Slide-to-fold boxes, a Coming Soon panel, still frames for animated avatars. |
 
 ## Customize
 
-Open **Customize Noir** from the sliders button at the end of your stats row on PTP, or from the Tampermonkey menu. Every choice comes with a picture, and your picks survive updates.
+Open **Noir Suite** from the sliders button at the end of your stats row on PTP, or from the Tampermonkey menu. Every choice comes with a picture, and your picks survive updates.
 
 | Appearance | Search |
 | --- | --- |
