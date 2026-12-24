@@ -9,7 +9,7 @@
 }
 
 /* ==========================================================================
-   PassThatPopcorn — Noir · Version 1.10
+   PassThatPopcorn — Noir · Version 1.15
    A black-and-silver theme for PassThePopcorn, built on PassThatPopcorn v7.
    One typeface throughout: Inter.
    This is the complete stylesheet: upload this one file on its own.
@@ -19,8 +19,8 @@
    ========================================================================== */
 :root {
   /* — Version — the suite reads this to tell you what changed after an update */
-  --noir-theme-version: "1.10";
-  --noir-theme-stamp: "2026-12-22 62";   /* Changes with every edit */
+  --noir-theme-version: "1.15";
+  --noir-theme-stamp: "2026-12-24 69";   /* Changes with every edit */
 
   /* — Colours — */
   /* Background level "Black" */
@@ -41,9 +41,9 @@
   --text: #ecebe6;            /* Main text (silver) */
   --muted: #9b9a95;           /* Secondary text */
   --faint: #62615d;           /* Tertiary text */
-  --accent: #c8a96a;          /* Brass: active nav, director, hovers */
-  --accent-hover: #dcc08a;
-  --accent-soft: rgba(200, 169, 106, 0.08);
+  --accent: #d3af5e;          /* Gold: active nav, director, hovers */
+  --accent-hover: #e6c67f;
+  --accent-soft: rgba(211, 175, 94, 0.08);
   --accent-text: #0a0a0a;
   --link: #ecebe6;
   --green: #6fbf86;           /* Status: good, seeding, approved, free */
@@ -51,7 +51,7 @@
   --green-soft: color-mix(in srgb, var(--green) 14%, transparent);
   --red-soft: color-mix(in srgb, var(--red) 14%, transparent);
   --amber-soft: color-mix(in srgb, var(--amber) 12%, transparent);
-  --amber: #c8a96a;
+  --amber: #d3af5e;
   --purple: #a99bc0;
 
   /* — Type — */
@@ -387,7 +387,7 @@ body#staff #nav_staff .main-menu__link { color: var(--text); box-shadow: inset 0
 #stats_ratio .user-info-bar__link::before { --ico: var(--ico-percent); }
 #userinfo_stats .user-info-bar__link[href*="snatchlist"]::before { --ico: var(--ico-warning); }
 #userinfo_stats .user-info-bar__link[href*="unregistered"]::before { --ico: var(--ico-linkoff); }
-#userinfo_stats .user-info-bar__text { font-size: 13px; font-weight: 600; color: var(--text); }
+#userinfo_stats .user-info-bar__text { font-size: 13px; font-weight: 600; color: var(--text); line-height: 1; text-box: trim-both cap alphabetic; }   /* Centred on the figures, level with the icons */
 .user-info-bar__item { flex: none; white-space: nowrap; }   /* "00.000 TiB" never splits over two lines */
 #userinfo_stats .user-info-bar__text--hnr { color: var(--red); }
 
@@ -400,6 +400,7 @@ body#staff #nav_staff .main-menu__link { color: var(--text); box-shadow: inset 0
   width: 100%;
   height: 34px;
   padding-left: 26px;
+  padding-right: 4px;
   border: 0;
   border-bottom: 1px solid var(--border-strong);
   border-radius: 0;
@@ -606,7 +607,10 @@ td, th { padding: 0; text-align: left; vertical-align: middle; }
 .table__background-color--alternative > td { background: var(--panel-head); }
 .table th.sign, .table td.sign { width: 1%; text-align: center; }
 /* Torrent tables: cells share the header's 16px side padding, so time, size and names start under their headings */
-.torrent_table.table--panel-like > tbody > tr > td { padding-left: 16px; padding-right: 16px; }
+/* Headings and the cells under them start on the same line: roomier on wide screens, tighter where every pixel counts */
+@media (min-width: 1500px) { .table--panel-like:where(:not(.basic-movie-list)) > tbody > tr > :is(td, th) { padding-left: 16px; padding-right: 16px; } }
+@media (max-width: 1499px) { .table--panel-like:where(:not(.basic-movie-list, .torrent_table)) > thead > tr > :is(th, td) { padding-left: 12px; padding-right: 12px; } }
+.torrent_table.table--panel-like > thead > tr > th, .torrent_table.table--panel-like > tbody > tr > td { padding-left: 16px; padding-right: 16px; }
 /* Time, size, snatched, seeders and leechers: headings and values centred in their columns */
 .torrent_table:has(> thead > tr > th.sign:last-child) > :is(thead, tbody) > tr > :is(th, td):nth-last-child(-n+4):not(:only-child),
 .torrent_table:has(> thead > tr > th.ptp-time:nth-last-child(5), > thead > tr > th:nth-last-child(5) img[src*="time"]) > :is(thead, tbody) > tr > :is(th, td):nth-last-child(5):not(:only-child) { text-align: center; vertical-align: middle; }
@@ -895,6 +899,13 @@ div.form__input:has(> ul.list--form-column) > :not(ul) { flex-basis: 100%; }
 :is(.thin, .tabs__panel, #content) > .panel.search-form:not(.search-form--toggleable):not(:has(> .panel__heading)) form > .grid:has(select) { order: 1; }
 :is(.thin, .tabs__panel, #content) > .panel.search-form:not(.search-form--toggleable):not(:has(> .panel__heading)) form > .grid:has(input[type="checkbox"]):not(:has(input[name*="cat"])) { order: 1; }   /* Top 10 Freeleech sits beside Tags */
 :is(.thin, .tabs__panel, #content) > .panel.search-form:not(.search-form--toggleable):not(:has(> .panel__heading)) form > .search-form__footer { order: 1; margin: 0 0 0 auto; padding: 0; border: 0; }
+:is(.thin, .tabs__panel, #content) > .panel.search-form:not(.search-form--toggleable):not(:has(> .panel__heading)) form > .search-form__footer > .grid { display: flex; flex: none; gap: 8px; margin: 0 !important; }   /* PTP offsets the button by the label column, which a bar doesn't have */
+:is(.thin, .tabs__panel, #content) > .panel.search-form:not(.search-form--toggleable):not(:has(> .panel__heading)) form > .search-form__footer > .grid > .grid__item { margin: 0 !important; }
+:is(.thin, .tabs__panel, #content) > .panel.search-form:not(.search-form--toggleable):not(:has(> .panel__heading)) form .grid::before, :is(.thin, .tabs__panel, #content) > .panel.search-form:not(.search-form--toggleable):not(:has(> .panel__heading)) form .grid::after { content: none; display: none; }
+:is(.thin, .tabs__panel, #content) > .panel.search-form:not(.search-form--toggleable):not(:has(> .panel__heading)) form > .grid > .grid__item, :is(.thin, .tabs__panel, #content) > .panel.search-form:not(.search-form--toggleable):not(:has(> .panel__heading)) form > .grid :is(.form__label, .form__checkbox-label) { margin: 0 !important; }
+/* "Freeleech: Filter freeleech" says it twice */
+:is(.thin, .tabs__panel, #content) > .panel.search-form:not(.search-form--toggleable):not(:has(> .panel__heading)) form > .grid:has(#filterfreeleech) > .grid__item:has(> .form__label) { display: none; }
+:is(.thin, .tabs__panel, #content) > .panel.search-form:not(.search-form--toggleable):not(:has(> .panel__heading)) form > .grid:has(#filterfreeleech) .form__checkbox-label { text-transform: capitalize; }
 :is(.thin, .tabs__panel, #content) > .panel.search-form:not(.search-form--toggleable):not(:has(> .panel__heading)) form > .grid:has(input[name*="cat"], input[type="radio"]) { flex: 1 1 100%; order: 3; }
 :is(.thin, .tabs__panel, #content) > .panel.search-form:not(.search-form--toggleable):not(:has(> .panel__heading)) form > .grid:has(input[type="radio"]) { order: 4; }
 :is(.thin, .tabs__panel, #content) > .panel.search-form:not(.search-form--toggleable):not(:has(> .panel__heading)) form > .grid .form__label { min-width: 0; padding: 0; text-align: left; white-space: nowrap; font-size: 10.5px; font-weight: 600; letter-spacing: 0.14em; text-transform: uppercase; color: var(--faint); }
@@ -942,7 +953,7 @@ form[action*="take_remove_profile_film"] .text--center input { width: 100%; }
 #content > div:has(> form[action*="take_remove_profile_film"]) > .main-column { float: none !important; width: auto !important; margin: 0 !important; }
 a#profileFilmPurchase { display: inline-flex; align-items: center; justify-content: center; height: 32px; padding: 0 16px; border: 1px solid var(--border-strong); border-radius: var(--radius-sm); color: var(--text) !important; font-weight: 600; text-decoration: none !important; }
 a#profileFilmPurchase:hover { border-color: var(--accent); background: var(--accent); color: #0a0a0a !important; }
-@media (max-width: 760px) { #content > div:has(> form[action*="take_remove_profile_film"]) { grid-template-columns: minmax(0, 1fr); } form[action*="take_remove_profile_film"] .sidebar-cover-image { max-width: 260px; } }
+@media (max-width: 760px), (max-device-width: 600px) { #content > div:has(> form[action*="take_remove_profile_film"]) { grid-template-columns: minmax(0, 1fr); } form[action*="take_remove_profile_film"] .sidebar-cover-image { max-width: 260px; } }
 
 /* Bonus shop: Custom Title. The field, Preview and Purchase share one row, and the preview gets a labelled line of its own */
 form[id^="quickpreview"] .panel__body { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; gap: 10px; align-items: center; }
@@ -973,7 +984,7 @@ tr:has(> td[id^="basebp-"]) > td { vertical-align: middle; }
 #quickpreview8 input[name="points"] { flex: 1 1 auto; width: auto; min-width: 0; }
 #quickpreview8 input[type="submit"] { border-color: var(--accent); background: var(--accent); color: var(--accent-text); font-weight: 600; }
 #quickpreview8 #contentpreview8:not(:empty) { margin-top: 10px; padding: 8px 12px; border: 1px dashed var(--hairline); border-radius: var(--radius-sm); }
-@media (max-width: 760px) { #quickpreview8 > .grid > .grid__item:first-child { flex-wrap: wrap; } #quickpreview8 > .grid > .grid__item:first-child > div { flex-basis: 100% !important; } }
+@media (max-width: 760px), (max-device-width: 600px) { #quickpreview8 > .grid > .grid__item:first-child { flex-wrap: wrap; } #quickpreview8 > .grid > .grid__item:first-child > div { flex-basis: 100% !important; } }
 td:has(> span[hiddentitle]) { white-space: nowrap; }   /* A size never breaks across two lines */
 
 /* Invites: one tidy column of labelled fields instead of loose boxes of three different widths */
@@ -1020,7 +1031,7 @@ input:is([type="submit"], [type="button"], [type="reset"]) { text-transform: cap
 .panel__body:has(> .chartbox) { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; }
 .panel__body:has(> .chartbox) > br { display: none; }
 .panel__body > .chartbox { min-width: 0; height: 300px !important; margin: 0; padding: 10px 8px 4px; border: 1px solid var(--hairline); border-radius: var(--radius-sm); background: rgba(255, 255, 255, 0.012); }
-@media (max-width: 900px) { .panel__body:has(> .chartbox) { grid-template-columns: minmax(0, 1fr); } }
+@media (max-width: 900px), (max-device-width: 600px) { .panel__body:has(> .chartbox) { grid-template-columns: minmax(0, 1fr); } }
 
 /* Upcoming Movies: a month bar, each day as a heading on the left, posters in an even grid */
 body#upcoming .page__title { text-transform: capitalize; }
@@ -1047,6 +1058,8 @@ body#upcoming #torrents-movie-view > div .cover-movie-list__movie__title-row > .
 .search-form .grid:has(> .grid__item > .form__label) > .grid__item { width: auto !important; min-width: 0; padding: 0 !important; }
 .search-form .grid > .grid__item > .form__label { display: block; padding: 0; text-align: left; white-space: nowrap; font-size: 10.5px; font-weight: 600; letter-spacing: 0.14em; text-transform: uppercase; color: var(--faint); }
 .search-form .grid > .grid__item:has(> .form__label) + .grid__item { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; }
+/* Forums: PTP cuts the last post's title at 300px, with most of the row still free */
+.last_topic > a[style*="max-width"] { max-width: clamp(200px, 100vw - 140px, max(300px, 100vw - 1060px)) !important; }
 .search-form .grid > .grid__item:has(> .form__label) + .grid__item > input.form__input:is([type="text"], [type="search"], :not([type])) { flex: 1 1 320px; width: auto !important; margin: 0; }
 .search-form .grid > .grid__item:has(> .form__label) + .grid__item > select.form__input { width: auto; margin: 0; }
 .search-form .form__radio-label, .search-form .form__checkbox-label { display: inline-flex; align-items: center; gap: 8px; margin: 0; white-space: nowrap; }
@@ -1062,7 +1075,7 @@ body#upcoming #torrents-movie-view > div .cover-movie-list__movie__title-row > .
 .search-form ul.list--form-column label { display: inline-flex; align-items: center; gap: 8px; }
 .search-form__footer > .grid { display: grid; grid-template-columns: 150px minmax(0, 1fr); gap: 18px; align-items: center; }
 .search-form__footer > .grid > .grid__item { width: auto !important; padding: 0 !important; }
-@media (max-width: 720px) {
+@media (max-width: 720px), (max-device-width: 600px) {
   .search-form .grid:has(> .grid__item > .form__label), .search-form__footer > .grid { grid-template-columns: 1fr; gap: 6px; }
 }
 .search-form__advanced-basic-toggler { text-align: right; margin-bottom: 10px; font-size: 13px; }
@@ -1094,7 +1107,7 @@ body#upcoming #wrapper > .page__main-content { padding-left: var(--gutter) !impo
 /* The hover box sits on the span around the gear, so only the gear turns */
 :is(span, a):has(> #browse_settings) { border-radius: var(--radius); transition: background-color var(--ease); }
 :is(span, a):has(> #browse_settings:hover) { background: var(--hover); }
-#browse_settings:hover { content: url("data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 24 24%22 fill=%22none%22 stroke=%22%23c8a96a%22 stroke-width=%221.7%22 stroke-linecap=%22round%22 stroke-linejoin=%22round%22%3E%3Cpath d=%22M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.39a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2z%22/%3E%3Ccircle cx=%2212%22 cy=%2212%22 r=%223%22/%3E%3C/svg%3E"); transform: rotate(45deg); }
+#browse_settings:hover { content: url("data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 24 24%22 fill=%22none%22 stroke=%22%23d3af5e%22 stroke-width=%221.7%22 stroke-linecap=%22round%22 stroke-linejoin=%22round%22%3E%3Cpath d=%22M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.39a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2z%22/%3E%3Ccircle cx=%2212%22 cy=%2212%22 r=%223%22/%3E%3C/svg%3E"); transform: rotate(45deg); }
 .qtip:has(.js-movie-view-settings-input) { width: auto !important; min-width: 190px; max-width: none !important; transform: translateX(calc(-50% + 20px)); }   /* Opens right-aligned under the gear */
 .qtip-content:has(.js-movie-view-settings-input) { padding: 6px; }
 .qtip-content label:has(> input[type="radio"]) { display: flex; align-items: center; gap: 10px; margin: 0; padding: 0 10px; min-height: 34px; border-radius: 4px; color: var(--muted); font-size: 13px; white-space: nowrap; }
@@ -1142,7 +1155,7 @@ body#upcoming #wrapper > .page__main-content { padding-left: var(--gutter) !impo
 .alert, .alert-bar {
   margin: 0 0 var(--gap);
   padding: 11px 14px;
-  border: 1px solid rgba(200, 169, 106, 0.35);
+  border: 1px solid color-mix(in srgb, var(--accent) 35%, transparent);
   border-left-width: 3px;
   border-radius: var(--radius);
   background: var(--accent-soft);
@@ -1719,7 +1732,13 @@ tr.torrent_info_row:not(.hidden) > td { background: color-mix(in srgb, var(--tex
 .forum_index > tbody > tr > td:nth-child(3) { color: var(--muted); }
 .forum_index > tbody > tr > td:nth-child(n+4), .forum_list > tbody > tr > td:nth-child(n+3) { color: var(--muted); white-space: nowrap; width: 1%; }
 .forum_list .last_topic { float: none; }
-.forum-topic__go-to-last-read, .forum-topic__new { margin-left: 4px; color: var(--accent); font-size: 12px; }
+.forum-topic__new { margin-left: 4px; color: var(--accent); font-size: 12px; }
+/* Jump To Last Read: PTP leaves this link empty, so the theme draws its arrow */
+.forum-topic__go-to-last-read { display: inline-flex; align-items: center; justify-content: center; width: 24px; height: 24px; margin-left: 6px; border: 1px solid var(--hairline); border-radius: var(--radius); vertical-align: middle; }
+.forum-post__heading > .forum-topic__go-to-last-read { margin-right: auto; }   /* Beside the title, not adrift in the middle of the row */
+:is(.forum_index, .forum_list) .forum-topic__go-to-last-read { margin-top: -4px; margin-bottom: -4px; }   /* Rows keep their height */
+.forum-topic__go-to-last-read:hover { border-color: var(--accent); }
+.forum-topic__go-to-last-read::before { content: ""; width: 13px; height: 13px; background: var(--accent); -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='1.75' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M12 5v14M19 12l-7 7-7-7'/%3E%3C/svg%3E") center / contain no-repeat; mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='1.75' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M12 5v14M19 12l-7 7-7-7'/%3E%3C/svg%3E") center / contain no-repeat; }
 .forum_list .last_poster, .forum_index .last_poster { float: right; }
 
 /* Read / unread / sticky / locked indicators */
@@ -1752,7 +1771,7 @@ td[class*="-locked-sticky"]::before { --ico: var(--ico-pin); }
   border-radius: var(--radius);
   overflow: hidden;
 }
-.forum-post--unread { border-color: rgba(200, 169, 106, 0.28); }
+.forum-post--unread { border-color: color-mix(in srgb, var(--accent) 28%, transparent); }
 .forum-post--sticky { border-color: color-mix(in srgb, var(--amber) 40%, transparent); }
 .forum-post__heading {
   display: flex;
@@ -2085,7 +2104,7 @@ a:not(.ptp-btn):hover { color: var(--accent) !important; }
 /* ==========================================================================
    11. Wide screens (1280px and up)
    ========================================================================== */
-@media (min-width: 1280px) {
+@media (min-width: 1280px) and (min-device-width: 601px) {
   #header { column-gap: 14px; margin-bottom: 14px; }
   .site-logo { padding: 10px 0; }
   .main-menu__list { flex-wrap: nowrap; }
@@ -2130,14 +2149,14 @@ a:not(.ptp-btn):hover { color: var(--accent) !important; }
 /* ==========================================================================
    12. Laptops, tablets and phones
    ========================================================================== */
-@media (min-width: 1280px) and (max-width: 1439px) {
+@media (min-width: 1280px) and (min-device-width: 601px) and (max-width: 1439px) {
   /* 1280-1440 wide: tighten the top row so logo, menu and stats share one line */
   .main-menu__link { padding-left: 7px; padding-right: 7px; font-size: 13px; }
   .site-logo__link::after { letter-spacing: 0.16em; }
   #userinfo_stats { gap: 2px; }
 }
 
-@media (max-width: 1279px) {
+@media (max-width: 1279px), (max-device-width: 600px) {
   /* PTP stars and the average go on their own line */
   #movie-ratings-table > tbody > tr > td:has(+ #ptp_rating_td), #ptp_rating_td { order: 2; }
   #ptp_rating_td { flex: 1 1 0; min-width: 0; }
@@ -2155,7 +2174,7 @@ a:not(.ptp-btn):hover { color: var(--accent) !important; }
   .search-bar__list { grid-template-columns: repeat(4, minmax(0, 1fr)); }
 }
 
-@media (max-width: 1100px) {
+@media (max-width: 1100px), (max-device-width: 600px) {
   :root { --sidebar: 280px; --gutter: 16px; }
   #header { grid-template-columns: minmax(0, 1fr) auto; grid-template-areas: "logo stats" "menu menu" "uname uname" "major major" "minor minor" "search search"; }
   #header::before { display: none; }
@@ -2166,7 +2185,7 @@ a:not(.ptp-btn):hover { color: var(--accent) !important; }
   #torrent-table > thead > tr > th, #torrent-table > tbody > tr > td { padding-left: 8px; padding-right: 8px; }
 }
 
-@media (max-width: 900px) {
+@media (max-width: 900px), (max-device-width: 600px) {
   :root { --cover: 140px; }
   .thin:has(> .sidebar) { display: block; }
   /* Home and collections: content first, sidebar after */
@@ -2200,7 +2219,7 @@ a:not(.ptp-btn):hover { color: var(--accent) !important; }
 
 }
 
-@media (max-width: 700px) {
+@media (max-width: 700px), (max-device-width: 600px) {
   :root { --gutter: 12px; --gap: 12px; --cover: 120px; --list-cover: 56px; }
   body { font-size: 13.5px; }
   h2, .page__title { font-size: 22px; }
@@ -2298,7 +2317,7 @@ a:not(.ptp-btn):hover { color: var(--accent) !important; }
 .panel__heading img.bbcode__image { max-height: 28px; width: auto; vertical-align: middle; }
 
 /* Very wide screens: the search fields move into the account row (below this they keep their own row, so they never get squeezed) */
-@media (min-width: 1760px) {
+@media (min-width: 1760px) and (min-device-width: 601px) {
   #header {
     grid-template-areas: "logo menu menu stats" "uname major search minor";
     grid-template-columns: auto auto minmax(0, 1fr) auto;
@@ -2313,7 +2332,8 @@ a:not(.ptp-btn):hover { color: var(--accent) !important; }
 @media (pointer: coarse) {
   a.ptp-lchip, .ptp-fold, .pagination a, .pagination strong, .linkbox a { min-height: 36px; }
   .ptp-fold { min-width: 36px; }
-  .main-menu__link, .user-info-bar__link { min-height: 40px; }
+  .main-menu__link, html:not(.ptp-hdr) .user-info-bar__link { min-height: 40px; }   /* The suite sizes its own header */
+  html #userinfo_stats .user-info-bar__link { min-height: 0; }
 }
 
 /* ==========================================================================
@@ -2326,3 +2346,230 @@ a:not(.ptp-btn):hover { color: var(--accent) !important; }
    ========================================================================== */
 html:not(.ptp-ready) :is(#header, #content, #footer, body > #wrapper > .page__main-content) { visibility: hidden; animation: ptp-noir-hold 0s linear 0.4s forwards; }
 @keyframes ptp-noir-hold { to { visibility: visible; } }
+
+/* ==========================================================================
+   PHONES, WITHOUT THE SUITE
+   PTP never tells a phone how wide to draw the page, so phones lay it out about 980px wide and shrink it.
+   A stylesheet cannot change that, but it can enlarge the page by the same amount: 980px at 2.4x is a 408px page.
+   The menu sits along the bottom. For a menu at the top, add ?menu=top.css to the end of the theme's link in PTP.
+   ========================================================================== */
+@media (max-device-width: 600px) and (min-width: 700px) {
+  html:not(.ptp-ready) { zoom: 2.4; -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
+  html:not(.ptp-ready), html:not(.ptp-ready) body { overflow-x: clip; }
+}
+/* A phone on its side */
+@media (max-device-width: 600px) and (min-width: 700px) and (min-aspect-ratio: 3/2) {
+  html:not(.ptp-ready) { zoom: 1.2; }
+}
+@media (max-width: 700px), (max-device-width: 600px) {
+html:not(.ptp-ready) {
+  #nav_index { --ico: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='1.75' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M6.939 7.061L10.293 3.707A2.414 2.414 0 0 1 13.707 3.707L20.414 10.414A2 2 0 0 1 21 11.828L21 19A2 2 0 0 1 19 21L5 21A2 2 0 0 1 3 19L3 11.828A2 2 0 0 1 3.586 10.414Z'/%3E%3Cpath d='M10 21L10 16A1 1 0 0 1 11 15L13 15A1 1 0 0 1 14 16L14 21'/%3E%3C/svg%3E"); }
+  #nav_torrents { --ico: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='1.75' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M12 4L20 4A2 2 0 0 1 22 6L22 18A2 2 0 0 1 20 20L4 20A2 2 0 0 1 2 18L2 6A2 2 0 0 1 4 4Z'/%3E%3Cpath d='M7 4v16M17 4v16M2 12h5M17 12h5'/%3E%3C/svg%3E"); }
+  #nav_collages { --ico: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='1.75' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M14.5 8L19 8A2 2 0 0 1 21 10L21 19A2 2 0 0 1 19 21L10 21A2 2 0 0 1 8 19L8 10A2 2 0 0 1 10 8Z'/%3E%3Cpath d='M4 17L4 6A2 2 0 0 1 6 4L17 4'/%3E%3C/svg%3E"); }
+  #nav_requests { --ico: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='1.75' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M4.359 9L5.719 9A1 1 0 0 0 6.24 8.853L13.479 4.43A1 1 0 0 1 15 5.283L15 18.717A1 1 0 0 1 13.479 19.57L6.24 15.147A1 1 0 0 0 5.719 15L3 15A1 1 0 0 1 2 14L2 10A1 1 0 0 1 3 9Z'/%3E%3Cpath d='M19 9a4 4 0 0 1 0 6'/%3E%3C/svg%3E"); }
+  #nav_forums { --ico: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='1.75' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M8.5 3L12 3A2 2 0 0 1 14 5L14 9A2 2 0 0 1 12 11L7.414 11A1 1 0 0 0 6.707 11.293L6.414 11.586A2 2 0 0 1 3 10.172L3 5A2 2 0 0 1 5 3Z'/%3E%3Cpath d='M18 7L19 7A2 2 0 0 1 21 9L21 17.586A1 1 0 0 1 19.293 18.293L17.586 16.586A2 2 0 0 0 16.172 16L11 16A1 1 0 0 1 10 15'/%3E%3C/svg%3E"); }
+  #nav_irc { --ico: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='1.75' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M12 4L19 4A2 2 0 0 1 21 6L21 15A2 2 0 0 1 19 17L7.414 17A1 1 0 0 0 6.707 17.293L6.414 17.586A2 2 0 0 1 3 16.172L3 6A2 2 0 0 1 5 4Z'/%3E%3Cpath d='M8 10.5h.01M12 10.5h.01M16 10.5h.01'/%3E%3C/svg%3E"); }
+  #nav_top10 { --ico: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='1.75' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M7 3h10v6a5 5 0 0 1-10 0Z'/%3E%3Cpath d='M7 5H5a2 2 0 0 0 0 4h2M17 5h2a2 2 0 0 1 0 4h-2'/%3E%3Cpath d='M12 14v7M8 21h8'/%3E%3C/svg%3E"); }
+  #nav_rules { --ico: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='1.75' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M10.086 2L13.172 2A2 2 0 0 1 14.586 2.586L18.414 6.414A2 2 0 0 1 19 7.828L19 20A2 2 0 0 1 17 22L7 22A2 2 0 0 1 5 20L5 4A2 2 0 0 1 7 2Z'/%3E%3Cpath d='M14 2L14 6A1 1 0 0 0 15 7L19 7'/%3E%3Cpath d='M9 12h6M9 16h6'/%3E%3C/svg%3E"); }
+  #nav_wiki { --ico: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='1.75' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M12 7a4 4 0 0 0-4-4H3a1 1 0 0 0-1 1v13a1 1 0 0 0 1 1h6a3 3 0 0 1 3 3'/%3E%3Cpath d='M12 7a4 4 0 0 1 4-4h5a1 1 0 0 1 1 1v13a1 1 0 0 1-1 1h-6a3 3 0 0 0-3 3'/%3E%3Cpath d='M12 7v14'/%3E%3C/svg%3E"); }
+  #nav_staff { --ico: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='1.75' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M12 2.5 20 5.5v6c0 5-3.5 8.5-8 10-4.5-1.5-8-5-8-10v-6Z'/%3E%3Cpath d='m8.5 12 2.5 2.5 4.5-4.5'/%3E%3C/svg%3E"); }
+  #nav_useredit { --ico: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='1.75' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M18.5 5.5L20.146 7.146A1.207 1.207 0 0 1 20.146 8.854L8.293 20.707A1 1 0 0 1 7.586 21L4 21A1 1 0 0 1 3 20L3 16.414A1 1 0 0 1 3.293 15.707L15.146 3.854A1.207 1.207 0 0 1 16.854 3.854Z'/%3E%3Cpath d='M13 6l5 5'/%3E%3C/svg%3E"); }
+  #nav_logout { --ico: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='1.75' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4'/%3E%3Cpath d='M16 17l5-5-5-5M21 12H9'/%3E%3C/svg%3E"); }
+  #nav_upload { --ico: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='1.75' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M12 15V3M7 8l5-5 5 5'/%3E%3Cpath d='M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4'/%3E%3C/svg%3E"); }
+  #nav_inbox { --ico: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='1.75' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M22 12h-6l-2 3h-4l-2-3H2'/%3E%3Cpath d='M5.45 5.11 2 12v6a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-6l-3.45-6.89A2 2 0 0 0 16.76 4H7.24a2 2 0 0 0-1.79 1.11Z'/%3E%3C/svg%3E"); }
+  #nav_staffinbox { --ico: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='1.75' stroke-linecap='round' stroke-linejoin='round'%3E%3Ccircle cx='12' cy='12' r='10'/%3E%3Ccircle cx='12' cy='12' r='4'/%3E%3Cpath d='m4.93 4.93 4.24 4.24M14.83 9.17l4.24-4.24M14.83 14.83l4.24 4.24M9.17 14.83l-4.24 4.24'/%3E%3C/svg%3E"); }
+  #nav_uploaded { --ico: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='1.75' stroke-linecap='round' stroke-linejoin='round'%3E%3Ccircle cx='12' cy='12' r='10'/%3E%3Cpath d='M12 16V8M8 12l4-4 4 4'/%3E%3C/svg%3E"); }
+  #nav_bookmarks { --ico: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='1.75' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M19 21l-7-4-7 4V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2Z'/%3E%3C/svg%3E"); }
+  #nav_notifications { --ico: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='1.75' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M6 15V9a6 6 0 0 1 12 0v6l2 2H4Z'/%3E%3Cpath d='M10 21h4'/%3E%3C/svg%3E"); }
+  #nav_posts { --ico: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='1.75' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M12 4L19 4A2 2 0 0 1 21 6L21 15A2 2 0 0 1 19 17L7.414 17A1 1 0 0 0 6.707 17.293L6.414 17.586A2 2 0 0 1 3 16.172L3 6A2 2 0 0 1 5 4Z'/%3E%3C/svg%3E"); }
+  #nav_subscriptions { --ico: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='1.75' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M4 11a9 9 0 0 1 9 9M4 4a16 16 0 0 1 16 16'/%3E%3Cpath d='M5 19h.01'/%3E%3C/svg%3E"); }
+  #nav_comments { --ico: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='1.75' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M12 4L19 4A2 2 0 0 1 21 6L21 15A2 2 0 0 1 19 17L7.414 17A1 1 0 0 0 6.707 17.293L6.414 17.586A2 2 0 0 1 3 16.172L3 6A2 2 0 0 1 5 4Z'/%3E%3Cpath d='M7.5 9h9M7.5 13h5'/%3E%3C/svg%3E"); }
+  #nav_more { --ico: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='1.75' stroke-linecap='round' stroke-linejoin='round'%3E%3Ccircle cx='5' cy='12' r='1'/%3E%3Ccircle cx='12' cy='12' r='1'/%3E%3Ccircle cx='19' cy='12' r='1'/%3E%3C/svg%3E"); }
+  #header { display: grid; grid-template-columns: minmax(0, 1fr) auto; grid-template-areas: "logo uname" "stats stats" "search search" "minor minor" "major major"; gap: 0; margin: 0 0 16px; padding: 6px 14px 8px; }
+  #header::before { display: none; }
+  .site-logo { padding: 8px 0; }
+  .site-logo__link::after { font-size: 14.5px; letter-spacing: 0.15em; }
+  .user-info-bar__list, #userinfo_username, #userinfo_major, #userinfo_minor, #userinfo_stats { margin: 0; padding: 0; gap: 0; -webkit-mask-image: none; mask-image: none; }
+  #userinfo_username { flex-wrap: nowrap; justify-content: flex-end; }
+  #userinfo_username .user-info-bar__link { display: flex; align-items: center; min-height: 36px; padding: 0 6px; font-size: 13px; }
+  :is(#nav_useredit, #nav_logout, #userinfo_minor > li) > .user-info-bar__link { display: flex; align-items: center; justify-content: center; width: 34px; padding: 0 !important; font-size: 0 !important; color: var(--muted); }
+  :is(#nav_useredit, #nav_logout, #userinfo_minor > li) > .user-info-bar__link::before { content: ""; flex: none; background: currentColor; -webkit-mask: var(--ico) center / contain no-repeat; mask: var(--ico) center / contain no-repeat; width: 17px; height: 17px; }
+  #nav_logout { margin-right: -8px; }
+  #userinfo_stats { justify-content: space-between; overflow: visible; height: 34px; border-top: 1px solid var(--hairline); }
+  #userinfo_stats .user-info-bar__item { height: 34px; }
+  #userinfo_stats .user-info-bar__link { min-height: 0; }
+  #userinfo_stats .user-info-bar__link::before { width: 14px; height: 14px; }
+  #userinfo_stats .user-info-bar__text { font-size: 12.5px; }
+  #userinfo_minor { justify-content: space-between; overflow: visible; margin: 2px -8px 0; }
+  #userinfo_minor > li { flex: 1; position: static; }
+  #userinfo_minor > li > .user-info-bar__link { position: relative; width: 100%; min-height: 42px; background: none; }
+  #userinfo_minor > li > .user-info-bar__link::before { width: 19px; height: 19px; }
+  #userinfo_minor > li > .user-info-bar__link--highlighted { color: var(--accent); }
+  #userinfo_minor > li > .user-info-bar__link--highlighted::after { content: ""; position: absolute; top: 9px; left: calc(50% + 7px); width: 6px; height: 6px; margin: 0; border-radius: 50%; background: var(--accent); }
+  #nav_more > .user-info-bar__link::after { display: none; }
+  #header { position: relative; z-index: 30; }
+  .user-info-bar__drop-down-menu { position: absolute; top: auto; right: 14px; left: 14px; grid-template-columns: 1fr 1fr; }
+  .user-info-bar__item--drop-down-menu-opener:is(:hover, :focus-within) > .user-info-bar__drop-down-menu { display: grid; }
+  .user-info-bar__drop-down-menu__link { padding: 11px 12px; }
+  #userinfo_major { flex-wrap: nowrap; gap: 5px; margin-top: 4px; overflow-x: auto; overscroll-behavior-x: contain; scrollbar-width: none; }
+  #userinfo_major > li { flex: 1 1 auto; }
+  #userinfo_major .user-info-bar__link { display: flex; align-items: center; justify-content: center; gap: 5px; min-height: 34px; padding: 0 7px; border: 1px solid var(--hairline); border-radius: var(--radius); font-size: 11.5px; font-weight: 500; }
+  #nav_upload .user-info-bar__link { background: var(--accent); border-color: var(--accent); color: var(--accent-text) !important; font-weight: 600 !important; }
+  #nav_upload .user-info-bar__link::before { content: ""; flex: none; background: currentColor; -webkit-mask: var(--ico) center / contain no-repeat; mask: var(--ico) center / contain no-repeat; width: 14px; height: 14px; }
+  .search-bar { margin: 2px 0 0; padding: 4px 0 2px; border: 0; }
+  .search-bar__list { grid-template-columns: 1fr 1fr; gap: 6px 8px; }
+  .search-bar__search-field:first-child { grid-column: 1 / -1; }
+  .search-bar input.search-bar__search-field__input { height: 40px; border: 1px solid var(--border-strong); border-radius: var(--radius); background-color: var(--field); background-position: 12px center; padding-left: 36px; }
+  .search-bar:not(:focus-within) .search-bar__search-field:not(:first-child) { display: none; }
+  /* The enlargement would stretch "as tall as the screen" to several screens; and a size container pins the bottom bar to the page on older iPhones */
+  body, #wrapper { min-height: 0; }
+  #wrapper { container-type: normal; }
+
+  /* Titles and links */
+  .page__title { font-size: 21px; line-height: 1.25; }
+  :is(#content, .thin, .tabs__panel) > .linkbox:not(.pagination), .toggleable-search-form + .linkbox { display: flex; gap: 6px; margin: 10px -12px 14px; padding: 0 12px; font-size: 0; white-space: nowrap; overflow-x: auto; overscroll-behavior-x: contain; scrollbar-width: none; }
+  :is(#content, .thin, .tabs__panel) > .linkbox:not(.pagination) > a { flex: none; display: flex; align-items: center; min-height: 34px; padding: 0 11px; border: 1px solid var(--hairline); border-radius: var(--radius); font-size: 12.5px; }
+  .pagination { display: flex; flex-wrap: nowrap; justify-content: flex-start; margin: 12px -12px; padding: 0 12px; overflow-x: auto; overscroll-behavior-x: contain; scrollbar-width: none; }
+  .pagination > * { flex: none; height: 36px; }
+  .pagination__link--next { position: sticky; right: -12px; order: 1; background: var(--raised); box-shadow: -10px 0 12px var(--bg); }
+  .pagination__link--last { order: 2; }
+  .pagination__link--first, .pagination__link--prev { order: -1; }
+
+  /* Jump To Last Read: PTP's link is empty */
+  .forum-topic__go-to-last-read { display: inline-flex; align-items: center; justify-content: center; }
+
+  /* Movie page: poster beside the facts, then torrents, then the rest */
+  .thin:has(> .main-column #torrent-table) { display: grid !important; grid-template-columns: 132px minmax(0, 1fr); gap: 14px; }
+  .thin:has(> .main-column #torrent-table) > * { grid-column: 1 / -1; margin-top: 0; margin-bottom: 0; }
+  .thin:has(> .main-column #torrent-table) > .sidebar { display: contents; }
+  .thin:has(> .main-column #torrent-table) > .sidebar > * { grid-column: 1 / -1; order: 3; margin: 0; }
+  .thin:has(> .main-column #torrent-table) > .main-column { grid-row: 4; order: 2; width: auto; min-width: 0; float: none; }
+  .thin:has(> .main-column #torrent-table) > .sidebar > .box_albumart { grid-column: 1; grid-row: 3; order: 1; border: 0; background: none; padding: 0; }
+  .thin:has(> .main-column #torrent-table) > .sidebar > #movieinfo { grid-column: 2; grid-row: 3; order: 1; border: 0; background: none; font-size: 12.5px; line-height: 1.5; }
+  :is(.box_albumart, #movieinfo) > .panel__heading { display: none; }
+  :is(.box_albumart, #movieinfo) > .panel__body { padding: 0; background: none; }
+  .box_albumart img { width: 100% !important; max-height: none; border-radius: var(--radius); }
+  #movieinfo .panel__body > div { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; margin: 0 0 5px; }
+
+  /* Torrents: the release name on its own line, its numbers under it */
+  #torrent-table, #torrent-table > :is(thead, tbody) { display: block; width: auto; }
+  #torrent-table > thead > tr { display: block; }
+  #torrent-table > thead > tr > th { display: block; width: auto; }
+  #torrent-table > thead > tr > th:not(:first-child) { display: none; }
+  #torrent-table > tbody > tr:not(.hidden) { display: block; }
+  #torrent-table > tbody > tr > td { display: block; border: 0; }
+  #torrent-table > tbody > tr.group_torrent:not(.group_torrent_header) > td, #torrent-table > thead > tr > th { padding-left: 12px; }
+  #torrent-table > tbody > tr { border-top: 1px solid var(--hairline); }
+  #torrent-table > tbody > tr.group_torrent_header:not(.hidden) { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 14px; padding: 10px 12px; }
+  #torrent-table > tbody > tr.group_torrent_header > td { width: auto; padding: 0 !important; font-size: 12px; color: var(--muted); }
+  #torrent-table > tbody > tr.group_torrent_header > td:first-child { flex: 1 0 100%; font-size: 13.5px; line-height: 1.55; color: var(--text); }
+  #torrent-table > tbody > tr.group_torrent_header > td:nth-child(n+3) { display: flex; align-items: center; gap: 4px; }
+  #torrent-table > tbody > tr.group_torrent_header > td:nth-child(n+3)::before { content: ""; width: 12px; height: 12px; background: var(--faint); -webkit-mask: var(--ico) center / contain no-repeat; mask: var(--ico) center / contain no-repeat; }
+  #torrent-table > tbody > tr > td:nth-child(3) { --ico: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='1.75' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M20 6 9 17l-5-5'/%3E%3C/svg%3E"); }
+  #torrent-table > tbody > tr > td:nth-child(4) { --ico: var(--ico-up); }
+  #torrent-table > tbody > tr > td:nth-child(5) { --ico: var(--ico-down); }
+  #torrent-table > tbody > tr.group_torrent_header > td:nth-child(4)::before { background: var(--green); }
+  #torrent-table > tbody > tr.group_torrent_header > td:nth-child(5)::before { background: var(--red); }
+
+  /* An opened torrent: one highlight across its row, and the media info stacked */
+  #torrent-table > tbody > tr.group_torrent_header:has(+ tr.torrent_info_row:not(.hidden)) { background: color-mix(in srgb, var(--text) 10%, var(--bg)); }
+  #torrent-table > tbody > tr.group_torrent_header:has(+ tr.torrent_info_row:not(.hidden)) > td { background: none !important; }
+  .mediainfo, .mediainfo > tbody, .mediainfo > tbody > tr, .mediainfo > tbody > tr > td { display: block; width: auto; }
+  .mediainfo__section td:last-child { overflow-wrap: anywhere; }
+  .mediainfo__section__caption, .mediainfo__section caption { text-align: left; }
+  .torrent_info_row .linkbox { line-height: 2; }
+
+  /* Missing: one card per film, each format named */
+  .missing_table, .missing_table > tbody { display: block; border: 0; background: none; }
+  .missing_table > thead { display: none; }
+  .missing_table > tbody > tr { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; margin: 0 0 10px; padding: 12px; border: 1px solid var(--hairline); border-radius: var(--radius); background: var(--overlay); }
+  .missing_table > tbody > tr > td { display: flex !important; flex-direction: column; align-items: center; gap: 3px; min-width: 0; padding: 7px 2px !important; border: 0; border-radius: var(--radius) !important; font-size: 11px; font-weight: 600; text-align: center; white-space: nowrap; }
+  .missing_table > tbody > tr > td:first-child { display: block !important; grid-column: 1 / -1; padding: 0 0 4px !important; font-size: 14.5px; text-align: left; white-space: normal; }
+  .missing_table > tbody > tr > td::before { color: var(--muted); font-size: 10px; font-weight: 500; }
+  .missing_table > tbody > tr > td:not([class*="missing-torrent-status--"]) { background: none !important; }
+  .missing_table .missing-torrent-status--exists { background: var(--green-soft) !important; }
+  .missing_table .missing-torrent-status--trumpable { background: var(--amber-soft) !important; }
+  .missing_table :is(.missing-torrent-status--missing, .missing-torrent-status--no-source, .missing-torrent-status--dead-source) { background: var(--red-soft) !important; }
+  .missing_table > tbody > tr > .missing-torrent-status--not-available { color: var(--faint); background: rgba(255, 255, 255, 0.02); }
+  .missing_table > tbody > tr > td:is(:nth-child(2), :nth-child(3)) { grid-column: span 2; flex-direction: row; justify-content: flex-start; gap: 6px; padding: 0 0 6px !important; font-size: 12px; }
+  .missing_table > tbody > tr > td:is(:nth-child(2), :nth-child(3))::before { font-size: 12px; }
+  .missing_table > tbody > tr > td:nth-child(2)::before { content: "Snatched"; }
+  .missing_table > tbody > tr > td:nth-child(3)::before { content: "Requests"; }
+  .missing_table > tbody > tr > td:nth-child(4)::before { content: "x264"; }
+  .missing_table > tbody > tr > td:nth-child(5)::before { content: "x264 (HD)"; }
+  .missing_table > tbody > tr > td:nth-child(6)::before { content: "576p"; }
+  .missing_table > tbody > tr > td:nth-child(7)::before { content: "720p"; }
+  .missing_table > tbody > tr > td:nth-child(8)::before { content: "1080p"; }
+  .missing_table > tbody > tr > td:nth-child(9)::before { content: "2160p"; }
+  .missing_table > tbody > tr > td:nth-child(10)::before { content: "HDRmx"; }
+  .missing_table > tbody > tr > td:nth-child(11)::before { content: "UHDRmx"; }
+
+  /* Wide tables (Inbox, Collections, Need For Seed…) scroll sideways in their own box and never widen the page */
+  body:not(#index, #forums, #requests, #missing) #content table.table:has(> :is(thead, tbody) > tr > :nth-child(4)):not(#torrent-table, .missing_table, .last5-movies__table, #torrents-movie-view table, .basic-movie-list, .ptp-xscroll table) { display: block; max-width: 100%; overflow-x: auto; overscroll-behavior-x: contain; }
+  body#upload #content div { max-width: 100%; }
+  body#upload #content table.table td { white-space: normal; overflow-wrap: break-word; }
+  body#upload #content table.table { table-layout: fixed; width: 100%; }
+  body#upload #content table.table :is(td, th):first-child { width: 34%; }
+
+  /* A request: poster beside the facts, and each label above its value */
+  body#requests .sidebar:has(> .box_albumart) { display: grid; grid-template-columns: 132px minmax(0, 1fr); gap: 14px; margin-bottom: 14px; }
+  body#requests .sidebar:has(> .box_albumart) > :not(.box_albumart, #movieinfo) { grid-column: 1 / -1; }
+  body#requests .sidebar:has(> .box_albumart) > * { margin: 0; }
+  body#requests .sidebar > #movieinfo { border: 0; background: none; font-size: 12.5px; }
+  body#requests .sidebar > .box_albumart { border: 0; background: none; }
+  #request-table, #request-table > tbody, #request-table > tbody > tr, #request-table > tbody > tr > td { display: block; width: auto; }
+  #request-table > tbody > tr { padding: 10px 12px; border-top: 1px solid var(--hairline); }
+  #request-table > tbody > tr > td { padding: 0 !important; border: 0; background: none; overflow-wrap: anywhere; }
+  #request-table > tbody > tr > td.label { padding-bottom: 3px !important; color: var(--muted); font-size: 12px; text-align: left; }
+  #request-table :is(input[type="text"], select, textarea) { max-width: 100%; }
+
+  .qtip-ptp, .qtip-default { max-width: 380px !important; }   /* Screen-width units ignore the enlargement */
+
+  /* Search forms */
+  .form--horizontal .grid { margin-bottom: 14px; }
+  .form--horizontal .grid__item { width: 100%; }
+  .form--horizontal .form__label { font-size: 12.5px; letter-spacing: 0; text-transform: none; }
+  :is(.form__input:is(input, select)) { min-height: 42px; }
+  .form__radio-label { margin: 8px 14px 0 0; }
+  #taglist table, #taglist tbody { display: block; width: 100%; }
+  #taglist tbody { display: flex; flex-wrap: wrap; gap: 6px; }
+  #taglist tr { display: contents; }
+  #taglist td { display: block; width: auto; padding: 0; }
+  #taglist td:empty { display: none; }
+  #taglist td a { display: flex; align-items: center; min-height: 32px; padding: 0 10px; border: 1px solid var(--hairline); border-radius: var(--radius); font-size: 12.5px; }
+  .search-form__footer__buttons { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+  .search-form__footer__buttons > * { width: 100%; min-height: 42px; margin: 0 !important; }
+  .search-form__footer { display: block; }
+  .search-form__footer__results { display: block; margin: 0 0 10px; }
+
+  /* Subscriptions */
+  .tabs__bar { margin: 0 -12px; }
+  .tabs__bar__list { display: flex; flex-wrap: nowrap; padding: 0 12px; overflow-x: auto; scrollbar-width: none; white-space: nowrap; }
+  .tabs__bar__item { flex: none; }
+  select.form__input + select.form__input { margin-top: 8px; }
+  .thin:has(> .main-column #torrent-table) > .main-column > :last-child { margin-bottom: 0; }
+  :is(.forum_index, .forum_list) .last_topic { float: none !important; display: block; }
+  :is(.forum_index, .forum_list) .forum-topic__go-to-last-read { float: right; margin: 0 0 0 6px; }
+  .forum-post--heading-only .forum-post__heading { line-height: 1.6; }
+}
+html:not(.ptp-ready):not(:has(link[rel~="stylesheet"][href*="menu=top"])) {
+  /* Menu as a bar along the bottom */
+  body { padding-bottom: 66px !important; }
+  .main-menu { position: fixed; right: 0; bottom: 0; left: 0; z-index: 60; margin: 0; padding: 0; background: var(--surface); border-top: 1px solid var(--border); }
+  .main-menu__list { flex-wrap: nowrap; gap: 0; padding: 0 4px; overflow-x: auto; overscroll-behavior-x: contain; scrollbar-width: none; -webkit-mask-image: linear-gradient(90deg, #000 calc(100% - 28px), transparent); mask-image: linear-gradient(90deg, #000 calc(100% - 28px), transparent); }
+  .main-menu__item { flex: 0 0 72px; }
+  .main-menu__link { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 5px; height: 56px; padding: 0 !important; font-size: 11px !important; box-shadow: none !important; }
+  .main-menu__link::before { content: ""; flex: none; background: currentColor; -webkit-mask: var(--ico) center / contain no-repeat; mask: var(--ico) center / contain no-repeat; width: 21px; height: 21px; }
+  body#index #nav_index .main-menu__link, body#torrents #nav_torrents .main-menu__link, body#collages #nav_collages .main-menu__link, body#requests #nav_requests .main-menu__link, body#forums #nav_forums .main-menu__link, body#top10 #nav_top10 .main-menu__link, body#rules #nav_rules .main-menu__link, body#wiki #nav_wiki .main-menu__link, body#staff #nav_staff .main-menu__link, .main-menu__item--active .main-menu__link { color: var(--accent) !important; }
+}
+html:not(.ptp-ready):has(link[rel~="stylesheet"][href*="menu=top"]) {
+  /* Menu as a row under the stats */
+  #header { grid-template-areas: "logo uname" "stats stats" "menu menu" "search search" "minor minor" "major major"; }
+  .main-menu { margin: 0 -14px; padding: 0; border-top: 1px solid var(--hairline); border-bottom: 1px solid var(--hairline); }
+  .search-bar { padding-top: 10px; }
+  .main-menu__list { flex-wrap: nowrap; gap: 0; padding: 0 8px; overflow-x: auto; overscroll-behavior-x: contain; scrollbar-width: none; }
+  .main-menu__item { flex: none; }
+  .main-menu__link { display: flex; align-items: center; gap: 7px; height: 42px; padding: 0 11px !important; font-size: 13.5px !important; }
+  .main-menu__link::before { content: ""; flex: none; background: currentColor; -webkit-mask: var(--ico) center / contain no-repeat; mask: var(--ico) center / contain no-repeat; width: 17px; height: 17px; }
+}
+}

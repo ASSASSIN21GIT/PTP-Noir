@@ -25,18 +25,21 @@ The theme works on its own. The suite adds the smart search, release tags, IMDb 
 | Area | What You Get |
 | --- | --- |
 | **Search** | One header field for movies, people, collections, requests, forums, log and users. |
+| **Movie Cards** | Hover over a cover for its ratings, cast, synopsis and formats. |
 | **Torrent List** | Readable tags, a Time column, highlighted Remux and discs, subtitle languages. |
 | **Movie Pages** | Parents Guide, cast photos, specs, box office and awards, all from IMDb. |
 | **Other Trackers** | Releases from 21 other trackers in the same list, with your own API keys or your browser's sign-in. |
-| **Everywhere** | Slide-to-fold boxes, a Coming Soon panel, still frames for animated avatars. |
+| **Person Pages** | Four layouts, with photos and biographies from IMDb when PTP has none. |
+| **Phones** | A layout of its own, with the menu at the bottom or the top. |
+| **Everywhere** | Eight accent colours or your own, slide-to-fold boxes, a Coming Soon panel, still frames for animated avatars. |
 
 ## Customize
 
 Open **Noir Suite** from the sliders button at the end of your stats row on PTP, or from the Tampermonkey menu. Every choice comes with a picture, and your picks survive updates.
 
-| Appearance | Search |
+| Appearance | Header & Titles |
 | --- | --- |
-| ![Appearance](assets/customize-appearance.png) | ![Search](assets/customize-search.png) |
+| ![Appearance](assets/customize-appearance.png) | ![Header & Titles](assets/customize-header-titles.png) |
 
 | Movie Pages | Home & Extras |
 | --- | --- |

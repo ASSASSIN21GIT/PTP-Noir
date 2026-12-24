@@ -1,6 +1,31 @@
 {
   "suite": [
     {
+      "version": "1.15",
+      "date": "25 December 2026",
+      "notes": [
+        "Accent Colours: Eight To Pick From, Or Your Own",
+        "A Richer Gold, The Same Shade Everywhere, And A Solid P",
+        "Movie Cards On Hover In Top 10 And Collections Too, With Cast, Synopsis And Ratings",
+        "Votes Under The Scores On Movie Cards, With A Switch",
+        "IMDb Scores PTP Is Missing Are Filled In",
+        "Person Pages: Four Layouts, With Photos From IMDb When PTP's Do Not Load",
+        "1080p Has Its Own Full High Definition Section On Movie Pages, With A Switch",
+        "A Proper Phone Layout, With The Menu At The Bottom Or The Top",
+        "Noir Suite Reorganised: New Header & Titles, Festive Mode, Browsing And Torrents Tabs",
+        "Find A Setting, Save All, Undo And Redo In Noir Suite",
+        "Pictures And Hover Previews For More Settings",
+        "Festive Mode: Its Own Tab, With A Switch For Each Part",
+        "Breadcrumbs: Three Styles And Two Title Sizes",
+        "Genres In Alphabetical Order",
+        "Search Hints Sit Inside Their Empty Fields",
+        "Upload: Language Names Are No Longer Cut Short",
+        "The Header Keeps To Two Rows On Laptops",
+        "Directors Link To Their PTP Page",
+        "Faster On Long Lists"
+      ]
+    },
+    {
       "version": "1.10",
       "date": "22 December 2026",
       "notes": [
@@ -49,6 +74,19 @@
     }
   ],
   "theme": [
+    {
+      "version": "1.15",
+      "date": "25 December 2026",
+      "notes": [
+        "Jump To Your Last Read Post From Subscriptions",
+        "A Proper Phone Layout",
+        "A Richer Gold",
+        "Last Post Titles Use The Free Space On Forums",
+        "Column Headings Line Up With Their Columns",
+        "Darker Name And Stats Buttons In The Header",
+        "Filter Buttons Line Up On Top 10"
+      ]
+    },
     {
       "version": "1.10",
       "date": "22 December 2026",
