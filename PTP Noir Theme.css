@@ -20,7 +20,7 @@
 :root {
   /* — Version — the suite reads this to tell you what changed after an update */
   --noir-theme-version: "1.15";
-  --noir-theme-stamp: "2026-12-24 69";   /* Changes with every edit */
+  --noir-theme-stamp: "2026-12-26 73";   /* Changes with every edit */
 
   /* — Colours — */
   /* Background level "Black" */
@@ -601,6 +601,7 @@ td, th { padding: 0; text-align: left; vertical-align: middle; }
 .table > tbody > tr { transition: background-color var(--ease); }
 .table > tbody > tr:hover > td { background: rgba(255, 255, 255, 0.025); }
 .table--striped > tbody > tr:nth-child(even) > td { background: rgba(255, 255, 255, 0.018); }
+.table--striped > tbody > tr:nth-child(n):hover > td { background: color-mix(in srgb, var(--accent) 11%, transparent); }   /* Dim accent, the same on dark and light rows */
 .table--bordered > tbody > tr > td + td, .table--bordered > thead > tr > th + th { border-left: 1px solid var(--border); }
 .table--no-border, .table--no-border > tbody > tr > td { border: 0; }
 .table--centered th, .table--centered td { text-align: center; }

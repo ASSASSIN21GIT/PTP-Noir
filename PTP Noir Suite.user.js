@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         PTP Noir Suite
 // @namespace    https://github.com/ASSASSIN21GIT
-// @version      1.15
+// @version      1.15.1
 // @author       ASSASSIN21
 // @description  Companion to the Noir theme: smarter search, a richer torrent list, IMDb extras on movie pages and a Noir Suite panel.
 // @match        https://passthepopcorn.me/*
@@ -553,6 +553,8 @@
     // Opened torrents: the theme draws Raised Row. The rail looks put the details on one surface, with hairlines in place of boxes
     out.push(`html tr.group_torrent_header:has(+ tr.torrent_info_row:not(.hidden)) { opacity: 1 !important; }
       html tr.torrent_info_row:not(.hidden) > td { background: color-mix(in srgb, var(--text) 3%, var(--bg)) padding-box !important; border-bottom: 12px solid var(--bg) !important; }`);
+    // Striped tables: the row you point at takes a dim accent, the same on dark and light rows
+    out.push('html .table--striped > tbody > tr:hover > td { background: color-mix(in srgb, var(--accent) 11%, transparent); }');
     if (L.openTorrents === 'raised') out.push('html tr.group_torrent_header:has(+ tr.torrent_info_row:not(.hidden)) > td { background: color-mix(in srgb, var(--text) 10%, var(--bg)) !important; border-color: var(--border-strong) !important; }');
     if (L.openTorrents !== 'raised') {
       const OD = 'html tr.torrent_info_row:not(.hidden) > td', OH = 'html tr.group_torrent_header:has(+ tr.torrent_info_row:not(.hidden)) > td', OP = `${OD} > .movie-page__torrent__panel`;
@@ -699,7 +701,9 @@
   }
 
   // Each part of the suite runs on its own, so one failing never stops the rest
-  const BUILD = 'Dec 24 · 140';
+  const BUILD = 'Dec 26 · 156';
+  // A patch has a third number so Tampermonkey picks it up. Noir itself shows the release it belongs to: 1.15.1 is still 1.15
+  const VERSION = (() => { try { return String(GM_info.script.version || '').replace(/^(\d+\.\d+)\.\d+$/, '$1'); } catch (e) { return ''; } })();
   try { document.documentElement.dataset.ptpNoirBuild = BUILD; } catch (e) { /* only a label */ }
   const TIMES = {};
   const safe = (fn) => {
@@ -2603,7 +2607,7 @@
     const box = $('#quickpost');
     if (!box || box.value.trim()) return;
     box.value = kind === 'tracker' ? '[b]Tracker Request[/b]\nTracker: \nNote: '
-      : `[b]Problem With Other Trackers[/b]\nTracker: \nWhat Happened: \nMovie Link: \nError Message: \n\n[size=1]PTP Noir Suite ${(typeof GM_info === 'object' && GM_info?.script?.version) || '1.10'} · Build ${BUILD}[/size]`;
+      : `[b]Problem With Other Trackers[/b]\nTracker: \nWhat Happened: \nMovie Link: \nError Message: \n\n[size=1]PTP Noir Suite ${VERSION || '1.15'} · Build ${BUILD}[/size]`;
     box.before(h('p.ptp-thelp', {}, 'Noir Suite started this reply for you. Fill in the blanks, then post it yourself. Please don\'t include your API key.'));
     document.head.append(h('style', {}, '.ptp-thelp { margin: 0 0 8px; padding: 8px 12px; border-left: 2px solid var(--accent, #d3af5e); background: color-mix(in srgb, var(--accent, #d3af5e) 7%, transparent); color: var(--text, #ecebe6); font-size: 13px; }'));
     const at = box.value.indexOf('Tracker: ') + 9;
@@ -3683,7 +3687,7 @@
       return data;
     }
     async function noirBackup(choices, withFiles) {
-      const now = new Date(), stamp = noirStamp(now), name = `PTP Noir Backup (At ${stamp})`;
+      const now = new Date(), stamp = noirStamp(now), ver = suiteVersion(), name = `PTP Noir ${ver ? `V${ver} ` : ''}Backup (At ${stamp})`;
       let folds = null;
       try { folds = typeof GM_getValue === 'function' ? GM_getValue('noirFolds', null) : null; } catch { /* no GM storage */ }
       if (!folds) { try { folds = JSON.parse(localStorage.getItem(FOLD_KEY) || 'null'); } catch { /* private mode */ } }
@@ -4390,7 +4394,7 @@
         h('div.cn-mid', {}, nav, body),
         h('div.cn-foot', {},
           h('button.cn-btn.cn-btn--ghost', { type: 'button', title: 'Sets every option back. Nothing is saved until you press Save All', onclick: () => resetAll() }, svg('reset', 15), 'Reset To Defaults'),
-          h('span.cn-note', { title: `Build ${BUILD}` }, `Version ${(typeof GM_info === 'object' && GM_info?.script?.version) || '1.10'}`), h('span.cn-wait'),
+          h('span.cn-note', { title: `Build ${BUILD}` }, `Version ${VERSION || '1.15'}`), h('span.cn-wait'),
           h('span.cn-steps', {}, h('button.cn-un', { type: 'button', disabled: true, title: 'Undo · Ctrl+Z', 'aria-label': 'Undo', innerHTML: '<svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 14 4 9l5-5M4 9h10a6 6 0 0 1 0 12h-3"/></svg>', onclick: () => travel(past, future) }), h('button.cn-re', { type: 'button', disabled: true, title: 'Redo · Ctrl+Shift+Z', 'aria-label': 'Redo', innerHTML: '<svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m15 14 5-5-5-5M20 9H10a6 6 0 0 0 0 12h3"/></svg>', onclick: () => travel(future, past) })),
           h('button.cn-btn.cn-btn--primary.cn-saveall', { type: 'button', disabled: true, onclick: () => save(diff()) }, 'Save All')),
         h('div.cn-leave', { hidden: true }, h('div', { role: 'alertdialog', 'aria-label': 'Unsaved Changes' }, h('b', {}, 'Save Your Changes?'), h('p.cn-leave__t'),
@@ -5739,7 +5743,7 @@
   const verNum = (v) => String(v || '0').split('.').map((n) => parseInt(n, 10) || 0);
   const verCmp = (a, b) => { const x = verNum(a), y = verNum(b); for (let i = 0; i < Math.max(x.length, y.length); i++) { const d = (x[i] || 0) - (y[i] || 0); if (d) return d; } return 0; };
   const themeVersion = () => getComputedStyle(document.documentElement).getPropertyValue('--noir-theme-version').replace(/["'\s]/g, '');
-  const suiteVersion = () => { try { return GM_info.script.version; } catch (e) { return ''; } };
+  const suiteVersion = () => VERSION;
   function fetchNotes() {
     return new Promise((ok, fail) => {
       const url = NOTES_URL + '?t=' + Math.floor(Date.now() / 36e5);   // At most an hour old
@@ -6834,15 +6838,15 @@
     const within = (a, b) => (a <= b ? md >= a && md <= b : md >= a || md <= b);
     const num = (m, d) => (parseInt(m, 10) || 1) * 100 + (parseInt(d, 10) || 1);
     const on = CONFIG.festive === 'on' || (CONFIG.festive === 'period' && within(num(CONFIG.festiveFromM, CONFIG.festiveFromD), num(CONFIG.festiveToM, CONFIG.festiveToD)));
-    // The advent shortcut follows PTP's calendar, not the decoration: December, up to the 25th
-    if (CONFIG.festiveAdvent && now.getMonth() === 11 && now.getDate() <= 25 && !$('#ptp-advent')) {
+    // The advent shortcut follows PTP's calendar, not the decoration: 1 to 24 December in UTC, which is when the gifts change. It ends as the 25th begins
+    if (CONFIG.festiveAdvent && now.getUTCMonth() === 11 && now.getUTCDate() <= 24 && !$('#ptp-advent')) {
       const inbox = $('#nav_inbox'), like = inbox && $('a.user-info-bar__link', inbox);
       if (like) {
         const today = new Date().toISOString().slice(0, 10);   // Gifts unlock at midnight UTC
         const left = () => { const n = new Date(), ms = Date.UTC(n.getUTCFullYear(), n.getUTCMonth(), n.getUTCDate() + 1) - n.getTime(); const m = Math.floor(ms / 60000); return `${Math.floor(m / 60)}h ${String(m % 60).padStart(2, '0')}m`; };
         const a = h('a.user-info-bar__link', { href: 'advent.php', 'aria-label': 'Advent Calendar', dataset: { ptpNav: '1', ptpLabel: 'Advent Calendar' } },
           h('span.ptp-nico', { innerHTML: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="8" width="18" height="4" rx="1"/><path d="M12 8v13"/><path d="M19 12v7a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2v-7"/><path d="M7.5 8a2.5 2.5 0 0 1 0-5C11 3 12 8 12 8s1-5 4.5-5a2.5 2.5 0 0 1 0 5"/></svg>' }));
-        const tip = () => { a.title = `Advent Calendar · Next Gift In ${left()}`; };
+        const tip = () => { a.dataset.ptpTip = new Date().getUTCDate() < 24 ? `Advent Calendar · Next Gift In ${left()}` : `Advent Calendar · Ends In ${left()}`; };
         let seen = null; try { seen = localStorage.getItem('ptpNoir.adventSeen'); } catch { /* private mode */ }
         if (seen !== today) a.classList.add('ptp-has-new');
         a.addEventListener('mouseenter', tip); a.addEventListener('focus', tip); tip();
@@ -8218,7 +8222,32 @@
     const tip = h('div', { id: 'ptp-tip', role: 'tooltip' });
     document.body.append(tip);
     let cur = null, timer = 0;
-    const hide = () => { clearTimeout(timer); cur = null; tip.classList.remove('is-on'); };
+    const hide = () => { clearTimeout(timer); cur = null; watch.disconnect(); tip.classList.remove('is-on'); };
+    const take = (el) => {
+      const t = el.getAttribute('title');
+      if (t === null || el.matches('[data-hasqtip], [oldtitle], [aria-describedby^="qtip"]')) return;
+      el.removeAttribute('title');
+      if (!t.trim()) return;
+      el.dataset.ptpTip = t;
+      if (!el.hasAttribute('aria-label') && !el.textContent.trim()) el.setAttribute('aria-label', t);
+    };
+    // A title set again while you point at the element becomes ours at once, so there is never a second tooltip
+    const watch = new MutationObserver(() => { if (!cur?.hasAttribute('title')) return; take(cur); if (tip.classList.contains('is-on')) { tip.textContent = cur.dataset.ptpTip; place(cur); } });
+    // A tooltip that only says what you can already read stays away, unless the text is cut off
+    const plain = (t) => t.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, ' ').trim();
+    const repeats = (el, says) => {
+      const want = plain(says); if (!want || !plain(el.textContent).includes(want)) return false;
+      let seen = '';
+      const walk = document.createTreeWalker(el, NodeFilter.SHOW_TEXT), range = document.createRange();
+      for (let n = walk.nextNode(); n; n = walk.nextNode()) {
+        if (!n.data.trim()) continue;
+        const p = n.parentElement, cs = getComputedStyle(p); range.selectNodeContents(n); const r = range.getBoundingClientRect();
+        if (parseFloat(cs.fontSize) < 2 || cs.visibility !== 'visible' || cs.opacity === '0' || r.width < 3 || r.height < 3) continue;
+        for (let up = p; up; up = up === el ? null : up.parentElement) if (up.clientWidth && (up.scrollWidth > up.clientWidth + 1 || up.scrollHeight > up.clientHeight + 6) && getComputedStyle(up).overflow !== 'visible') return false;   // Cut off
+        seen += ' ' + n.data;
+      }
+      return plain(seen).includes(want);
+    };
     const place = (el) => {
       const r = el.getBoundingClientRect(), vw = document.documentElement.clientWidth, vh = window.innerHeight;
       tip.style.left = '0px'; tip.style.top = '0px';
@@ -8233,16 +8262,12 @@
       if (!el || el === cur) return;
       if (el.closest('svg') && el.tagName.toLowerCase() !== 'svg') return;
       if (el.matches('[data-hasqtip], [oldtitle], [aria-describedby^="qtip"]') || el.closest('.qtip')) return;   // PTP's own hover cards keep working
-      const t = el.getAttribute('title');
-      if (t !== null) {
-        el.removeAttribute('title');
-        if (t.trim()) el.dataset.ptpTip = t; else return;
-        if (!el.hasAttribute('aria-label') && !el.textContent.trim()) el.setAttribute('aria-label', t);
-      }
+      for (let up = el; up; up = up.parentElement) take(up);   // The browser would show a parent's title as a second tooltip
+      if (!el.dataset.ptpTip) return;
       if (el.dataset.ptpHint === 'inside' && !el.value) return hide();
-      hide(); cur = el;
+      hide(); cur = el; watch.observe(el, { attributes: true, attributeFilter: ['title'] });
       timer = setTimeout(() => {
-        if (cur !== el || !el.isConnected) return;
+        if (cur !== el || !el.isConnected || repeats(el, el.dataset.ptpTip)) return;
         tip.textContent = el.dataset.ptpTip;
         place(el);
         tip.classList.add('is-on');
@@ -8852,13 +8877,13 @@
   // YouTube trailers: PTP asks browsers to send no referrer at all, and YouTube now refuses embeds without one (Error 153)
   const fixYouTube = () => $$('iframe[src*="youtube.com/embed"], iframe[src*="youtube-nocookie.com/embed"]').forEach((f) => {
     if (f.dataset.ptpRef) return;
-    f.dataset.ptpRef = '1';
-    f.referrerPolicy = 'strict-origin-when-cross-origin';
-    f.setAttribute('allow', 'accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share');
-    f.setAttribute('allowfullscreen', '');
-    const src = f.getAttribute('src');
-    f.setAttribute('src', 'about:blank');
-    f.setAttribute('src', src);
+    // A new frame in its place, never a new address in the old one: each of those is a step in the tab's history, and Back would only step the trailer
+    const fresh = f.cloneNode(false);
+    fresh.dataset.ptpRef = '1';
+    fresh.referrerPolicy = 'strict-origin-when-cross-origin';
+    fresh.setAttribute('allow', 'accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share');
+    fresh.setAttribute('allowfullscreen', '');
+    f.replaceWith(fresh);
   });
   fixYouTube();
   onPageChange(fixYouTube);
@@ -8892,7 +8917,7 @@
      ========================================================================== */
   if (CONFIG.footerCredits && !$('#ptp-noir-footer')) {
     const footer = h('div', { id: 'ptp-noir-footer' },
-      h('span.ptp-f-me', {}, `Noir ${(typeof GM_info !== 'undefined' && GM_info?.script?.version) || ''} · `.replace('  ', ' '), h('b', {}, 'ASSASSIN21')),
+      h('span.ptp-f-me', {}, `Noir ${VERSION} · `.replace('  ', ' '), h('b', {}, 'ASSASSIN21')),
       h('span.ptp-f-sep', {}, '|'),
       h('span.ptp-f-me', {}, 'Film Data From IMDb & TMDB'));
     const siteFooter = $('#footer');
@@ -9554,9 +9579,11 @@
     if (!CONFIG.otherTrackers || !ttId || !sites.length || typeof GM_xmlhttpRequest !== 'function') return;
     const hostUrl = (u, host) => { try { const x = new URL(u); return x.protocol === 'https:' && (x.hostname === host || x.hostname.endsWith('.' + host)) ? x.href : ''; } catch { return ''; } };
     // BeyondHD and HDBits: their own list page, read with your sign-in. Only the releases on it are taken, and sizes come rounded to two decimals
+    const sizeCell = (r) => [...(r?.cells || [])].find((c) => /^\s*[\d.,]+\s*[KMGT]i?B\s*$/i.test(c.textContent));
     const PAGES = {
       BHD: {
-        url: (n) => `https://beyond-hd.me/torrents?imdb=${ttId}&page=${n + 1}`, full: 25, row: 'a.torrent-name:not([library], [href*="/library/"])',   // With no release, the page suggests films from its library for the watchlist, in the same kind of row
+        url: (n) => `https://beyond-hd.me/torrents?imdb=${ttId}&page=${n + 1}`, full: 25, row: 'a.torrent-name:not([href*="/library/"])',   // Real releases carry a library attribute too, so only the address tells them from the films it suggests
+        known: (doc) => /beyondhd/i.test(doc.title),
         read: (r, link, abs) => {
           if ($('a[href*="/categories/tv"]', r)) return null;
           const tip = (rx) => $$('[title], [data-original-title]', r).map((e) => e.getAttribute('title') || e.getAttribute('data-original-title') || '').find((x) => rx.test(x)) || '';
@@ -9570,13 +9597,20 @@
         },
       },
       HDB: {
-        url: (n) => `https://hdbits.org/browse.php?search=${ttId}${n ? `&page=${n}` : ''}`, full: 25, row: '#torrent-list td.browse_td_name_cell a[href*="details.php"]',
+        // Movies, documentaries, music and sport are asked for by name, so categories saved as a default on the account are not used in their place
+        url: (n) => `https://hdbits.org/browse.php?search=${ttId}&c1=1&c3=1&c4=1&c5=1${n ? `&page=${n}` : ''}`, full: 25, row: 'td a[href*="details.php?id="]',
+        // Whatever the list looks like: a line with a release link and a cell that holds a size
+        fits: (a) => /[a-z]{2}/i.test(a.textContent) && !!sizeCell(a.closest('tr')),
+        known: (doc) => /nothing here/i.test(doc.body?.textContent || ''),
         read: (r, link, abs) => {
           if ($('.category2, .category6, .category7, .category8', r)) return null;   // TV, audio tracks and extras
-          const c = r.cells, medium = ($('[class^="medium"]', r)?.className.match(/^medium(\d)/) || [])[1], key = (link.getAttribute('href').match(/[?&]id=(\d+)/) || [])[1];
-          const off = link.title.match(/(\d+)\s*%\s*free/i), when = $('td:nth-child(5) span[title]', r)?.title || '', mark = $('.tag_seeding', r) ? 'Seeding' : $('.tag_leeching', r) ? 'Leeching' : '';
-          return { key, page: key ? `https://hdbits.org/details.php?id=${key}` : '', dl: abs($('a[href*="download.php"]', r)?.getAttribute('href')), size: c[5]?.textContent, snatch: c[6]?.textContent, seed: c[7]?.textContent, leech: c[8]?.textContent,
-            by: c[9]?.textContent.trim(), type: { 1: 'Full Disc', 4: 'HDTV', 5: 'Remux', 6: 'WEB-DL' }[medium] || '', free: off ? +off[1] : /free leech/i.test(link.title) ? 100 : 0, internal: !!$('.tag.internal', r),
+          const at = sizeCell(r).cellIndex, c = (n) => r.cells[at + n], name = link.textContent,
+            // With One Icon on (an HDBits preference) there may be no medium icon: the joint one is tried, then the name, where a disc is a Blu-ray with neither an encoder nor Remux in it
+            medium = ($('[class^="medium"]', r)?.className.match(/^medium(\d)/) || $('[class*="complex"]', r)?.className.match(/complex\d+c\d+c(\d+)/) || [])[1]
+              || (/blu-?ray/i.test(name) && /\b(avc|hevc|vc-?1|mpeg-?2)\b/i.test(name) && !/remux|x\.?26[45]/i.test(name) ? '1' : ''), key = (link.getAttribute('href').match(/[?&]id=(\d+)/) || [])[1];
+          const off = link.title.match(/(\d+)\s*%\s*free/i), when = c(-1)?.querySelector('span[title]')?.title || '', mark = $('.tag_seeding', r) ? 'Seeding' : $('.tag_leeching', r) ? 'Leeching' : '';
+          return { key, page: key ? `https://hdbits.org/details.php?id=${key}` : '', dl: abs($('a[href*="download.php"]', r)?.getAttribute('href')), size: c(0).textContent, snatch: c(1)?.textContent, seed: c(2)?.textContent, leech: c(3)?.textContent,
+            by: c(4)?.textContent.trim(), type: { 1: 'Full Disc', 4: 'HDTV', 5: 'Remux', 6: 'WEB-DL' }[medium] || '', free: off ? +off[1] : /free leech/i.test(link.title) ? 100 : 0, internal: !!$('.tag.internal', r),
             at: Date.parse(when.replace(' ', 'T') + 'Z') || 0, stat: mark };
         },
       },
@@ -9584,26 +9618,31 @@
     const sizeOf = (x) => { const m = String(x || '').replace(/,/g, '').match(/([\d.]+)\s*([KMGT])i?B/i), u = m ? 1024 ** (' KMGT'.indexOf(m[2].toUpperCase())) : 0; return m ? { size: Math.round(m[1] * u), slack: u * 0.0051 } : { size: 0, slack: 0 }; };
     const count = (x) => parseInt(String(x || '').replace(/,/g, ''), 10) || 0;
     const askPage = ([id, site]) => new Promise((resolve) => {
-      const how = PAGES[id], list = [], seen = new Set(), done = (error, why = '') => resolve({ id, site, error, why, list });
+      const how = PAGES[id], list = [], seen = new Set(); let unread = 0;
+      const done = (error, why = '') => resolve({ id, site, error, why, list });
       const abs = (u) => { try { return u ? hostUrl(new URL(u, `https://${site.host}/`).href, site.host) : ''; } catch { return ''; } };
       const next = (n) => GM_xmlhttpRequest({
         method: 'GET', url: how.url(n), timeout: 20000, headers: { Accept: 'text/html' },
         onload: (r) => {
           if (r.status === 429) return n ? done() : done('Too Many Requests');
+          // Signed out, both send you to their login page, and HDBits puts a browser check in front of it: a 403 that is really a missing sign-in
+          if (/^https:\/\/[^/]+\/login/i.test(r.finalUrl || '')) return n ? done() : done('Not Signed In', `Sign In To ${site.name} In This Browser, In The Same Profile`);
           if (r.status < 200 || r.status >= 300) return n ? done() : done(`Error ${r.status}`, r.status === 403 || r.status === 503 ? `Open ${site.name} In A Tab, It May Want To Check Your Browser` : '');
           const doc = new DOMParser().parseFromString(r.responseText || '', 'text/html');
           if ($('input[type="password"]', doc)) return n ? done() : done('Not Signed In', `Sign In To ${site.name} In This Browser`);
-          const links = $$(how.row, doc).filter((a, i, all) => all.findIndex((b) => b.closest('tr') === a.closest('tr')) === i);
+          const links = $$(how.row, doc).filter((a) => !how.fits || how.fits(a)).filter((a, i, all) => all.findIndex((b) => b.closest('tr') === a.closest('tr')) === i);
+          if (!links.length && !n && !how.known(doc)) return done('Unreadable Page', `Open ${site.name} In A Tab And See What It Shows`);
           let fresh = 0;
           for (const link of links) {
             const name = link.textContent.replace(/\s+/g, ' ').trim(); let t = null;
             try { t = how.read(link.closest('tr'), link, abs); } catch { /* a row it does not know */ }
             if (link.closest('tr') && !seen.has(link.getAttribute('href'))) { seen.add(link.getAttribute('href')); fresh++; } else continue;
+            if (t && !sizeOf(t.size).size) unread++;
             if (!t || !t.key || !name || !sizeOf(t.size).size || /\bS\d{1,2}(E\d{1,3})?\b/i.test(name)) continue;
             list.push({ site: id, key: t.key, name, ...sizeOf(t.size), seed: count(t.seed), leech: count(t.leech), snatch: count(t.snatch), dl: t.dl, page: t.page, free: t.free || 0, internal: !!t.internal,
               at: t.at || t.about || 0, rough: !t.at, type: t.type || '', res: '', by: /^anonymous$/i.test(t.by || '') ? '' : t.by || '', files: 0, stat: t.stat || '' });
           }
-          if (links.length >= how.full && fresh && n < 3) next(n + 1); else done();
+          if (links.length >= how.full && fresh && n < 3) next(n + 1); else done(unread && !list.length ? 'Unreadable Page' : undefined);
         },
         onerror: () => (n ? done() : done('No Answer')), ontimeout: () => (n ? done() : done('Took Too Long')),
       });
@@ -9824,10 +9863,20 @@
       });
       if (CONFIG.tags.enabled) { try { improveTags(); } catch (e) { console.info('[PTP Noir Suite] Other trackers, tags:', e.message); } }
       for (const tag of $$('tr.ptp-xrow a.torrent-info-link .ptp-tag')) if (/^(Freeleech|\d+% Free)$/.test(tag.textContent.trim())) tag.classList.add('ptp-tag--xfree');
-      // The sections say what was found. The line beside Reveal All stays only when a tracker has nothing or did not answer
-      if (answers.every((a) => !a.error && a.list.length)) { status.remove(); return; }
-      status.replaceChildren('Other Trackers: ', ...answers.flatMap((a, i) => [i ? ' · ' : '', h('b', { class: a.error ? 'is-bad' : '' }, a.site.code), ' ', a.error || plural(a.list.length, 'Release')]));
-      status.title = answers.map((a) => `${a.site.name}: ${a.error || plural(a.list.length, 'Release')}${a.why ? ` (${a.why})` : ''}`).join('\n');
+      // What each tracker had, kept beside Reveal All. A name goes to that tracker's first release in the list
+      const goTo = (id) => {
+        const hit = $$('tr.ptp-xrow[data-x], a.ptp-xc--same[data-x]', table).find((e) => e.dataset.x.startsWith(`${id}-`));
+        const row = hit?.closest('tr'); if (!row) return;
+        const sec = sections.find((x) => x.rows.includes(row) || x.torrents.includes(row));
+        if (sec?.row.hasAttribute('data-folded')) setFolded(sec, false);
+        if (row.classList.contains('ptp-xhid')) { let up = row; while (up && !$('.ptp-xmore', up)) up = up.previousElementSibling; $('.ptp-xmore', up || row)?.click(); }   // Matches Folded: open them first
+        row.scrollIntoView({ block: 'center', behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
+        row.classList.remove('ptp-xhit'); void row.offsetWidth; row.classList.add('ptp-xhit'); setTimeout(() => row.classList.remove('ptp-xhit'), 2600);
+      };
+      status.replaceChildren('Other Trackers: ', ...answers.flatMap((a, k) => {
+        const said = [h('b', { class: a.error ? 'is-bad' : '' }, a.site.code), ' ', a.error || plural(a.list.length, 'Release')], title = a.why ? `${a.site.name}: ${a.why}` : a.site.name;
+        return [k ? ' · ' : '', a.list.length ? h('button.ptp-xgoto', { type: 'button', title, onclick: (e) => { e.preventDefault(); e.stopPropagation(); goTo(a.id); } }, ...said) : h('span', { title }, ...said)];
+      }));
     });
     document.head.append(h('style', {}, `
       #torrent-table tr[data-ptp-xsec] .basic-movie-list__torrent-edition__main { color: var(--accent, #d3af5e) !important; }
@@ -9851,7 +9900,13 @@
       ${LAYOUT === 'line' ? 'tr:not(.ptp-xrow) > td > .ptp-xon { display: flex; width: fit-content; margin: 4px 0 2px var(--ptp-xl, 188px); padding-left: 0; border-left: 0; }' : ''}
       button.ptp-xmore { height: 22px; margin: 0; padding: 0 8px; border: 1px solid var(--border-strong, #333); border-radius: var(--radius-sm, 4px); background: var(--raised, #131313); color: var(--muted, #9b9a95); font: 600 11.5px/1 var(--font, sans-serif); cursor: pointer; }
       button.ptp-xmore:is(:hover, .is-open) { border-color: color-mix(in srgb, var(--accent, #d3af5e) 45%, transparent); background: var(--raised, #131313); color: var(--accent, #d3af5e); }
-      .ptp-xstat { margin-left: 14px; color: var(--faint, #62615d); font: 500 12px/1.4 var(--font, sans-serif); letter-spacing: 0; text-transform: none; white-space: nowrap; }
+      .ptp-xstat { margin-left: 14px; color: var(--faint, #62615d); font: 500 12px/1.4 var(--font, sans-serif); letter-spacing: 0; text-transform: none; white-space: normal; }
+      .ptp-xstat > * { white-space: nowrap; }
+      html button.ptp-xgoto { display: inline !important; height: auto !important; min-height: 0 !important; margin: 0; padding: 0 !important; border: 0; background: none; box-shadow: none; color: inherit; font: inherit !important; letter-spacing: inherit; text-transform: none; white-space: nowrap; cursor: pointer; transition: color .24s; }
+      html button.ptp-xgoto:is(:hover, :focus-visible), html button.ptp-xgoto:is(:hover, :focus-visible) b { background: none; color: var(--accent, #d3af5e); }
+      @keyframes ptp-xhit { 0%, 60% { box-shadow: inset 0 0 0 300px color-mix(in srgb, var(--accent, #d3af5e) 17%, transparent); } }
+      @media (max-width: 760px) { .ptp-xstat { display: block; margin: 6px 0 0; line-height: 1.6; } }
+      tr.ptp-xhit > td { opacity: 1 !important; animation: ptp-xhit 2.6s ease-out; }
       .ptp-xstat b { color: var(--muted, #9a9994); font-weight: 600; } .ptp-xstat b.is-bad { color: var(--red, #c9776f); }
     `));
   });
